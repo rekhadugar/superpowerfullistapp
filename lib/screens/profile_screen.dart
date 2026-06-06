@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../services/dictionary_uploader.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../services/auth_service.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -29,6 +31,122 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  // NEW: Real-time listener for pending invitations
+  Widget _buildInvitationsSection(ThemeData theme) {
+    final uid = AuthService.currentUserId;
+    if (uid == null) return const SizedBox.shrink();
+
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .collection('invitations')
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+          return const SizedBox.shrink();
+        }
+
+        final invites = snapshot.data!.docs;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSectionHeader(theme, 'PENDING INVITATIONS (${invites.length})'),
+            _buildCardGroup(
+              theme: theme,
+              children: invites.asMap().entries.map((entry) {
+                final index = entry.key;
+                final doc = entry.value;
+                final data = doc.data() as Map<String, dynamic>;
+                final listName = data['listName'] ?? 'A List';
+                final listId = data['listId'];
+
+                return Column(
+                  children: [
+                    if (index > 0) const Divider(height: 1, indent: 16),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryAction.withValues(alpha: 0.1),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.mail_outline, color: AppColors.primaryAction),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Invitation to join',
+                                  style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor),
+                                ),
+                                Text(
+                                  listName,
+                                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.close, color: AppColors.destructiveAction),
+                                tooltip: 'Decline',
+                                onPressed: () async {
+                                  // Simply delete the invitation document
+                                  await FirebaseFirestore.instance
+                                      .collection('users')
+                                      .doc(uid)
+                                      .collection('invitations')
+                                      .doc(doc.id)
+                                      .delete();
+                                },
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.check, color: AppColors.successAction),
+                                tooltip: 'Accept',
+                                onPressed: () async {
+                                  if (listId != null) {
+                                    // 1. Append the user to the shared list's editors array
+                                    await FirebaseFirestore.instance
+                                        .collection('lists')
+                                        .doc(listId)
+                                        .update({
+                                      'editors': FieldValue.arrayUnion([uid])
+                                    });
+                                  }
+                                  // 2. Delete the invitation document
+                                  await FirebaseFirestore.instance
+                                      .collection('users')
+                                      .doc(uid)
+                                      .collection('invitations')
+                                      .doc(doc.id)
+                                      .delete();
+                                },
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 24),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -39,7 +157,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
         scrolledUnderElevation: 0,
-        // FIXED: Removed the leading IconButton and prevented Flutter from adding one automatically
         automaticallyImplyLeading: false,
         title: Text(
           'Settings',
@@ -64,8 +181,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               _buildActionTile(theme, icon: Icons.logout_rounded, title: 'Sign Out', color: AppColors.destructiveAction, onTap: () => _showComingSoon('Authentication')),
             ],
           ),
+          const SizedBox(height: 24),
 
-          const SizedBox(height: 64),
+          // NEW: Injects the pending invitations section right below the profile card
+          _buildInvitationsSection(theme),
+
           // --- TEMPORARY DATABASE UPLOADER ---
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20.0),
@@ -90,7 +210,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 32),
 
-          const SizedBox(height: 24),
           _buildSectionHeader(theme, 'APP SETTINGS'),
           _buildCardGroup(
             theme: theme,
@@ -140,7 +259,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Column(
               children: [
                 Text(
-                  'Listille',
+                  'Listicle',
                   style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: theme.hintColor),
                 ),
                 const SizedBox(height: 4),

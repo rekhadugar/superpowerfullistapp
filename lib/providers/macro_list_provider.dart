@@ -88,7 +88,8 @@ class MacroListProvider extends ChangeNotifier {
       typeId: typeId,
       displayOrder: maxOrder + 100.0,
       createdAt: DateTime.now(),
-      editors: [uid], // NEW: The creator is automatically the first editor
+      editors: [uid], // The creator is automatically the first editor
+      ownerId: uid,   // NEW: Explicitly assign the creator as the owner
     );
 
     await FirebaseFirestore.instance
@@ -180,6 +181,27 @@ class MacroListProvider extends ChangeNotifier {
       final remaining = _lists.where((l) => l.typeId != typeId).toList();
       _activeListId = remaining.isNotEmpty ? remaining.first.id : null;
 
+      final prefs = await SharedPreferences.getInstance();
+      if (_activeListId != null) {
+        await prefs.setString('active_list_id', _activeListId!);
+      } else {
+        await prefs.remove('active_list_id');
+      }
+    }
+  }
+
+  Future<void> leaveList(String id) async {
+    final uid = AuthService.currentUserId;
+    if (uid == null) return;
+
+    // Remove the user from the editors array
+    await FirebaseFirestore.instance.collection('lists').doc(id).update({
+      'editors': FieldValue.arrayRemove([uid])
+    });
+
+    // Handle local activeListId swap if they leave the currently active list
+    if (_activeListId == id) {
+      _activeListId = _lists.where((l) => l.id != id).isNotEmpty ? _lists.where((l) => l.id != id).first.id : null;
       final prefs = await SharedPreferences.getInstance();
       if (_activeListId != null) {
         await prefs.setString('active_list_id', _activeListId!);

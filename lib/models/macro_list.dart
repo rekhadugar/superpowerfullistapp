@@ -5,7 +5,8 @@ class MacroList {
   final double displayOrder;
   final DateTime createdAt;
   final List<String> editors;
-  final int activeItemCount; // NEW: Denormalized counter for NoSQL optimization
+  final String ownerId; // NEW: Explicitly defines who holds deletion rights
+  final int activeItemCount;
 
   MacroList({
     required this.id,
@@ -14,7 +15,8 @@ class MacroList {
     this.displayOrder = 100.0,
     required this.createdAt,
     required this.editors,
-    this.activeItemCount = -1, // -1 acts as the "unmigrated/legacy" flag
+    required this.ownerId, // NEW
+    this.activeItemCount = -1,
   });
 
   Map<String, dynamic> toMap() {
@@ -25,6 +27,7 @@ class MacroList {
       'displayOrder': displayOrder,
       'createdAt': createdAt.toIso8601String(),
       'editors': editors,
+      'ownerId': ownerId, // NEW
       'activeItemCount': activeItemCount,
     };
   }
@@ -39,6 +42,7 @@ class MacroList {
           ? DateTime.parse(map['createdAt'])
           : DateTime.now(),
       editors: List<String>.from(map['editors'] ?? []),
+      ownerId: map['ownerId'] ?? '', // NEW: Defaults to empty string for legacy lists until migrated
       activeItemCount: map['activeItemCount'] ?? -1,
     );
   }
@@ -48,6 +52,7 @@ class MacroList {
     String? typeId,
     double? displayOrder,
     List<String>? editors,
+    String? ownerId,
     int? activeItemCount,
   }) {
     return MacroList(
@@ -57,6 +62,7 @@ class MacroList {
       displayOrder: displayOrder ?? this.displayOrder,
       createdAt: createdAt,
       editors: editors ?? this.editors,
+      ownerId: ownerId ?? this.ownerId, // NEW
       activeItemCount: activeItemCount ?? this.activeItemCount,
     );
   }

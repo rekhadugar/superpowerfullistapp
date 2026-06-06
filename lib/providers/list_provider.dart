@@ -135,10 +135,8 @@ class ListProvider extends ChangeNotifier {
     final uid = AuthService.currentUserId;
     if (uid == null) return;
 
-    // This stream listens to the native offline cache. It is instantly fast.
+    // FIXED: Now reads from the shared, top-level collection
     _itemsSubscription = FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
         .collection('lists')
         .doc(listId)
         .collection('items')
@@ -223,13 +221,12 @@ class ListProvider extends ChangeNotifier {
     final uid = AuthService.currentUserId;
     if (uid == null) return;
 
-    _hasSyncedGlobalDict = true; // Prevent multiple calls
+    _hasSyncedGlobalDict = true;
     _globalUserItems.clear();
 
     for (var list in allLists) {
+      // FIXED: Synced with the shared collection path
       final snapshot = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
           .collection('lists')
           .doc(list.id)
           .collection('items')
@@ -278,9 +275,8 @@ class ListProvider extends ChangeNotifier {
     if (uid == null) return;
 
     final batch = FirebaseFirestore.instance.batch();
+    // FIXED: Synced with the shared collection path
     final listRef = FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
         .collection('lists')
         .doc(_currentListId)
         .collection('items');
@@ -373,9 +369,8 @@ class ListProvider extends ChangeNotifier {
       // 2. Background Sync to Firestore (Replacing _saveItemsToStorage)
       final uid = AuthService.currentUserId;
       if (uid != null && _currentListId != null) {
+        // FIXED: Synced with the shared collection path
         FirebaseFirestore.instance
-            .collection('users')
-            .doc(uid)
             .collection('lists')
             .doc(_currentListId)
             .collection('items')
@@ -438,9 +433,8 @@ class ListProvider extends ChangeNotifier {
       return itemTags.join(",") == newTagString;
     });
 
+    // FIXED: Synced with the shared collection path
     final listRef = FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
         .collection('lists')
         .doc(_currentListId)
         .collection('items');
@@ -475,7 +469,6 @@ class ListProvider extends ChangeNotifier {
       globalCustomOrder: maxGlobal + 100.0,
     );
 
-    // FIXED: Increment the denormalized active counter
     _adjustActiveItemCount(_currentListId!, 1);
     listRef.doc(newItem.id).set(newItem.toMap());
 
@@ -496,12 +489,10 @@ class ListProvider extends ChangeNotifier {
     if (index != -1) {
       final isNowCompleted = !_items[index].isCompleted;
 
-      // FIXED: Track completion state
       _adjustActiveItemCount(_currentListId!, isNowCompleted ? -1 : 1);
 
+      // FIXED: Synced with the shared collection path
       FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
           .collection('lists')
           .doc(_currentListId)
           .collection('items')
@@ -521,14 +512,12 @@ class ListProvider extends ChangeNotifier {
 
     final index = _items.indexWhere((item) => item.id == id);
     if (index != -1) {
-      // FIXED: Only decrement if the item was actively rendered
       if (!_items[index].isDeleted && !_items[index].isCompleted) {
         _adjustActiveItemCount(_currentListId!, -1);
       }
 
+      // FIXED: Synced with the shared collection path
       FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
           .collection('lists')
           .doc(_currentListId)
           .collection('items')
@@ -563,9 +552,8 @@ class ListProvider extends ChangeNotifier {
       });
 
       final batch = FirebaseFirestore.instance.batch();
+      // FIXED: Synced with the shared collection path
       final listRef = FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
           .collection('lists')
           .doc(_currentListId)
           .collection('items');
@@ -601,7 +589,6 @@ class ListProvider extends ChangeNotifier {
         newTypeOrder = maxType + 100.0;
       }
 
-      // FIXED: If editing a dead item (restoring it via edit), reactivate it
       bool wasInactive = oldItem.isDeleted || oldItem.isCompleted;
       if (wasInactive) {
         _adjustActiveItemCount(_currentListId!, 1);
@@ -1037,9 +1024,8 @@ class ListProvider extends ChangeNotifier {
     if (index != -1) {
       final newQuantity = (_items[index].quantity + delta).clamp(0, 99);
       if (_items[index].quantity != newQuantity) {
+        // FIXED: Synced with the shared collection path
         FirebaseFirestore.instance
-            .collection('users')
-            .doc(uid)
             .collection('lists')
             .doc(_currentListId)
             .collection('items')
@@ -1364,16 +1350,13 @@ class ListProvider extends ChangeNotifier {
     final uid = AuthService.currentUserId;
     if (uid == null) return;
 
-    // FIXED: Upsert (set with merge) instead of strict update
+    // FIXED: Point to the shared collection path
     FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
         .collection('lists')
         .doc(listId)
         .set({'activeItemCount': FieldValue.increment(delta)}, SetOptions(merge: true));
   }
 
-  // --- UPDATED SHOPPING MODE ENGINE ---
   Future<void> initializeShoppingMode(List<dynamic> allMacroLists) async {
     _isLoadingShoppingMode = true;
     notifyListeners();
@@ -1390,15 +1373,12 @@ class ListProvider extends ChangeNotifier {
       return;
     }
 
-    // FIXED: Skip lists that definitively have 0 active items, saving read queries!
-    // We explicitly allow -1 (legacy lists) to pass through so we can heal them.
     final shoppingLists = allMacroLists.where((l) => l.typeId == 'sys_shopping' && l.activeItemCount != 0).toList();
 
     final fetchTasks = shoppingLists.map((list) async {
       try {
+        // FIXED: Synced with the shared collection path
         final snapshot = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(uid)
             .collection('lists')
             .doc(list.id)
             .collection('items')
@@ -1418,7 +1398,7 @@ class ListProvider extends ChangeNotifier {
 
     for (var result in results) {
       final listId = result['listId'] as String;
-      final parentList = result['listRef'] as dynamic; // MacroList
+      final parentList = result['listRef'] as dynamic;
       final docs = result['docs'] as List<dynamic>;
 
       int actualActiveCount = 0;
@@ -1437,15 +1417,12 @@ class ListProvider extends ChangeNotifier {
         }
       }
 
-      // THE SELF-HEALING PROTOCOL
-      // If the list is legacy data (-1), heal it now by setting its true active item count.
       if (parentList.activeItemCount == -1) {
+        // FIXED: Pointing to the shared collection
         FirebaseFirestore.instance
-            .collection('users')
-            .doc(uid)
             .collection('lists')
             .doc(listId)
-            .set({'activeItemCount': actualActiveCount}, SetOptions(merge: true)); // FIXED: Upsert
+            .set({'activeItemCount': actualActiveCount}, SetOptions(merge: true));
       }
     }
 
@@ -1557,17 +1534,14 @@ class ListProvider extends ChangeNotifier {
     final uid = AuthService.currentUserId;
     if (uid == null) return;
 
-    // Direct write to the specific list's subcollection in Firestore
+    // FIXED: Synced with the shared collection path
     await FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
         .collection('lists')
         .doc(listId)
         .collection('items')
         .doc(itemId)
         .update(updatedItem.toMap());
 
-    // Sync active view if the user happens to be on that specific list
     if (_currentListId == listId) {
       final activeIndex = _items.indexWhere((i) => i.id == itemId);
       if (activeIndex != -1) {
@@ -1687,9 +1661,8 @@ class ListProvider extends ChangeNotifier {
       final listId = _itemOriginMap[itemId];
       if (listId == null) continue;
 
+      // FIXED: Synced with the shared collection path
       final docRef = FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
           .collection('lists')
           .doc(listId)
           .collection('items')
@@ -1703,7 +1676,7 @@ class ListProvider extends ChangeNotifier {
         await docRef.update({'isDeleted': false});
 
         if (!item.isCompleted) {
-          listDeltas[listId] = (listDeltas[listId] ?? 0) + 1; // Back to active
+          listDeltas[listId] = (listDeltas[listId] ?? 0) + 1;
           _shoppingModeItems.insert(0, item);
         } else {
           _shoppingCompletedItems.insert(0, item);
@@ -1785,4 +1758,6 @@ class ListProvider extends ChangeNotifier {
     clearSelection(); // Clear multi-select state when done
     notifyListeners();
   }
+
+
 }

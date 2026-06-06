@@ -224,10 +224,17 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
   void _deleteSelectedItems() {
     final settings = context.read<SettingsProvider>();
     final macros = context.read<MacroListProvider>();
+    final uid = AuthService.currentUserId;
 
     for (String id in _selectedIds) {
       if (_tabController.index == 0) {
-        macros.deleteList(id);
+        // FIXED: Enforce ownership in batch operations
+        final targetList = macros.lists.firstWhere((l) => l.id == id);
+        if (targetList.ownerId == uid) {
+          macros.deleteList(id);
+        } else {
+          macros.leaveList(id);
+        }
       } else if (_tabController.index == 1) {
         settings.deleteGroup(widget.listType.id, id, isAxis1: true);
       } else {
@@ -249,6 +256,8 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
 
   void _showEditListSheet(BuildContext context, MacroList list) {
     final nameCtrl = TextEditingController(text: list.name);
+    final uid = AuthService.currentUserId;
+    final isOwner = list.ownerId == uid; // NEW: Check ownership
 
     showModalBottomSheet(
       context: context,
@@ -286,10 +295,15 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
               width: double.infinity,
               child: TextButton.icon(
                 style: TextButton.styleFrom(foregroundColor: AppColors.destructiveAction),
-                icon: const Icon(Icons.delete_outline),
-                label: const Text('Delete List'),
+                // FIXED: Dynamic icon and label based on ownership
+                icon: Icon(isOwner ? Icons.delete_outline : Icons.exit_to_app),
+                label: Text(isOwner ? 'Delete List' : 'Leave List'),
                 onPressed: () {
-                  context.read<MacroListProvider>().deleteList(list.id);
+                  if (isOwner) {
+                    context.read<MacroListProvider>().deleteList(list.id);
+                  } else {
+                    context.read<MacroListProvider>().leaveList(list.id);
+                  }
                   Navigator.pop(ctx);
                 },
               ),
@@ -516,7 +530,14 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
         child: const Icon(Icons.add, color: Colors.white),
         onPressed: () {
           if (_tabController.index == 0) {
-            _showEditListSheet(context, MacroList(id: DateTime.now().toString(), name: '', typeId: widget.listType.id, createdAt: DateTime.now(), editors: [AuthService.currentUserId!],));
+            _showEditListSheet(context, MacroList(
+              id: DateTime.now().toString(),
+              name: '',
+              typeId: widget.listType.id,
+              createdAt: DateTime.now(),
+              editors: [AuthService.currentUserId!],
+              ownerId: AuthService.currentUserId!, // FIXED: Now passes the required ownerId
+            ));
           } else {
             _showEditGroupSheet(context, isAxis1: _tabController.index == 1);
           }
