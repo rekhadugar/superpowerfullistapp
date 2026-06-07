@@ -139,7 +139,20 @@ class MacroListProvider extends ChangeNotifier {
     final uid = AuthService.currentUserId;
     if (uid == null) return;
 
+    // Fetch the list to check ownership
+    final listDoc = await FirebaseFirestore.instance.collection('lists').doc(id).get();
+    if (!listDoc.exists) return;
+
+    final list = MacroList.fromMap(listDoc.data()!);
+
+    // SECURITY: Strictly enforce ownership for deletion
+    if (list.ownerId != uid) {
+      print("Unauthorized: Only owner can delete this list.");
+      return;
+    }
+
     await FirebaseFirestore.instance.collection('lists').doc(id).delete();
+    // ... rest of the delete function
 
     final itemsSnapshot = await FirebaseFirestore.instance
         .collection('lists')

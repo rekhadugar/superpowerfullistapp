@@ -634,6 +634,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                         SharedListNotation(
                           profiles: activeList.editorProfiles,
                           currentUserId: AuthService.currentUserId ?? '',
+                          ownerId: activeList.ownerId, // NEW: Passing the list owner
                         ),
                     ],
                   ),
@@ -692,6 +693,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                               SharedListNotation(
                                 profiles: activeList.editorProfiles,
                                 currentUserId: AuthService.currentUserId ?? '',
+                                ownerId: activeList.ownerId, // NEW: Passing the list owner
                               ),
                           ],
                         ),

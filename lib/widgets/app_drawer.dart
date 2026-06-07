@@ -1,8 +1,9 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:listicle_v2/widgets/shared_avatars.dart';
 import 'package:provider/provider.dart';
-import 'package:firebase_auth/firebase_auth.dart'; // NEW: For Profile Data
+
 
 import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
@@ -21,6 +22,13 @@ class AppDrawer extends StatefulWidget {
 class _AppDrawerState extends State<AppDrawer> {
   bool _isBottomBarVisible = true;
 
+  @override
+  void initState() {
+    super.initState();
+    // Force visibility reset whenever the drawer is opened to prevent it from getting stuck hidden
+    _isBottomBarVisible = true;
+  }
+
   bool _handleScroll(ScrollNotification notification) {
     if (notification is UserScrollNotification) {
       if (notification.direction == ScrollDirection.forward) {
@@ -31,9 +39,6 @@ class _AppDrawerState extends State<AppDrawer> {
     }
     return false;
   }
-
-  // Location: lib/widgets/app_drawer.dart
-// (Keep all your existing imports and state logic)
 
   @override
   Widget build(BuildContext context) {
@@ -166,7 +171,7 @@ class _AppDrawerState extends State<AppDrawer> {
                                       ),
                                     ),
                                   ),
-                                  // NEW: Inject the avatar cluster if the list is shared
+                                  // Inject the avatar cluster if the list is shared
                                   if (list.editors.length > 1)
                                     SharedAvatars(
                                       profiles: list.editorProfiles,
@@ -255,7 +260,7 @@ class _AppDrawerState extends State<AppDrawer> {
   }
 }
 
-// --- NEW: Custom Delegate for Sticky Taxonomy Headers ---
+// --- Custom Delegate for Sticky Taxonomy Headers ---
 class _MasterListHeaderDelegate extends SliverPersistentHeaderDelegate {
   final String title;
   final int iconCodePoint;

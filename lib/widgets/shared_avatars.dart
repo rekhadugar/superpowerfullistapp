@@ -84,32 +84,46 @@ class SharedAvatars extends StatelessWidget {
 }
 
 /// Generates the dynamic "Shared with..." text for the bottom of the list.
+/// Generates the dynamic "Shared with..." or "Shared by..." text for the bottom of the list.
 class SharedListNotation extends StatelessWidget {
   final Map<String, String> profiles;
   final String currentUserId;
+  final String ownerId; // NEW: Track who actually owns the list
 
   const SharedListNotation({
     super.key,
     required this.profiles,
     required this.currentUserId,
+    required this.ownerId,
   });
 
-  String _buildSharedText(List<String> names) {
-    if (names.isEmpty) return '';
-    if (names.length == 1) return 'Shared with ${names.first}';
-    if (names.length == 2) return 'Shared with ${names[0]} and ${names[1]}';
-    final allButLast = names.sublist(0, names.length - 1).join(', ');
-    return 'Shared with $allButLast, and ${names.last}';
+  String _buildSharedText() {
+    final isOwner = currentUserId == ownerId;
+
+    if (isOwner) {
+      // OWNER VIEW: "Shared with Rekha and Nick"
+      final otherUsers = profiles.entries
+          .where((e) => e.key != currentUserId)
+          .map((e) => e.value)
+          .toList();
+
+      if (otherUsers.isEmpty) return '';
+      if (otherUsers.length == 1) return 'Shared with ${otherUsers.first}';
+      if (otherUsers.length == 2) return 'Shared with ${otherUsers[0]} and ${otherUsers[1]}';
+
+      final allButLast = otherUsers.sublist(0, otherUsers.length - 1).join(', ');
+      return 'Shared with $allButLast, and ${otherUsers.last}';
+    } else {
+      // EDITOR VIEW: "Shared by Dhiraj"
+      final ownerName = profiles[ownerId] ?? 'the creator';
+      return 'Shared by $ownerName';
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final otherUsers = profiles.entries
-        .where((e) => e.key != currentUserId)
-        .map((e) => e.value)
-        .toList();
-
-    if (otherUsers.isEmpty) return const SizedBox.shrink();
+    final displayText = _buildSharedText();
+    if (displayText.isEmpty) return const SizedBox.shrink();
 
     final theme = Theme.of(context);
 
@@ -122,7 +136,7 @@ class SharedListNotation extends StatelessWidget {
           const SizedBox(width: 8),
           Flexible(
             child: Text(
-              _buildSharedText(otherUsers),
+              displayText,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.hintColor,
                 fontStyle: FontStyle.italic,
