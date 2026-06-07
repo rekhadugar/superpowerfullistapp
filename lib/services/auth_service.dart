@@ -37,18 +37,23 @@ class AuthService {
         finalUser = userCredential.user;
       }
 
-      // --- NEW: SYNC USER PROFILE TO FIRESTORE ---
       if (finalUser != null && finalUser.email != null) {
         await FirebaseFirestore.instance.collection('users').doc(finalUser.uid).set({
           'email': finalUser.email!.toLowerCase(),
           'displayName': finalUser.displayName ?? 'Listicle User',
           'lastLogin': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true)); // CRITICAL: 'merge: true' ensures we don't accidentally overwrite existing data
+        }, SetOptions(merge: true));
       }
 
       return finalUser;
     } catch (e) {
       print("ERROR: Google Sign-In Failed: $e");
+
+      // FIXED: If the database write fails or any other error occurs,
+      // forcefully sign out of the Google cache so the account picker isn't bypassed next time.
+      await _googleSignIn.signOut();
+      await _auth.signOut();
+
       return null;
     }
   }

@@ -5,8 +5,9 @@ class MacroList {
   final double displayOrder;
   final DateTime createdAt;
   final List<String> editors;
-  final String ownerId; // NEW: Explicitly defines who holds deletion rights
+  final String ownerId;
   final int activeItemCount;
+  final Map<String, String> editorProfiles; // NEW: Denormalized profile cache {uid: displayName}
 
   MacroList({
     required this.id,
@@ -15,8 +16,9 @@ class MacroList {
     this.displayOrder = 100.0,
     required this.createdAt,
     required this.editors,
-    required this.ownerId, // NEW
+    required this.ownerId,
     this.activeItemCount = -1,
+    required this.editorProfiles, // NEW
   });
 
   Map<String, dynamic> toMap() {
@@ -27,8 +29,9 @@ class MacroList {
       'displayOrder': displayOrder,
       'createdAt': createdAt.toIso8601String(),
       'editors': editors,
-      'ownerId': ownerId, // NEW
+      'ownerId': ownerId,
       'activeItemCount': activeItemCount,
+      'editorProfiles': editorProfiles, // NEW
     };
   }
 
@@ -42,8 +45,10 @@ class MacroList {
           ? DateTime.parse(map['createdAt'])
           : DateTime.now(),
       editors: List<String>.from(map['editors'] ?? []),
-      ownerId: map['ownerId'] ?? '', // NEW: Defaults to empty string for legacy lists until migrated
+      ownerId: map['ownerId'] ?? '',
       activeItemCount: map['activeItemCount'] ?? -1,
+      // NEW: Safely parse the map from Firestore
+      editorProfiles: Map<String, String>.from(map['editorProfiles'] ?? {}),
     );
   }
 
@@ -54,6 +59,7 @@ class MacroList {
     List<String>? editors,
     String? ownerId,
     int? activeItemCount,
+    Map<String, String>? editorProfiles,
   }) {
     return MacroList(
       id: id,
@@ -62,8 +68,9 @@ class MacroList {
       displayOrder: displayOrder ?? this.displayOrder,
       createdAt: createdAt,
       editors: editors ?? this.editors,
-      ownerId: ownerId ?? this.ownerId, // NEW
+      ownerId: ownerId ?? this.ownerId,
       activeItemCount: activeItemCount ?? this.activeItemCount,
+      editorProfiles: editorProfiles ?? this.editorProfiles, // NEW
     );
   }
 }

@@ -9,6 +9,7 @@ import '../engine/sticky_header_engine.dart';
 import '../models/list_item.dart';
 import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
+import '../services/auth_service.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_drawer.dart';
@@ -19,6 +20,7 @@ import '../widgets/list_item_card.dart';
 import '../widgets/main_options_sheet.dart';
 import '../widgets/section_header.dart';
 import '../widgets/share_list_sheet.dart';
+import '../widgets/shared_avatars.dart';
 import '../widgets/swipe_action_wrapper.dart';
 import 'completed_items_screen.dart';
 import 'create_list_screen.dart';
@@ -422,7 +424,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           Scaffold(
             resizeToAvoidBottomInset: false,
             backgroundColor: theme.scaffoldBackgroundColor,
-            // FIXED: Contextual AppBar for Batch Selection Mode
             appBar: listProvider.isBatchModeActive
                 ? AppBar(
               backgroundColor: theme.cardColor,
@@ -627,7 +628,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                           icon: Icon(Icons.history_rounded, color: theme.textTheme.bodyMedium?.color),
                           label: Text('View Completed Items', style: theme.textTheme.bodyMedium),
                         ),
-                      ]
+                      ],
+                      // NEW: Inject the shared notation if list is empty but shared
+                      if (activeList != null && activeList.editors.length > 1)
+                        SharedListNotation(
+                          profiles: activeList.editorProfiles,
+                          currentUserId: AuthService.currentUserId ?? '',
+                        ),
                     ],
                   ),
                 )
@@ -680,6 +687,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                                 label: Text('View Completed Items', style: theme.textTheme.bodyMedium),
                               ),
                             ),
+                            // NEW: Inject the shared notation at the bottom of the list
+                            if (activeList != null && activeList.editors.length > 1)
+                              SharedListNotation(
+                                profiles: activeList.editorProfiles,
+                                currentUserId: AuthService.currentUserId ?? '',
+                              ),
                           ],
                         ),
 

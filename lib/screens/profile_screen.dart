@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../services/dictionary_uploader.dart';
@@ -114,15 +115,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 tooltip: 'Accept',
                                 onPressed: () async {
                                   if (listId != null) {
-                                    // 1. Append the user to the shared list's editors array
+                                    final currentUser = FirebaseAuth.instance.currentUser;
+                                    final displayName = currentUser?.displayName ?? 'Joined User';
+
+                                    // FIXED: Append user to editors AND inject their profile into the map
                                     await FirebaseFirestore.instance
                                         .collection('lists')
                                         .doc(listId)
                                         .update({
-                                      'editors': FieldValue.arrayUnion([uid])
+                                      'editors': FieldValue.arrayUnion([uid]),
+                                      'editorProfiles.$uid': displayName
                                     });
                                   }
-                                  // 2. Delete the invitation document
+
                                   await FirebaseFirestore.instance
                                       .collection('users')
                                       .doc(uid)

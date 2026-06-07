@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -530,13 +531,18 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
         child: const Icon(Icons.add, color: Colors.white),
         onPressed: () {
           if (_tabController.index == 0) {
+            final uid = AuthService.currentUserId!;
+            final currentUser = FirebaseAuth.instance.currentUser;
+            final displayName = currentUser?.displayName ?? 'Creator';
+
             _showEditListSheet(context, MacroList(
               id: DateTime.now().toString(),
               name: '',
               typeId: widget.listType.id,
               createdAt: DateTime.now(),
-              editors: [AuthService.currentUserId!],
-              ownerId: AuthService.currentUserId!, // FIXED: Now passes the required ownerId
+              editors: [uid],
+              ownerId: uid,
+              editorProfiles: {uid: displayName}, // FIXED: Now passes the required map
             ));
           } else {
             _showEditGroupSheet(context, isAxis1: _tabController.index == 1);

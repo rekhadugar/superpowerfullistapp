@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:listicle_v2/widgets/shared_avatars.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_auth/firebase_auth.dart'; // NEW: For Profile Data
 
@@ -36,7 +37,6 @@ class _AppDrawerState extends State<AppDrawer> {
 
   @override
   Widget build(BuildContext context) {
-    // ... (Keep existing variable setup: provider, settings, lists, activeId, theme, geometry) ...
     final provider = context.watch<MacroListProvider>();
     final settings = context.watch<SettingsProvider>();
 
@@ -58,7 +58,6 @@ class _AppDrawerState extends State<AppDrawer> {
     // Calculate heights for the reachability math
     final double expandedHeight = MediaQuery.of(context).size.height * 0.33;
     final double collapsedHeight = MediaQuery.of(context).padding.top + kToolbarHeight;
-    // FIXED: Calculate the exact distance the header needs to travel to collapse
     final double collapseTravelDistance = expandedHeight - collapsedHeight;
 
     return Drawer(
@@ -71,7 +70,6 @@ class _AppDrawerState extends State<AppDrawer> {
             child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                // --- THE ONE UI COLLAPSING PROFILE HEADER ---
                 SliverAppBar(
                   expandedHeight: expandedHeight,
                   pinned: true,
@@ -120,13 +118,11 @@ class _AppDrawerState extends State<AppDrawer> {
 
                 const SliverToBoxAdapter(child: Divider(height: 1)),
 
-                // --- FIXED: STICKY TAXONOMY SLIVERS ---
                 ...settings.allTypes.expand((type) {
                   final typeLists = lists.where((l) => l.typeId == type.id).toList();
                   if (typeLists.isEmpty) return <Widget>[];
 
                   return [
-                    // 1. The Sticky Master List Header
                     SliverPersistentHeader(
                       pinned: true,
                       delegate: _MasterListHeaderDelegate(
@@ -138,7 +134,6 @@ class _AppDrawerState extends State<AppDrawer> {
                       ),
                     ),
 
-                    // 2. The List Items under the header
                     SliverList(
                       delegate: SliverChildBuilderDelegate(
                             (context, index) {
@@ -159,13 +154,26 @@ class _AppDrawerState extends State<AppDrawer> {
                                 top: 14.0,
                                 bottom: 14.0,
                               ),
-                              child: Text(
-                                list.name,
-                                style: TextStyle(
-                                  fontSize: AppConstants.titleFontSize,
-                                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                                  color: isSelected ? AppColors.primaryAction : theme.textTheme.titleMedium?.color,
-                                ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      list.name,
+                                      style: TextStyle(
+                                        fontSize: AppConstants.titleFontSize,
+                                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                        color: isSelected ? AppColors.primaryAction : theme.textTheme.titleMedium?.color,
+                                      ),
+                                    ),
+                                  ),
+                                  // NEW: Inject the avatar cluster if the list is shared
+                                  if (list.editors.length > 1)
+                                    SharedAvatars(
+                                      profiles: list.editorProfiles,
+                                      currentUserId: user?.uid ?? '',
+                                      radius: 10.0,
+                                    ),
+                                ],
                               ),
                             ),
                           );
@@ -176,8 +184,6 @@ class _AppDrawerState extends State<AppDrawer> {
                   ];
                 }),
 
-                // --- FIXED: REACHABILITY SPACER ---
-                // Appends exact blank space needed to guarantee the One UI profile header can always be collapsed
                 SliverToBoxAdapter(
                   child: SizedBox(height: bottomBarHeight + collapseTravelDistance + 20),
                 ),
@@ -185,8 +191,6 @@ class _AppDrawerState extends State<AppDrawer> {
             ),
           ),
 
-          // Layer 1: Auto-Hiding Drawer Bottom Bar
-          // ... (Keep existing AnimatedPositioned block exactly the same) ...
           AnimatedPositioned(
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeOutCubic,
