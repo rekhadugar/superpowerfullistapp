@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:listicle_v2/widgets/share_list_sheet.dart';
 import 'package:provider/provider.dart';
 import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
@@ -87,11 +88,14 @@ class MainOptionsSheet extends StatelessWidget {
             },
           ),
           ListTile(
-            leading: Icon(Icons.person_add_outlined, color: theme.textTheme.titleMedium?.color),
-            title: Text('Share', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            leading: const Icon(Icons.person_add_alt_1_rounded, color: AppColors.primaryAction),
+            title: Text('Share List', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600, color: AppColors.primaryAction)),
             onTap: () {
-              Navigator.pop(context);
-              // TODO: Implement Share
+              Navigator.pop(context); // Close the options sheet first
+              final activeList = context.read<MacroListProvider>().activeList;
+              if (activeList != null) {
+                ShareListSheet.show(context, activeList); // Open the share sheet
+              }
             },
           ),
 

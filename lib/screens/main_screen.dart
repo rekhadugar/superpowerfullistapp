@@ -566,45 +566,16 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                     onPressed: _commitQuickAdd,
                   )
                 else
-                  PopupMenuButton<String>(
+                  IconButton(
                     icon: Icon(Icons.more_vert_rounded, size: geometry.iconSize, color: theme.textTheme.titleMedium?.color),
-                    onSelected: (String value) {
-                      if (value == 'share') {
-                        if (activeList != null) {
-                          ShareListSheet.show(context, activeList);
-                        }
-                      } else if (value == 'options') {
-                        showModalBottomSheet(
-                          context: context,
-                          isScrollControlled: true,
-                          backgroundColor: Colors.transparent,
-                          builder: (ctx) => const MainOptionsSheet(),
-                        );
-                      }
+                    onPressed: () {
+                      showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: Colors.transparent,
+                        builder: (ctx) => const MainOptionsSheet(),
+                      );
                     },
-                    itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-                      const PopupMenuItem<String>(
-                        value: 'share',
-                        child: Row(
-                          children: [
-                            Icon(Icons.person_add_alt_1_rounded, size: 20, color: AppColors.primaryAction),
-                            SizedBox(width: 12),
-                            Text('Share List', style: TextStyle(fontWeight: FontWeight.w600)),
-                          ],
-                        ),
-                      ),
-                      const PopupMenuDivider(),
-                      const PopupMenuItem<String>(
-                        value: 'options',
-                        child: Row(
-                          children: [
-                            Icon(Icons.tune_rounded, size: 20),
-                            SizedBox(width: 12),
-                            Text('List Options'),
-                          ],
-                        ),
-                      ),
-                    ],
                   ),
               ],
             ),
