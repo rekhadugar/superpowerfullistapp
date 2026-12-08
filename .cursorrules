@@ -1,0 +1,74 @@
+# Listicle V2 engineering fundamentals
+
+These rules apply to every change in this Flutter repo. `DEVELOPER_HANDOFF.md` remains the architecture contract for taxonomy, cascading delete, dumb widgets, and scroll math. Follow both.
+
+## 1. Root-cause diagnostics before coding
+
+Do not guess and do not patch a symptom. Before editing code to fix a bug:
+
+1. Read the files on the path that produces the behavior.
+2. Trace the call from the UI into `lib/providers/`, `lib/engine/`, or `lib/services/` until the failing step is identified.
+3. State the root cause before changing the fix.
+
+When the cause depends on runtime data (Firestore snapshots, reorder indexes, scroll offsets, gesture state), add a narrow log or temporary state dump, confirm the evidence, then apply the permanent fix and remove the diagnostic.
+
+Flutter's `ReorderableListView.onReorder` and `onReorderItem` use different index contracts. Confirm which callback the widget uses before adjusting an index.
+
+## 2. Modular architecture and clean code
+
+Keep each layer in its existing directory:
+
+- `lib/models/` domain data only
+- `lib/engine/` pure computation, no Flutter widgets and no I/O
+- `lib/services/` auth, Firestore, migration, and other I/O
+- `lib/providers/` state and coordination
+- `lib/screens/` and `lib/widgets/` rendering and gesture wiring
+- `lib/theme/app_constants.dart` for lengths, radii, and font metrics
+- `lib/theme/app_theme.dart` for colors and text styles
+
+Do not put Firestore calls or sort math inside a widget. Do not grow a screen or provider into a second responsibility. Extract a new file when a change would mix those layers.
+
+Use `AppConstants` and `AppTheme` instead of raw padding, colors, or font sizes. Axis labels come from `AppListType.axis1Label` and `axis2Label`, never from a hardcoded "Store" or "Category" string in UI.
+
+## 3. Cohesive batches and scope discipline
+
+Ship one logical slice at a time. A slice may touch several files when they are one feature (engine, provider, screen, and its test). Finish and verify that slice before starting an unrelated one.
+
+Edit only files the task requires. Do not reformat, revert, or "improve" neighboring behavior in the same change.
+
+## 4. Testing, verification, and regression safety
+
+After a code change, run:
+
+- `flutter test`
+- `flutter analyze`
+
+New engine logic and bug fixes need a test under `test/` that fails before the fix and passes after it. Widget tests must boot the real app behavior they claim to cover. Do not leave a placeholder test that expects a counter.
+
+UI behavior that tests cannot reach still needs a stated manual check and an honest note about what was not run.
+
+## 5. Living documentation and bug tracking
+
+Update the doc that matches the change in the same slice:
+
+- `ARCHITECTURE.md` for data flow, modules, and component contracts
+- `DEVELOPER_HANDOFF.md` when an agent-facing rule changes
+- `FIRESTORE_DB_SCHEMA.md` when a collection or field changes
+- `DEVELOPMENT_PLAN.md` for milestone, active, and upcoming work
+- `BUG_TRACKER.md` for each bug: symptom, root cause, fix, and how it was verified
+- `CHANGELOG.md` for user-facing and architectural changes
+
+Docs stay at the repository root, next to the existing specs. Do not paste implementation into the docs. Describe the contract and point at the module.
+
+## 6. Git hygiene and changelogs
+
+Commit a verified slice on its own. Use a Conventional Commit subject:
+
+- `feat:` user-visible behavior
+- `fix:` a defect
+- `refactor:` structure without behavior change
+- `test:` tests only
+- `docs:` documentation only
+- `chore:` tooling or housekeeping
+
+Stage only the files in that slice. Do not commit secrets, `.env` files, or unrelated dirty files. Add a `CHANGELOG.md` entry for the same slice before the commit.

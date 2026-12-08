@@ -1,0 +1,15 @@
+---
+description: Root-cause, architecture, testing, docs, and commit rules for Listicle
+alwaysApply: true
+---
+
+# Listicle engineering fundamentals
+
+The full text is `.cursorrules`. Follow it together with `DEVELOPER_HANDOFF.md`.
+
+- Trace the bug to a root cause in `lib/engine/`, `lib/providers/`, or `lib/services/` and explain it before editing. Confirm reorder indexes against `onReorder` versus `onReorderItem`.
+- Keep models, engines, services, providers, and widgets apart. Lengths and colors come from `AppConstants` and `AppTheme`. Axis labels come from `AppListType`.
+- Finish one cohesive slice and verify it before the next. Do not edit unrelated files.
+- Run `flutter test` and `flutter analyze`. Cover new engine logic and bug fixes in `test/`.
+- Update `ARCHITECTURE.md`, `DEVELOPMENT_PLAN.md`, `BUG_TRACKER.md`, or `CHANGELOG.md` when the matching fact changes. Schema changes go in `FIRESTORE_DB_SCHEMA.md`.
+- Commit a verified slice with `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, or `chore:`. Record it in `CHANGELOG.md`. Stage only that slice.
