@@ -30,10 +30,14 @@ class AppConstants {
   // --- Badge Layout ---
   static const double badgeHeight = 19.0;
   static const double badgeHorizontalPadding = 10.0;
-  static const double badgeBorderRadius = 10.0;
+  static const double badgeBorderRadius = 4.0;
   static const double badgeIconSize = 11.0;
   static const double badgeIconGap = 4.0;
   static const double badgeFontSize = 11.0;
+  static const double badgeLetterSpacing = 0.0;
+  static const double badgeLineHeight = 1.1;
+  static const double tagWrapSpacing = 8.0;
+  static const int maxTitleWrapSteps = 5;
 
   // --- Viewport Clearance ---
   static const double listTopPadding = 0.0;
@@ -65,13 +69,6 @@ class AppPhysics {
   static const double glideDamping = 20.0;
 }
 
-class AppLayout {
-  static const double headerHeight = 44.0; // Standard iOS/Native header height
-  static const double cardBaseHeight = 56.0; // Base height of the ListItemCard
-  static const double attributeRowHeight = 20.0; // Height per line of wrapped text/tags
-  static const double cardMargin = 12.0; // Bottom margin spacing
-}
-
 // --- NEW: The Fluid Geometry Engine ---
 // Projects scaled boundaries based on the ThemeProvider's multiplier
 class FluidGeometry {
@@ -97,5 +94,20 @@ class FluidGeometry {
   double get badgeIconGap => AppConstants.badgeIconGap * scale;
   double get attributeIconSize => AppConstants.attributeIconSize * scale;
   double get iconSize => 24.0 * scale;
+
+  double titleAvailableWidth(double viewportWidth) {
+    return viewportWidth -
+        (horizontalPadding * 2) -
+        leadingBlockWidth -
+        (interElementGap * 2) -
+        trailingBlockWidth;
+  }
+
+  double tagAvailableWidth(double viewportWidth) {
+    return viewportWidth -
+        (horizontalPadding * 2) -
+        leadingBlockWidth -
+        interElementGap;
+  }
 }
 

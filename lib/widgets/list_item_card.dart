@@ -174,14 +174,27 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
     return Container(
       height: geometry.badgeHeight,
       padding: EdgeInsets.symmetric(horizontal: geometry.badgeHorizontalPadding),
-      decoration: BoxDecoration(color: theme.dividerColor.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(4.0)), // Static radius for badges
+      decoration: BoxDecoration(
+        color: theme.dividerColor.withValues(alpha: 0.3),
+        borderRadius: BorderRadius.circular(AppConstants.badgeBorderRadius),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: geometry.badgeIconSize, color: theme.textTheme.labelSmall?.color),
           SizedBox(width: geometry.badgeIconGap),
           Flexible( // Prevents massive text scaling from breaking the row
-            child: Text(text, style: theme.textTheme.labelSmall?.copyWith(fontSize: AppConstants.badgeFontSize, fontWeight: FontWeight.w600, height: 1.1), maxLines: 1, overflow: TextOverflow.ellipsis),
+            child: Text(
+              text,
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontSize: AppConstants.badgeFontSize,
+                fontWeight: FontWeight.w600,
+                letterSpacing: AppConstants.badgeLetterSpacing,
+                height: AppConstants.badgeLineHeight,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
       ),

@@ -9,7 +9,7 @@ Listicle is a Flutter app for shared lists. Shopping lists can be merged into on
 | `lib/models/` | `ListItem`, `MacroList`, `AppListType`, `GroupConfig` |
 | `lib/engine/` | Sort, reorder, aisle path, shopping aggregation, sticky-header math |
 | `lib/services/` | Auth, dictionary, migration |
-| `lib/providers/` | `ListProvider`, `MacroListProvider`, `SettingsProvider`, `ThemeProvider` |
+| `lib/providers/` | `ListProvider`, `ShoppingProvider`, `MacroListProvider`, `SettingsProvider`, `ThemeProvider` |
 | `lib/screens/` and `lib/widgets/` | Rendering and gestures |
 | `lib/theme/` | `AppConstants` geometry and `AppTheme` styling |
 
@@ -25,9 +25,9 @@ Item position uses three fractional ranks: `categoryOrder`, `typeOrder`, and `gl
 
 ## Shopping trip
 
-`ListProvider.initializeShoppingMode` loads active items from every `sys_shopping` list. `ShoppingModeEngine` splits them for the chosen store into the main aisle list, items also available at that store, and items hidden from that store. Checking an item writes back to the list it came from.
+`ListProvider` owns the open list: items, order, selection, and edit. `ShoppingProvider` owns one trip. Checking, hiding, or deleting during a trip writes back to the item's origin list. The open list refreshes only when that origin is the list on screen. Selection and the edit sheet stay on `ListProvider`, so both screens share one selection. Both sides change a list's active-item total through `ActiveItemCount`.
 
-Aisle order is per store. `SettingsProvider.aislePathFor` resolves it. A store without a custom route uses the type's category order. Items inside an aisle are alphabetical.
+Aisle order is per store. `SettingsProvider.aislePathFor` resolves it. A store without a custom route uses the type's category order. Items inside an aisle are alphabetical. `ShoppingModeEngine.withLearnedStore` records a named store when an item is checked off there. "Any" is not stored as a learned location.
 
 ## Collaboration
 
@@ -35,4 +35,4 @@ Lists live in `/lists/{listId}` with an `editors` array and `ownerId`. Items liv
 
 ## Scroll math
 
-Row heights used by the list are constants in `AppConstants`. `StickyHeaderEngine` binary-searches a precomputed Y cache. A layout height change must be copied into that cache in the same change.
+Row heights used by the list are constants in `AppConstants`. `ItemLayoutEngine` measures title and tag rows for both the list and Shop Mode, and `ListItemCard` paints badges from the same constants. `StickyHeaderEngine` binary-searches a precomputed Y cache. A layout height change must be copied into that cache in the same change.

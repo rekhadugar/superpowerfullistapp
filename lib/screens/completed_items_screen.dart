@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../engine/sticky_header_engine.dart';
 import '../models/list_item.dart';
 import '../providers/list_provider.dart';
+import '../providers/shopping_provider.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../widgets/batch_action_bar.dart';
@@ -108,12 +109,13 @@ class _CompletedItemsScreenState extends State<CompletedItemsScreen> {
   @override
   Widget build(BuildContext context) {
     final listProvider = context.watch<ListProvider>();
+    final trip = widget.isShoppingMode ? context.watch<ShoppingProvider>() : null;
     final theme = Theme.of(context);
     final double safeBottomPadding = MediaQuery.of(context).padding.bottom;
 
     // FIXED: Dynamically load the correct array based on context
     List<dynamic> displayList = widget.isShoppingMode
-        ? ['Completed Shopping Items', ...listProvider.shoppingCompletedItems]
+        ? ['Completed Shopping Items', ...trip!.shoppingCompletedItems]
         : listProvider.checkedDisplayList;
 
     return GestureDetector(
@@ -202,8 +204,8 @@ class _CompletedItemsScreenState extends State<CompletedItemsScreen> {
 
                           onCheck: () { // (And do the exact same for onCheckout below it)
                             if (widget.isShoppingMode) {
-                              listProvider.restoreShoppingItems([item.id]);
-                              _showActionToast(context, '${item.title} restored', () => listProvider.toggleShoppingItemsCompletion([item.id]));
+                              trip!.restoreShoppingItems([item.id]);
+                              _showActionToast(context, '${item.title} restored', () => trip.toggleShoppingItemsCompletion([item.id]));
                             } else {
                               final id = listProvider.toggleCompletion(item.id);
                               _showActionToast(context, '${item.title} restored', () => listProvider.toggleCompletion(id)); // Undo restore
@@ -236,8 +238,8 @@ class _CompletedItemsScreenState extends State<CompletedItemsScreen> {
 
                           onCheckout: () {
                             if (widget.isShoppingMode) {
-                              listProvider.restoreShoppingItems([item.id]);
-                              _showActionToast(context, '${item.title} restored', () => listProvider.toggleShoppingItemsCompletion([item.id]));
+                              trip!.restoreShoppingItems([item.id]);
+                              _showActionToast(context, '${item.title} restored', () => trip.toggleShoppingItemsCompletion([item.id]));
                             } else {
                               final id = listProvider.toggleCompletion(item.id);
                               _showActionToast(context, '${item.title} restored', () => listProvider.toggleCompletion(id)); // Undo restore
@@ -250,9 +252,9 @@ class _CompletedItemsScreenState extends State<CompletedItemsScreen> {
                           },
                           onDelete: () {
                             if (widget.isShoppingMode) {
-                              listProvider.deleteShoppingItemPermanently(item.id);
+                              trip!.deleteShoppingItemPermanently(item.id);
                               // FIXED: Now we can restore items permanently deleted from the completed screen!
-                              _showActionToast(context, '${item.title} permanently deleted', () => listProvider.restoreDeletedShoppingItems([item.id]));
+                              _showActionToast(context, '${item.title} permanently deleted', () => trip.restoreDeletedShoppingItems([item.id]));
                             } else {
                               final id = listProvider.deleteItem(item.id);
                               _showActionToast(context, '${item.title} permanently deleted', () => listProvider.restoreItems([id]));

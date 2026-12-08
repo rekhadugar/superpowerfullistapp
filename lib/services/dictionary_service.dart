@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:path_provider/path_provider.dart';
 import '../data/mock_global_dictionary.dart';
+import '../engine/suggestion_collapse.dart';
 
 class DictionaryService {
   // SHIELD 3: The Local Memory Cache
@@ -59,10 +60,11 @@ class DictionaryService {
     // SHIELD 1: Character Threshold
     if (q.length < 3) return [];
 
-    // Filter the RAM array instantly
-    return _inMemoryDictionary
-        .where((item) => item.title.toLowerCase().startsWith(q))
-        .take(8) // Limit to 8 to keep the UI clean
-        .toList();
+    // Collapse before the limit. The USDA import stores one row per source
+    // record, so "Milk, whole" and "Milk, low fat" both arrive as "Milk".
+    return collapseSuggestionsByTitle(
+      _inMemoryDictionary.where((item) => item.title.toLowerCase().startsWith(q)),
+      limit: 8,
+    );
   }
 }

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
+import '../providers/shopping_provider.dart';
 import '../models/list_item.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
@@ -95,13 +96,14 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final provider = context.watch<ListProvider>();
-    _syncDraftWithProvider(provider);
+    final trip = context.watch<ShoppingProvider>();
+    _syncDraftWithProvider(provider, trip.shoppingModeItems);
   }
 
-  void _syncDraftWithProvider(ListProvider provider) {
+  void _syncDraftWithProvider(ListProvider provider, List<ListItem> shoppingItems) {
     if (provider.editItemId != null) {
       if (_originalItem == null || _originalItem!.id != provider.editItemId) {
-        final item = _findItem(provider, provider.editItemId!);
+        final item = _findItem(provider, shoppingItems, provider.editItemId!);
         if (item != null) {
           _originalItem = item;
           _draftItem = item.copyWith();
@@ -135,15 +137,15 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
     }
   }
 
-  ListItem? _findItem(ListProvider provider, String id) {
+  ListItem? _findItem(ListProvider provider, List<ListItem> shoppingItems, String id) {
     int index = provider.displayList.indexWhere((i) => i is ListItem && i.id == id);
     if (index != -1) return provider.displayList[index] as ListItem;
 
     index = provider.checkedDisplayList.indexWhere((i) => i is ListItem && i.id == id);
     if (index != -1) return provider.checkedDisplayList[index] as ListItem;
 
-    index = provider.shoppingModeItems.indexWhere((i) => i.id == id);
-    if (index != -1) return provider.shoppingModeItems[index];
+    index = shoppingItems.indexWhere((i) => i.id == id);
+    if (index != -1) return shoppingItems[index];
 
     return null;
   }
@@ -258,7 +260,7 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
     }
   }
 
-  List<String> _getPopularList(ListProvider provider, String propertyType, List<String> baseSettings) {
+  List<String> _getPopularList(ListProvider provider, List<ListItem> shoppingItems, String propertyType, List<String> baseSettings) {
     final dict = provider.searchSmartDictionary('');
     final results = List<String>.from(baseSettings);
 
@@ -271,7 +273,7 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
     }
 
     // Scan real-time memory
-    final activeItems = [...provider.displayList, ...provider.checkedDisplayList, ...provider.shoppingModeItems];
+    final activeItems = [...provider.displayList, ...provider.checkedDisplayList, ...shoppingItems];
     for (var item in activeItems) {
       if (item is ListItem) {
         String val = propertyType == 'store' ? item.type : item.category;
@@ -482,6 +484,7 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
   Widget build(BuildContext context) {
     final provider = context.watch<ListProvider>();
     if (_draftItem == null) return const SizedBox.shrink();
+    final shoppingItems = context.watch<ShoppingProvider>().shoppingModeItems;
 
     final isVisible = provider.editItemId != null;
     final screenHeight = MediaQuery.of(context).size.height;
@@ -520,7 +523,7 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
 
     final double maxWrapWidth = MediaQuery.of(context).size.width - (geometry.horizontalPadding * 2);
 
-    List<String> rawCategories = _getPopularList(provider, 'category', axis2Base);
+    List<String> rawCategories = _getPopularList(provider, shoppingItems, 'category', axis2Base);
     if (_draftItem!.category.isNotEmpty && _draftItem!.category != 'Everything Else' && !rawCategories.contains(_draftItem!.category)) {
       rawCategories.insert(0, _draftItem!.category);
     }
@@ -530,7 +533,7 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
     }
     final displayCategories = _getFittingItems(rawCategories, maxWrapWidth, theme);
 
-    List<String> rawStores = _getPopularList(provider, 'store', axis1Base);
+    List<String> rawStores = _getPopularList(provider, shoppingItems, 'store', axis1Base);
     if (_draftItem!.type.isNotEmpty && _draftItem!.type != 'Any' && !rawStores.contains(_draftItem!.type)) {
       rawStores.insert(0, _draftItem!.type);
     }

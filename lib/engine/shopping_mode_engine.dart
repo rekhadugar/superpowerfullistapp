@@ -49,6 +49,16 @@ class ShoppingModeEngine {
     return sortedShops;
   }
 
+  /// Remember that an item was bought at [store]. "Any" does not become a learned location.
+  static List<String> withLearnedStore(List<String> locations, String? store) {
+    final copy = List<String>.from(locations);
+    if (store == null || store == 'Any') return copy;
+    if (!copy.map((location) => location.toLowerCase()).contains(store.toLowerCase())) {
+      copy.add(store);
+    }
+    return copy;
+  }
+
   /// The Core Aggregation Engine.
   /// Processes all lists, applies the learning heuristics, and builds the UI groupings.
   static ShoppingModeResult process({

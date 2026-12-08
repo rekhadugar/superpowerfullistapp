@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
+import '../providers/shopping_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_drawer.dart';
 import 'main_screen.dart';
@@ -51,7 +52,7 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> {
 
           if (index == 1) {
             final macroLists = context.read<MacroListProvider>().lists;
-            context.read<ListProvider>().initializeShoppingMode(macroLists);
+            context.read<ShoppingProvider>().initializeShoppingMode(macroLists);
           }
         },
         behavior: HitTestBehavior.opaque,

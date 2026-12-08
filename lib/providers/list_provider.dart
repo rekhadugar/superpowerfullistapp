@@ -6,31 +6,23 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/mock_global_dictionary.dart';
+import '../engine/item_layout_engine.dart';
 import '../engine/pending_items.dart';
 import '../engine/reorder_engine.dart';
 import '../engine/sort_mode_engine.dart';
 import '../engine/sticky_header_engine.dart';
 import '../models/list_item.dart';
+import '../services/active_item_count.dart';
 import '../services/auth_service.dart';
-import '../theme/app_constants.dart';
 
 class ListProvider extends ChangeNotifier {
   String? _currentListId;
   double _viewportWidth = 0.0;
   double _textScaleFactor = 1.0;
 
-  // --- CROSS-LIST SHOPPING MODE STATE ---
-  final List<ListItem> _shoppingModeItems = [];
-  final List<ListItem> _shoppingCompletedItems = []; // NEW: Global completed array
-  final Map<String, String> _itemOriginMap = {};
-  String? _activeShoppingStore;
-
-  bool _isLoadingShoppingMode = true;
-
-  List<ListItem> get shoppingModeItems => _shoppingModeItems;
-  List<ListItem> get shoppingCompletedItems => _shoppingCompletedItems; // NEW
-  String? get activeShoppingStore => _activeShoppingStore;
-  bool get isLoadingShoppingMode => _isLoadingShoppingMode;
+  String? get currentListId => _currentListId;
+  double get viewportWidth => _viewportWidth;
+  double get textScaleFactor => _textScaleFactor;
 
   // --- SORTING STATE & PREFERENCES ---
   SortMode _currentSortMode = SortMode.categories;
@@ -490,7 +482,7 @@ class ListProvider extends ChangeNotifier {
     _items.add(newItem);
     _pendingItemIds.add(newItem.id);
     _buildDisplayList();
-    _adjustActiveItemCount(_currentListId!, 1);
+    ActiveItemCount.adjust(_currentListId!, 1);
 
     _flashItemId = newItem.id;
     notifyListeners();
@@ -518,7 +510,7 @@ class ListProvider extends ChangeNotifier {
     if (index != -1) {
       final isNowCompleted = !_items[index].isCompleted;
 
-      _adjustActiveItemCount(_currentListId!, isNowCompleted ? -1 : 1);
+      ActiveItemCount.adjust(_currentListId!, isNowCompleted ? -1 : 1);
 
       // FIXED: Synced with the shared collection path
       FirebaseFirestore.instance
@@ -542,7 +534,7 @@ class ListProvider extends ChangeNotifier {
     final index = _items.indexWhere((item) => item.id == id);
     if (index != -1) {
       if (!_items[index].isDeleted && !_items[index].isCompleted) {
-        _adjustActiveItemCount(_currentListId!, -1);
+        ActiveItemCount.adjust(_currentListId!, -1);
       }
 
       // FIXED: Synced with the shared collection path
@@ -620,7 +612,7 @@ class ListProvider extends ChangeNotifier {
 
       bool wasInactive = oldItem.isDeleted || oldItem.isCompleted;
       if (wasInactive) {
-        _adjustActiveItemCount(_currentListId!, 1);
+        ActiveItemCount.adjust(_currentListId!, 1);
       }
 
       listRef.doc(id).update({
@@ -820,7 +812,7 @@ class ListProvider extends ChangeNotifier {
       }
     }
     if (changedCount > 0) {
-      _adjustActiveItemCount(_currentListId!, -changedCount);
+      ActiveItemCount.adjust(_currentListId!, -changedCount);
       batch.commit();
       _buildDisplayList();
       _buildCheckedDisplayList();
@@ -852,7 +844,7 @@ class ListProvider extends ChangeNotifier {
       }
     }
 
-    if (activeChecked > 0) _adjustActiveItemCount(_currentListId!, -activeChecked);
+    if (activeChecked > 0) ActiveItemCount.adjust(_currentListId!, -activeChecked);
     batch.commit();
     clearSelection();
     _buildDisplayList();
@@ -880,7 +872,7 @@ class ListProvider extends ChangeNotifier {
       }
     }
 
-    if (activeDeleted > 0) _adjustActiveItemCount(_currentListId!, -activeDeleted);
+    if (activeDeleted > 0) ActiveItemCount.adjust(_currentListId!, -activeDeleted);
     batch.commit();
     clearSelection();
     _buildDisplayList();
@@ -914,7 +906,7 @@ class ListProvider extends ChangeNotifier {
       }
     }
     if (activeRestored > 0) {
-      _adjustActiveItemCount(_currentListId!, activeRestored);
+      ActiveItemCount.adjust(_currentListId!, activeRestored);
       batch.commit();
       _buildDisplayList();
       _buildCheckedDisplayList();
@@ -946,8 +938,8 @@ class ListProvider extends ChangeNotifier {
     }
 
     if (activeMoved > 0) {
-      _adjustActiveItemCount(_currentListId!, -activeMoved);
-      _adjustActiveItemCount(targetListId, activeMoved);
+      ActiveItemCount.adjust(_currentListId!, -activeMoved);
+      ActiveItemCount.adjust(targetListId, activeMoved);
     }
 
     await batch.commit();
@@ -980,7 +972,7 @@ class ListProvider extends ChangeNotifier {
       timeOffset++;
     }
 
-    if (activeCopied > 0) _adjustActiveItemCount(targetListId, activeCopied);
+    if (activeCopied > 0) ActiveItemCount.adjust(targetListId, activeCopied);
 
     await batch.commit();
     clearSelection();
@@ -1011,7 +1003,7 @@ class ListProvider extends ChangeNotifier {
 
     if (newItems.isNotEmpty) {
       int activeCopied = newItems.where((i) => !i.isCompleted && !i.isDeleted).length;
-      if (activeCopied > 0) _adjustActiveItemCount(_currentListId!, activeCopied);
+      if (activeCopied > 0) ActiveItemCount.adjust(_currentListId!, activeCopied);
 
       _items.addAll(newItems);
       batch.commit();
@@ -1084,87 +1076,19 @@ class ListProvider extends ChangeNotifier {
   }
 
   void _recalculateWraps() {
-    bool stateChanged = false;
+    var stateChanged = false;
 
-    // FIXED: Tap into the FluidGeometry engine
-    final geometry = FluidGeometry(_textScaleFactor);
-
-    // FIXED: Calculate available width by subtracting scaled margins and UI blocks
-    final double titleAvailableWidth = _viewportWidth -
-        (geometry.horizontalPadding * 2) -
-        geometry.leadingBlockWidth -
-        (geometry.interElementGap * 2) -
-        geometry.trailingBlockWidth;
-
-    final double tagAvailableWidth = _viewportWidth -
-        (geometry.horizontalPadding * 2) -
-        geometry.leadingBlockWidth -
-        geometry.interElementGap;
-
-    if (titleAvailableWidth <= 0) return;
-
-    for (int i = 0; i < _items.length; i++) {
+    for (var i = 0; i < _items.length; i++) {
       final item = _items[i];
-
-      final TextPainter tp = TextPainter(
-        text: TextSpan(
-            text: item.title,
-            style: const TextStyle(fontSize: AppConstants.titleFontSize, height: AppConstants.titleLineHeight)
-        ),
-        textDirection: TextDirection.ltr,
-        maxLines: AppConstants.maxTitleLines,
-        textScaler: TextScaler.linear(_textScaleFactor), // TextScaler handles the font size automatically
-      )..layout(maxWidth: titleAvailableWidth);
-
-      final int lineCount = tp.didExceedMaxLines
-          ? AppConstants.maxTitleLines
-          : tp.getBoxesForSelection(TextSelection(baseOffset: 0, extentOffset: item.title.length)).isNotEmpty
-          ? (tp.height / (AppConstants.titleFontSize * AppConstants.titleLineHeight * _textScaleFactor)).round()
-          : 1;
-
-      final int calculatedNWrap = (lineCount - 1).clamp(0, 5);
-
-      int calculatedTagRows = 0;
-      if (item.attributeRows.isNotEmpty) {
-        double currentLineWidth = 0.0;
-        calculatedTagRows = 1;
-        const double wrapSpacing = 8.0;
-
-        for (String tag in item.attributeRows) {
-          final TextPainter tagTp = TextPainter(
-            text: TextSpan(
-                text: tag,
-                style: const TextStyle(
-                    fontSize: AppConstants.badgeFontSize,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.2,
-                    height: 1.1)),
-            textDirection: TextDirection.ltr,
-            textScaler: TextScaler.linear(_textScaleFactor),
-          )..layout();
-
-          // FIXED: Badge width now calculates against the scaled paddings and icon gaps
-          final double actualBadgeWidth = tagTp.width +
-              (geometry.badgeHorizontalPadding * 2) +
-              geometry.badgeIconSize +
-              geometry.badgeIconGap;
-
-          if (currentLineWidth == 0.0) {
-            currentLineWidth = actualBadgeWidth;
-          } else if (currentLineWidth + wrapSpacing + actualBadgeWidth > tagAvailableWidth) {
-            calculatedTagRows++;
-            currentLineWidth = actualBadgeWidth;
-          } else {
-            currentLineWidth += wrapSpacing + actualBadgeWidth;
-          }
-        }
-      }
-
-      if (item.nWrap != calculatedNWrap || item.nTagRows != calculatedTagRows) {
-        _items[i] = item.copyWith(
-            nWrap: calculatedNWrap,
-            nTagRows: calculatedTagRows
-        );
+      final metrics = ItemLayoutEngine.measure(
+        title: item.title,
+        tags: item.attributeRows,
+        viewportWidth: _viewportWidth,
+        textScale: _textScaleFactor,
+      );
+      if (metrics == null) return;
+      if (item.nWrap != metrics.nWrap || item.nTagRows != metrics.nTagRows) {
+        _items[i] = item.copyWith(nWrap: metrics.nWrap, nTagRows: metrics.nTagRows);
         stateChanged = true;
       }
     }
@@ -1328,430 +1252,27 @@ class ListProvider extends ChangeNotifier {
     }
   }
 
-  // ==========================================
-  // SHOPPING MODE ENGINE HOOKS
-  // ==========================================
-
-  void setShoppingStore(String? store) {
-    _activeShoppingStore = store;
+  void syncOpenListItem(String listId, ListItem updatedItem) {
+    if (_currentListId != listId) return;
+    final index = _items.indexWhere((item) => item.id == updatedItem.id);
+    if (index == -1) return;
+    _items[index] = updatedItem;
+    _buildDisplayList();
+    _buildCheckedDisplayList();
     notifyListeners();
   }
 
-  // --- NEW: INCREMENT HELPER ---
-  // Uses atomic FieldValue increments to safely update the parent MacroList
-  void _adjustActiveItemCount(String listId, int delta) {
-    if (delta == 0) return;
-    final uid = AuthService.currentUserId;
-    if (uid == null) return;
-
-    // FIXED: Point to the shared collection path
-    FirebaseFirestore.instance
-        .collection('lists')
-        .doc(listId)
-        .set({'activeItemCount': FieldValue.increment(delta)}, SetOptions(merge: true));
+  void markOpenListItemPresent(String listId, String itemId) {
+    if (_currentListId != listId) return;
+    final index = _items.indexWhere((item) => item.id == itemId);
+    if (index == -1) return;
+    _items[index] = _items[index].copyWith(isDeleted: false);
   }
 
-  Future<void> initializeShoppingMode(List<dynamic> allMacroLists) async {
-    _isLoadingShoppingMode = true;
-    notifyListeners();
-
-    _shoppingModeItems.clear();
-    _shoppingCompletedItems.clear();
-    _itemOriginMap.clear();
-    _activeShoppingStore = null;
-
-    final uid = AuthService.currentUserId;
-    if (uid == null) {
-      _isLoadingShoppingMode = false;
-      notifyListeners();
-      return;
-    }
-
-    final shoppingLists = allMacroLists.where((l) => l.typeId == 'sys_shopping' && l.activeItemCount != 0).toList();
-
-    final fetchTasks = shoppingLists.map((list) async {
-      try {
-        // FIXED: Synced with the shared collection path
-        final snapshot = await FirebaseFirestore.instance
-            .collection('lists')
-            .doc(list.id)
-            .collection('items')
-            .get();
-
-        return {
-          'listId': list.id,
-          'listRef': list,
-          'docs': snapshot.docs,
-        };
-      } catch (e) {
-        return {'listId': list.id, 'listRef': list, 'docs': []};
-      }
-    });
-
-    final results = await Future.wait(fetchTasks);
-
-    for (var result in results) {
-      final listId = result['listId'] as String;
-      final parentList = result['listRef'] as dynamic;
-      final docs = result['docs'] as List<dynamic>;
-
-      int actualActiveCount = 0;
-
-      for (var doc in docs) {
-        final item = ListItem.fromMap(doc.data());
-        if (!item.isDeleted) {
-          _itemOriginMap[item.id] = listId;
-
-          if (item.isCompleted) {
-            _shoppingCompletedItems.add(item);
-          } else {
-            actualActiveCount++;
-            _shoppingModeItems.add(item);
-          }
-        }
-      }
-
-      if (parentList.activeItemCount == -1) {
-        // FIXED: Pointing to the shared collection
-        FirebaseFirestore.instance
-            .collection('lists')
-            .doc(listId)
-            .set({'activeItemCount': actualActiveCount}, SetOptions(merge: true));
-      }
-    }
-
-    _recalculateWrapsForShopping();
-    _isLoadingShoppingMode = false;
+  void rebuildOpenList() {
+    if (_currentListId == null) return;
+    _buildDisplayList();
+    _buildCheckedDisplayList();
     notifyListeners();
   }
-
-  // FIXED: Added companion geometric engine wrapper specifically designed for cross-list state
-  void _recalculateWrapsForShopping() {
-    final geometry = FluidGeometry(_textScaleFactor);
-
-    final double titleAvailableWidth = _viewportWidth -
-        (geometry.horizontalPadding * 2) -
-        geometry.leadingBlockWidth -
-        (geometry.interElementGap * 2) -
-        geometry.trailingBlockWidth;
-
-    final double tagAvailableWidth = _viewportWidth -
-        (geometry.horizontalPadding * 2) -
-        geometry.leadingBlockWidth -
-        geometry.interElementGap;
-
-    if (titleAvailableWidth <= 0) return;
-
-    int calcWrap(ListItem item) {
-      final TextPainter tp = TextPainter(
-        text: TextSpan(
-            text: item.title,
-            style: const TextStyle(fontSize: AppConstants.titleFontSize, height: AppConstants.titleLineHeight)
-        ),
-        textDirection: TextDirection.ltr,
-        maxLines: AppConstants.maxTitleLines,
-        textScaler: TextScaler.linear(_textScaleFactor),
-      )..layout(maxWidth: titleAvailableWidth);
-
-      final int lineCount = tp.didExceedMaxLines
-          ? AppConstants.maxTitleLines
-          : tp.getBoxesForSelection(TextSelection(baseOffset: 0, extentOffset: item.title.length)).isNotEmpty
-          ? (tp.height / (AppConstants.titleFontSize * AppConstants.titleLineHeight * _textScaleFactor)).round()
-          : 1;
-
-      return (lineCount - 1).clamp(0, 5);
-    }
-
-    int calcTags(ListItem item) {
-      int calculatedTagRows = 0;
-      if (item.attributeRows.isNotEmpty) {
-        double currentLineWidth = 0.0;
-        calculatedTagRows = 1;
-        const double wrapSpacing = 8.0;
-
-        for (String tag in item.attributeRows) {
-          final TextPainter tagTp = TextPainter(
-            text: TextSpan(
-                text: tag,
-                style: const TextStyle(
-                    fontSize: 12.0, // Constant mapping equivalent to AppConstants.badgeFontSize
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.2,
-                    height: 1.1)),
-            textDirection: TextDirection.ltr,
-            textScaler: TextScaler.linear(_textScaleFactor),
-          )..layout();
-
-          final double actualBadgeWidth = tagTp.width +
-              (geometry.badgeHorizontalPadding * 2) +
-              geometry.badgeIconSize +
-              geometry.badgeIconGap;
-
-          if (currentLineWidth == 0.0) {
-            currentLineWidth = actualBadgeWidth;
-          } else if (currentLineWidth + wrapSpacing + actualBadgeWidth > tagAvailableWidth) {
-            calculatedTagRows++;
-            currentLineWidth = actualBadgeWidth;
-          } else {
-            currentLineWidth += wrapSpacing + actualBadgeWidth;
-          }
-        }
-      }
-      return calculatedTagRows;
-    }
-
-    // Process the Active Shopping Array
-    for (int i = 0; i < _shoppingModeItems.length; i++) {
-      final item = _shoppingModeItems[i];
-      final calculatedNWrap = calcWrap(item);
-      final calculatedTagRows = calcTags(item);
-      if (item.nWrap != calculatedNWrap || item.nTagRows != calculatedTagRows) {
-        _shoppingModeItems[i] = item.copyWith(nWrap: calculatedNWrap, nTagRows: calculatedTagRows);
-      }
-    }
-
-    // Process the Completed Shopping Array
-    for (int i = 0; i < _shoppingCompletedItems.length; i++) {
-      final item = _shoppingCompletedItems[i];
-      final calculatedNWrap = calcWrap(item);
-      final calculatedTagRows = calcTags(item);
-      if (item.nWrap != calculatedNWrap || item.nTagRows != calculatedTagRows) {
-        _shoppingCompletedItems[i] = item.copyWith(nWrap: calculatedNWrap, nTagRows: calculatedTagRows);
-      }
-    }
-  }
-
-  Future<void> _updateOriginListStorage(String itemId, ListItem updatedItem) async {
-    final listId = _itemOriginMap[itemId];
-    if (listId == null) return;
-
-    final uid = AuthService.currentUserId;
-    if (uid == null) return;
-
-    // FIXED: Synced with the shared collection path
-    await FirebaseFirestore.instance
-        .collection('lists')
-        .doc(listId)
-        .collection('items')
-        .doc(itemId)
-        .update(updatedItem.toMap());
-
-    if (_currentListId == listId) {
-      final activeIndex = _items.indexWhere((i) => i.id == itemId);
-      if (activeIndex != -1) {
-        _items[activeIndex] = updatedItem;
-        _buildDisplayList();
-        _buildCheckedDisplayList();
-      }
-    }
-  }
-
-  Future<void> toggleShoppingItemsCompletion(List<String> itemIds) async {
-    Map<String, int> listDeltas = {};
-
-    for (String itemId in itemIds) {
-      int index = _shoppingModeItems.indexWhere((i) => i.id == itemId);
-      if (index != -1) {
-        ListItem item = _shoppingModeItems[index];
-
-        final listId = _itemOriginMap[itemId];
-        if (listId != null) {
-          listDeltas[listId] = (listDeltas[listId] ?? 0) - 1; // Leaving active array
-        }
-
-        if (_activeShoppingStore != null && _activeShoppingStore != 'Any') {
-          final currentLocs = List<String>.from(item.locations);
-          if (!currentLocs.map((e) => e.toLowerCase()).contains(_activeShoppingStore!.toLowerCase())) {
-            currentLocs.add(_activeShoppingStore!);
-            item = item.copyWith(locations: currentLocs);
-          }
-        }
-
-        item = item.copyWith(isCompleted: true, completedAt: DateTime.now());
-
-        _shoppingModeItems.removeAt(index);
-        _shoppingCompletedItems.insert(0, item);
-        await _updateOriginListStorage(itemId, item);
-      }
-    }
-
-    for (var entry in listDeltas.entries) {
-      _adjustActiveItemCount(entry.key, entry.value);
-    }
-
-    clearSelection();
-    notifyListeners();
-  }
-
-  Future<void> restoreShoppingItems(List<String> itemIds) async {
-    Map<String, int> listDeltas = {};
-
-    for (String itemId in itemIds) {
-      int compIndex = _shoppingCompletedItems.indexWhere((i) => i.id == itemId);
-      if (compIndex != -1) {
-        ListItem item = _shoppingCompletedItems[compIndex];
-        item = item.copyWith(isCompleted: false, completedAt: null);
-
-        final listId = _itemOriginMap[itemId];
-        if (listId != null) {
-          listDeltas[listId] = (listDeltas[listId] ?? 0) + 1; // Returning to active array
-        }
-
-        _shoppingCompletedItems.removeAt(compIndex);
-        _shoppingModeItems.insert(0, item);
-        await _updateOriginListStorage(itemId, item);
-      }
-    }
-
-    for (var entry in listDeltas.entries) {
-      _adjustActiveItemCount(entry.key, entry.value);
-    }
-
-    notifyListeners();
-  }
-
-  Future<void> deleteShoppingItems(List<String> itemIds) async {
-    Map<String, int> listDeltas = {};
-
-    for (String itemId in itemIds) {
-      int index = _shoppingModeItems.indexWhere((i) => i.id == itemId);
-      if (index != -1) {
-        ListItem item = _shoppingModeItems[index];
-        item = item.copyWith(isDeleted: true);
-
-        final listId = _itemOriginMap[itemId];
-        if (listId != null) {
-          listDeltas[listId] = (listDeltas[listId] ?? 0) - 1; // Leaving active array
-        }
-
-        _shoppingModeItems.removeAt(index);
-        await _updateOriginListStorage(itemId, item);
-        continue;
-      }
-
-      int compIndex = _shoppingCompletedItems.indexWhere((i) => i.id == itemId);
-      if (compIndex != -1) {
-        ListItem item = _shoppingCompletedItems[compIndex];
-        item = item.copyWith(isDeleted: true);
-        _shoppingCompletedItems.removeAt(compIndex);
-        await _updateOriginListStorage(itemId, item);
-      }
-    }
-
-    for (var entry in listDeltas.entries) {
-      _adjustActiveItemCount(entry.key, entry.value);
-    }
-
-    clearSelection();
-    notifyListeners();
-  }
-
-  Future<void> restoreDeletedShoppingItems(List<String> itemIds) async {
-    final uid = AuthService.currentUserId;
-    if (uid == null) return;
-    Map<String, int> listDeltas = {};
-
-    for (String itemId in itemIds) {
-      final listId = _itemOriginMap[itemId];
-      if (listId == null) continue;
-
-      // FIXED: Synced with the shared collection path
-      final docRef = FirebaseFirestore.instance
-          .collection('lists')
-          .doc(listId)
-          .collection('items')
-          .doc(itemId);
-
-      final snapshot = await docRef.get();
-      if (snapshot.exists && snapshot.data() != null) {
-        ListItem item = ListItem.fromMap(snapshot.data()!);
-        item = item.copyWith(isDeleted: false);
-
-        await docRef.update({'isDeleted': false});
-
-        if (!item.isCompleted) {
-          listDeltas[listId] = (listDeltas[listId] ?? 0) + 1;
-          _shoppingModeItems.insert(0, item);
-        } else {
-          _shoppingCompletedItems.insert(0, item);
-        }
-      }
-
-      if (_currentListId == listId) {
-        final activeIndex = _items.indexWhere((i) => i.id == itemId);
-        if (activeIndex != -1) {
-          _items[activeIndex] = _items[activeIndex].copyWith(isDeleted: false);
-        }
-      }
-    }
-
-    for (var entry in listDeltas.entries) {
-      _adjustActiveItemCount(entry.key, entry.value);
-    }
-
-    if (_currentListId != null) {
-      _buildDisplayList();
-      _buildCheckedDisplayList();
-    }
-
-    notifyListeners();
-  }
-
-  Future<void> deleteShoppingItemPermanently(String itemId) async {
-    int compIndex = _shoppingCompletedItems.indexWhere((i) => i.id == itemId);
-    if (compIndex != -1) {
-      ListItem item = _shoppingCompletedItems[compIndex];
-      item = item.copyWith(isDeleted: true);
-      _shoppingCompletedItems.removeAt(compIndex);
-      await _updateOriginListStorage(itemId, item);
-      notifyListeners();
-    }
-  }
-
-  Future<void> banishShoppingItems(List<String> itemIds) async {
-    if (_activeShoppingStore == null) return;
-
-    for (String itemId in itemIds) {
-      final index = _shoppingModeItems.indexWhere((i) => i.id == itemId);
-      if (index == -1) continue;
-
-      ListItem item = _shoppingModeItems[index];
-      final currentExclusions = List<String>.from(item.excludedLocations);
-
-      if (!currentExclusions.map((e) => e.toLowerCase()).contains(_activeShoppingStore!.toLowerCase())) {
-        currentExclusions.add(_activeShoppingStore!);
-        item = item.copyWith(excludedLocations: currentExclusions);
-
-        _shoppingModeItems[index] = item;
-        await _updateOriginListStorage(itemId, item);
-      }
-    }
-    clearSelection(); // Clear multi-select state when done
-    notifyListeners();
-  }
-
-  Future<void> unbanishShoppingItems(List<String> itemIds) async {
-    if (_activeShoppingStore == null) return;
-
-    for (String itemId in itemIds) {
-      final index = _shoppingModeItems.indexWhere((i) => i.id == itemId);
-      if (index == -1) continue;
-
-      ListItem item = _shoppingModeItems[index];
-      final currentExclusions = List<String>.from(item.excludedLocations);
-      final storeLower = _activeShoppingStore!.toLowerCase();
-
-      if (currentExclusions.map((e) => e.toLowerCase()).contains(storeLower)) {
-        currentExclusions.removeWhere((e) => e.toLowerCase() == storeLower);
-        item = item.copyWith(excludedLocations: currentExclusions);
-
-        _shoppingModeItems[index] = item;
-        await _updateOriginListStorage(itemId, item);
-      }
-    }
-    clearSelection(); // Clear multi-select state when done
-    notifyListeners();
-  }
-
-
 }

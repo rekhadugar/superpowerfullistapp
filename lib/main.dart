@@ -8,6 +8,7 @@ import 'package:listicle_v2/services/migration_service.dart';
 import 'package:provider/provider.dart';
 import 'theme/app_theme.dart';
 import 'providers/list_provider.dart';
+import 'providers/shopping_provider.dart';
 import 'providers/theme_provider.dart';
 
 // Firebase Foundation Imports
@@ -47,6 +48,10 @@ void main() async {
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => MacroListProvider()),
         ChangeNotifierProvider(create: (_) => ListProvider()),
+        ChangeNotifierProxyProvider<ListProvider, ShoppingProvider>(
+          create: (context) => ShoppingProvider(context.read<ListProvider>()),
+          update: (_, lists, shopping) => shopping!..attach(lists),
+        ),
         ChangeNotifierProvider(create: (_) => SettingsProvider()),
       ],
       child: const ListicleApp(),

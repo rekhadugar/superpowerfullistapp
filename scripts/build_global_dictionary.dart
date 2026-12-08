@@ -50,7 +50,35 @@ void main() async {
     }
   }
 
-  final uniqueDictionary = dictionary.toSet().toList();
+  // Maps do not compare by contents, so toSet() kept every USDA row.
+  // Keep one row per title and the category that occurs most often.
+  final counts = <String, Map<String, int>>{};
+  final firstByTitle = <String, Map<String, dynamic>>{};
+  for (final item in dictionary) {
+    final titleKey = (item['title'] as String).trim().toLowerCase();
+    final category = item['category'] as String;
+    counts.putIfAbsent(titleKey, () => {});
+    counts[titleKey]![category] = (counts[titleKey]![category] ?? 0) + 1;
+    firstByTitle.putIfAbsent(titleKey, () => item);
+  }
+
+  final uniqueDictionary = <Map<String, dynamic>>[];
+  for (final entry in firstByTitle.entries) {
+    final categoryCounts = counts[entry.key]!;
+    var bestCategory = entry.value['category'] as String;
+    var bestCount = 0;
+    categoryCounts.forEach((category, count) {
+      if (count > bestCount) {
+        bestCategory = category;
+        bestCount = count;
+      }
+    });
+    uniqueDictionary.add({
+      'title': entry.value['title'],
+      'category': bestCategory,
+      'defaultUnit': entry.value['defaultUnit'],
+    });
+  }
 
   print('3. Saving to JSON...');
   final outputFile = File('scripts/clean_global_dictionary.json');
