@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../engine/aisle_path.dart';
 import '../models/settings_models.dart';
 import '../models/app_list_type.dart';
 
@@ -17,6 +18,9 @@ class SettingsProvider extends ChangeNotifier {
 
   Map<String, bool> _anchorAxis1ToTop = {};
   Map<String, bool> _anchorAxis2ToTop = {};
+
+  /// typeId -> store key -> category names in walk order.
+  Map<String, Map<String, List<String>>> _storeAislePaths = {};
 
   List<AppListType> get allTypes => [...AppListType.systemDefaults, ..._customTypes];
 
@@ -41,6 +45,7 @@ class SettingsProvider extends ChangeNotifier {
     // 3. Load Anchors
     _anchorAxis1ToTop = _loadAnchorMap(prefs, 'map_anchor_axis1');
     _anchorAxis2ToTop = _loadAnchorMap(prefs, 'map_anchor_axis2');
+    _storeAislePaths = _loadAislePaths(prefs);
 
     // 4. Factory Initialization
     _ensureSystemDefaultsExist();
@@ -95,6 +100,19 @@ class SettingsProvider extends ChangeNotifier {
     await prefs.setString('map_axis2_groups', jsonEncode(axis2Enc));
     await prefs.setString('map_anchor_axis1', jsonEncode(_anchorAxis1ToTop));
     await prefs.setString('map_anchor_axis2', jsonEncode(_anchorAxis2ToTop));
+    await prefs.setString('map_store_aisle_paths', jsonEncode(_storeAislePaths));
+  }
+
+  Map<String, Map<String, List<String>>> _loadAislePaths(SharedPreferences prefs) {
+    final jsonStr = prefs.getString('map_store_aisle_paths');
+    if (jsonStr == null) return {};
+    final decoded = jsonDecode(jsonStr) as Map<String, dynamic>;
+    return decoded.map((typeId, stores) {
+      final storeMap = (stores as Map).map((store, categories) {
+        return MapEntry(store.toString(), List<String>.from(categories as List));
+      });
+      return MapEntry(typeId, Map<String, List<String>>.from(storeMap));
+    });
   }
 
   void _ensureSystemDefaultsExist() {
@@ -133,6 +151,36 @@ class SettingsProvider extends ChangeNotifier {
 
   AppListType getTypeById(String typeId) {
     return allTypes.firstWhere((t) => t.id == typeId, orElse: () => AppListType.shopping);
+  }
+
+  List<String> aislePathFor(String typeId, String storeName) {
+    final defaults = getAxis2Groups(typeId).map((group) => group.name).toList();
+    final saved = _storeAislePaths[typeId]?[aisleStoreKey(storeName)];
+    return resolveAislePath(defaultOrder: defaults, savedOrder: saved);
+  }
+
+  bool hasCustomAislePath(String typeId, String storeName) {
+    return _storeAislePaths[typeId]?.containsKey(aisleStoreKey(storeName)) ?? false;
+  }
+
+  void reorderAislePath(String typeId, String storeName, int oldIndex, int newIndex) {
+    final current = List<String>.from(aislePathFor(typeId, storeName));
+    if (oldIndex < 0 || oldIndex >= current.length) return;
+    if (newIndex < 0 || newIndex >= current.length) return;
+    if (oldIndex == newIndex) return;
+
+    final moved = current.removeAt(oldIndex);
+    current.insert(newIndex, moved);
+    _storeAislePaths.putIfAbsent(typeId, () => {})[aisleStoreKey(storeName)] = current;
+    _saveSettings();
+    notifyListeners();
+  }
+
+  void clearAislePath(String typeId, String storeName) {
+    final removed = _storeAislePaths[typeId]?.remove(aisleStoreKey(storeName));
+    if (removed == null) return;
+    _saveSettings();
+    notifyListeners();
   }
 
   // --- CUSTOM TYPE MANAGEMENT ---
@@ -200,7 +248,15 @@ class SettingsProvider extends ChangeNotifier {
     if (groups != null) {
       final index = groups.indexWhere((g) => g.id == groupId);
       if (index != -1 && !groups[index].isLocked) {
-        groups[index] = groups[index].copyWith(name: newName.trim(), subtitle: newSubtitle.trim());
+        final oldName = groups[index].name;
+        final renamed = newName.trim();
+        groups[index] = groups[index].copyWith(name: renamed, subtitle: newSubtitle.trim());
+        final paths = _storeAislePaths[typeId];
+        if (paths != null && oldName != renamed) {
+          _storeAislePaths[typeId] = isAxis1
+              ? renameAisleStore(paths, oldName, renamed)
+              : renameAisleCategory(paths, oldName, renamed);
+        }
         _saveSettings();
         notifyListeners();
       }
@@ -210,7 +266,17 @@ class SettingsProvider extends ChangeNotifier {
   void deleteGroup(String typeId, String groupId, {required bool isAxis1}) {
     final groups = isAxis1 ? _axis1Groups[typeId] : _axis2Groups[typeId];
     if (groups != null) {
-      groups.removeWhere((g) => g.id == groupId && !g.isLocked);
+      final index = groups.indexWhere((g) => g.id == groupId && !g.isLocked);
+      if (index == -1) return;
+      final removed = groups.removeAt(index);
+      final paths = _storeAislePaths[typeId];
+      if (paths != null) {
+        if (isAxis1) {
+          paths.remove(aisleStoreKey(removed.name));
+        } else {
+          _storeAislePaths[typeId] = removeAisleCategory(paths, removed.name);
+        }
+      }
       _saveSettings();
       notifyListeners();
     }
@@ -220,8 +286,9 @@ class SettingsProvider extends ChangeNotifier {
     final groups = isAxis1 ? _axis1Groups[typeId] : _axis2Groups[typeId];
     if (groups == null) return;
 
-    if (oldIndex < newIndex) newIndex -= 1;
-    if (groups[oldIndex].isLocked) return;
+    if (oldIndex < 0 || oldIndex >= groups.length) return;
+    if (newIndex < 0 || newIndex >= groups.length) return;
+    if (oldIndex == newIndex || groups[oldIndex].isLocked) return;
 
     final item = groups.removeAt(oldIndex);
     groups.insert(newIndex, item);
@@ -243,6 +310,7 @@ class SettingsProvider extends ChangeNotifier {
     _axis2Groups.remove(typeId);
     _anchorAxis1ToTop.remove(typeId);
     _anchorAxis2ToTop.remove(typeId);
+    _storeAislePaths.remove(typeId);
 
     _saveSettings();
     notifyListeners();

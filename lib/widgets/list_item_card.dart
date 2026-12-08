@@ -26,6 +26,7 @@ class ListItemCard extends StatefulWidget {
   final bool isBatchModeActive;
   final bool isBatchSelected;
   final bool isFluidEditing;
+  final bool isCompact; // NEW: Added Compact State
 
   final VoidCallback onTap;
   final VoidCallback onCheck;
@@ -48,6 +49,7 @@ class ListItemCard extends StatefulWidget {
     this.isBatchModeActive = false,
     this.isBatchSelected = false,
     this.isFluidEditing = false,
+    this.isCompact = false, // NEW: Default to false
     required this.onTap,
     required this.onCheck,
     required this.onToggleSelection,
@@ -288,23 +290,26 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
                     ],
                   ),
                 ),
-                SizedBox(
-                  height: geometry.attributeRowHeight,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(width: geometry.leadingBlockWidth + geometry.interElementGap),
-                      _buildBadge(theme, contextBadgeText, contextIcon, geometry),
-                    ],
+                // FIXED: Suppress metadata rendering if Compact View is active
+                if (!widget.isCompact) ...[
+                  SizedBox(
+                    height: geometry.attributeRowHeight,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(width: geometry.leadingBlockWidth + geometry.interElementGap),
+                        _buildBadge(theme, contextBadgeText, contextIcon, geometry),
+                      ],
+                    ),
                   ),
-                ),
-                if (widget.attributeRows.isNotEmpty && widget.nTagRows > 0)
-                  Container(
-                    width: double.infinity,
-                    height: widget.nTagRows * geometry.attributeRowHeight,
-                    padding: EdgeInsets.only(left: geometry.leadingBlockWidth + geometry.interElementGap, top: 0.0),
-                    child: Wrap(spacing: 8.0, runSpacing: 6.0, children: widget.attributeRows.map((attr) => _buildBadge(theme, attr, Icons.sell_outlined, geometry)).toList()),
-                  ),
+                  if (widget.attributeRows.isNotEmpty && widget.nTagRows > 0)
+                    Container(
+                      width: double.infinity,
+                      height: widget.nTagRows * geometry.attributeRowHeight,
+                      padding: EdgeInsets.only(left: geometry.leadingBlockWidth + geometry.interElementGap, top: 0.0),
+                      child: Wrap(spacing: 8.0, runSpacing: 6.0, children: widget.attributeRows.map((attr) => _buildBadge(theme, attr, Icons.sell_outlined, geometry)).toList()),
+                    ),
+                ],
               ],
             ),
           ),

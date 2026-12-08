@@ -4,6 +4,10 @@ import '../theme/app_theme.dart';
 import '../services/dictionary_uploader.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/auth_service.dart';
+import 'package:provider/provider.dart';
+import '../providers/list_provider.dart';
+import 'settings_screen.dart';
+import 'completed_items_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -16,7 +20,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // Local state for interactive mock switches
   bool _hapticEnabled = true;
   bool _badgeEnabled = false;
-  bool _compactLayout = false;
+  // Compact layout state is now handled dynamically by ListProvider
 
   void _showComingSoon(String feature) {
     ScaffoldMessenger.of(context).clearSnackBars();
@@ -183,7 +187,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const Divider(height: 1, indent: 56),
               _buildActionTile(theme, icon: Icons.download_outlined, title: 'Export Data', onTap: () => _showComingSoon('Data Export')),
               const Divider(height: 1, indent: 56),
-              _buildActionTile(theme, icon: Icons.logout_rounded, title: 'Sign Out', color: AppColors.destructiveAction, onTap: () => _showComingSoon('Authentication')),
+              _buildActionTile(theme, icon: Icons.logout_rounded, title: 'Sign Out', color: AppColors.destructiveAction, onTap: () async {
+                await FirebaseAuth.instance.signOut();
+                // Pop the navigation stack completely to trigger the Auth Gate
+                if (context.mounted) {
+                  Navigator.of(context).popUntil((route) => route.isFirst);
+                }
+              }),
             ],
           ),
           const SizedBox(height: 24),
@@ -234,13 +244,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _buildCardGroup(
             theme: theme,
             children: [
-              _buildActionTile(theme, icon: Icons.library_books_outlined, title: 'Manage Smart Dictionary', onTap: () => _showComingSoon('Dictionary Manager')),
+              _buildActionTile(theme, icon: Icons.account_tree_outlined, title: 'Organize List Categories', trailingText: 'Custom Types', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
               const Divider(height: 1, indent: 56),
               _buildActionTile(theme, icon: Icons.sort_rounded, title: 'Default Sort Mode', trailingText: 'By Store', onTap: () => _showComingSoon('Global Sort Options')),
               const Divider(height: 1, indent: 56),
-              _buildActionTile(theme, icon: Icons.cleaning_services_outlined, title: 'Completed Items', trailingText: 'Hide in 24h', onTap: () => _showComingSoon('Completion Behavior')),
+              _buildActionTile(theme, icon: Icons.history_rounded, title: 'Completed Items', trailingText: 'View Archive', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CompletedItemsScreen()))),
               const Divider(height: 1, indent: 56),
-              _buildSwitchTile(theme, icon: Icons.compress_rounded, title: 'Compact List Layout', value: _compactLayout, onChanged: (v) => setState(() => _compactLayout = v)),
+              _buildSwitchTile(theme, icon: Icons.compress_rounded, title: 'Compact List Layout', value: context.watch<ListProvider>().isCompactView, onChanged: (v) => context.read<ListProvider>().toggleCompactView()),
               const Divider(height: 1, indent: 56),
               _buildActionTile(theme, icon: Icons.flash_on_rounded, title: 'Quick Add Defaults', onTap: () => _showComingSoon('Quick Add Defaults')),
             ],
@@ -314,6 +324,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildProfileCard(ThemeData theme) {
+    // Fetch the active Google user data
+    final user = FirebaseAuth.instance.currentUser;
+    final displayName = user?.displayName ?? 'Listicle User';
+    final email = user?.email ?? 'No email associated';
+    final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U';
+    final photoUrl = user?.photoURL;
+
     return InkWell(
       onTap: () => _showComingSoon('Account Management'),
       borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
@@ -324,10 +341,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             CircleAvatar(
               radius: 28,
               backgroundColor: AppColors.primaryAction.withValues(alpha: 0.15),
-              child: const Text(
-                'D',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.primaryAction),
-              ),
+              backgroundImage: photoUrl != null ? NetworkImage(photoUrl) : null,
+              child: photoUrl == null
+                  ? Text(
+                initial,
+                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.primaryAction),
+              )
+                  : null,
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -335,13 +355,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Dhiraj Dugar',
+                    displayName,
                     style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'dhiraj.dugar@email.com',
+                    email,
                     style: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ),

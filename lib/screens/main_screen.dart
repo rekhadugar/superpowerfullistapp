@@ -5,10 +5,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../engine/sort_mode_engine.dart';
 import '../engine/sticky_header_engine.dart';
 import '../models/list_item.dart';
 import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
+import '../providers/settings_provider.dart';
 import '../services/auth_service.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
@@ -402,8 +404,16 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     context.read<ListProvider>().syncGlobalDictionary(macroProvider.lists);
 
     final listProvider = context.watch<ListProvider>();
+    final settings = context.watch<SettingsProvider>();
+    final activeList = macroProvider.activeList;
+    if (settings.isInitialized) {
+      final typeId = activeList?.typeId ?? 'sys_shopping';
+      listProvider.stageGroupOrder(
+        settings.getAxis1Groups(typeId).map((group) => group.name).toList(),
+        settings.getAxis2Groups(typeId).map((group) => group.name).toList(),
+      );
+    }
     final displayList = listProvider.displayList;
-    final activeList = context.watch<MacroListProvider>().activeList;
     final theme = Theme.of(context);
     final double safeBottomPadding = MediaQuery.of(context).padding.bottom;
 
@@ -669,12 +679,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                           ],
                         ),
 
-                        onReorder: (oldIndex, newIndex) {
-                          if (oldIndex == newIndex) {
-                            final item = displayList[oldIndex];
-                            if (item is ListItem) context.read<ListProvider>().toggleSelection(item.id);
-                            return;
-                          }
+                        onReorderItem: (oldIndex, newIndex) {
                           context.read<ListProvider>().executeNativeReorder(oldIndex, newIndex);
                         },
                         proxyDecorator: (child, index, animation) {
@@ -703,6 +708,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                               isBatchModeActive: listProvider.isBatchModeActive,
                               isBatchSelected: listProvider.selectedItemIds.contains(item.id),
                               isFluidEditing: listProvider.editItemId == item.id,
+                              isCompact: listProvider.isCompactView, // FIXED: Passing the compact state
 
                               onCheck: () {
                                 final id = listProvider.toggleCompletion(item.id);
@@ -728,10 +734,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                               onToggleSelection: () => context.read<ListProvider>().toggleSelection(item.id),
                             );
 
-                            return ReorderableDelayedDragStartListener(
-                              key: ValueKey('drag_${item.id}'),
-                              index: index,
-                              child: SwipeActionWrapper(
+                            final card = SwipeActionWrapper(
                                 key: ValueKey('swipe_${item.id}'),
                                 itemId: item.id,
                                 requireConfirm: true,
@@ -750,7 +753,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                                   _showActionToast(context, '${item.title} deleted', () => listProvider.restoreItems([id]));
                                 },
                                 child: coreCard,
-                              ),
+                            );
+                            final canDrag = listProvider.currentSortMode != SortMode.az && listProvider.currentSortMode != SortMode.za;
+                            if (!canDrag) {
+                              return KeyedSubtree(key: ValueKey('drag_${item.id}'), child: card);
+                            }
+                            return ReorderableDelayedDragStartListener(
+                              key: ValueKey('drag_${item.id}'),
+                              index: index,
+                              child: card,
                             );
                           }
                           return const SizedBox.shrink();

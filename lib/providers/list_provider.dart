@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/mock_global_dictionary.dart';
+import '../engine/pending_items.dart';
+import '../engine/reorder_engine.dart';
 import '../engine/sort_mode_engine.dart';
 import '../engine/sticky_header_engine.dart';
 import '../models/list_item.dart';
@@ -39,6 +41,7 @@ class ListProvider extends ChangeNotifier {
   bool _hasSyncedGlobalDict = false;
   final List<SmartItem> _globalUserItems = [];
   List<ListItem> _items = [];
+  final Set<String> _pendingItemIds = {};
   StreamSubscription? _itemsSubscription;
 
   @override
@@ -128,12 +131,12 @@ class ListProvider extends ChangeNotifier {
   }
 
   Future<void> loadItems(String listId) async {
-    if (_currentListId == listId) return;
-    _currentListId = listId;
-    _itemsSubscription?.cancel(); // Clear the old list's listener
-
     final uid = AuthService.currentUserId;
     if (uid == null) return;
+    if (_currentListId == listId && _itemsSubscription != null) return;
+    _currentListId = listId;
+    _itemsSubscription?.cancel();
+    _pendingItemIds.clear();
 
     // FIXED: Now reads from the shared, top-level collection
     _itemsSubscription = FirebaseFirestore.instance
@@ -143,11 +146,26 @@ class ListProvider extends ChangeNotifier {
         .snapshots()
         .listen((snapshot) {
 
-      _items = snapshot.docs.map((doc) => ListItem.fromMap(doc.data())).toList();
+      final incoming = snapshot.docs.map((doc) => ListItem.fromMap(doc.data())).toList();
+      _pendingItemIds.removeWhere((id) => incoming.any((item) => item.id == id));
+      final merged = retainPendingItems(
+        incoming: incoming,
+        local: _items,
+        pendingIds: _pendingItemIds,
+      );
+      final repaired = normalizeItemOrders(merged);
+      _items = repaired ?? merged;
+      if (repaired != null) _persistOrderRepairs(incoming, repaired);
+
+      // FIXED: Force the geometry engine to allocate vertical space for tags
+      // on all incoming network items before building the UI.
+      _recalculateWraps();
 
       _buildDisplayList();
       _buildCheckedDisplayList();
       notifyListeners();
+    }, onError: (Object error) {
+      debugPrint('Item listener failed: $error');
     });
   }
 
@@ -294,96 +312,90 @@ class ListProvider extends ChangeNotifier {
     clearSelection();
   }
 
-  // --- 4. CONTEXT-ISOLATED NATIVE REORDER MATH ---
+  // [newIndex] is the insert index from ReorderableListView.onReorderItem.
   void executeNativeReorder(int oldIndex, int newIndex) {
-    if (_currentSortMode == SortMode.az) return;
+    final updates = planDisplayReorder(
+      displayList: displayList,
+      oldIndex: oldIndex,
+      newIndex: newIndex,
+      mode: _currentSortMode,
+    );
+    if (updates == null || updates.isEmpty) return;
 
-    if (oldIndex < newIndex) newIndex -= 1;
-    if (oldIndex == newIndex) return;
-
-    final virtualList = List.of(displayList);
-    final draggedItem = virtualList.removeAt(oldIndex) as ListItem;
-    virtualList.insert(newIndex, draggedItem);
-
-    String newCategory = draggedItem.category;
-    String newType = draggedItem.type;
-
-    final immediateAbove = newIndex > 0 ? virtualList[newIndex - 1] : null;
-    final immediateBelow = newIndex < virtualList.length - 1 ? virtualList[newIndex + 1] : null;
-
-    if (immediateAbove is String) {
-      if (_currentSortMode == SortMode.categories) newCategory = immediateAbove;
-      if (_currentSortMode == SortMode.types) newType = immediateAbove;
-    } else if (immediateAbove is ListItem) {
-      if (_currentSortMode == SortMode.categories) newCategory = immediateAbove.category;
-      if (_currentSortMode == SortMode.types) newType = immediateAbove.type;
-    } else if (immediateAbove == null && immediateBelow is String) {
-      if (_currentSortMode == SortMode.categories) newCategory = immediateBelow;
-      if (_currentSortMode == SortMode.types) newType = immediateBelow;
-    } else if (immediateAbove == null && immediateBelow is ListItem) {
-      if (_currentSortMode == SortMode.categories) newCategory = immediateBelow.category;
-      if (_currentSortMode == SortMode.types) newType = immediateBelow.type;
-    }
-
-    ListItem? nearestAbove;
-    for (int i = newIndex - 1; i >= 0; i--) {
-      if (virtualList[i] is String) break;
-      if (virtualList[i] is ListItem) { nearestAbove = virtualList[i] as ListItem; break; }
-    }
-
-    ListItem? nearestBelow;
-    for (int i = newIndex + 1; i < virtualList.length; i++) {
-      if (virtualList[i] is String) break;
-      if (virtualList[i] is ListItem) { nearestBelow = virtualList[i] as ListItem; break; }
-    }
-
-    double newOrder = 0.0;
-    if (nearestAbove != null && nearestBelow != null) {
-      newOrder = (_getActiveOrder(nearestAbove) + _getActiveOrder(nearestBelow)) / 2.0;
-    } else if (nearestAbove != null && nearestBelow == null) {
-      newOrder = _getActiveOrder(nearestAbove) + 100.0;
-    } else if (nearestAbove == null && nearestBelow != null) {
-      newOrder = _getActiveOrder(nearestBelow) / 2.0;
-    } else {
-      newOrder = 100.0;
-    }
-
-    final rawIndex = _items.indexWhere((i) => i.id == draggedItem.id);
-    if (rawIndex != -1) {
-      final double finalCatOrder = _currentSortMode == SortMode.categories ? newOrder : _items[rawIndex].categoryOrder;
-      final double finalTypeOrder = _currentSortMode == SortMode.types ? newOrder : _items[rawIndex].typeOrder;
-      final double finalGlobalOrder = _currentSortMode == SortMode.customFlat ? newOrder : _items[rawIndex].globalCustomOrder;
-
-      // 1. Optimistic UI Update: Forces the screen to paint instantly without stuttering
+    for (final update in updates) {
+      final rawIndex = _items.indexWhere((item) => item.id == update.id);
+      if (rawIndex == -1) continue;
       _items[rawIndex] = _items[rawIndex].copyWith(
-        category: newCategory,
-        type: newType,
-        categoryOrder: finalCatOrder,
-        typeOrder: finalTypeOrder,
-        globalCustomOrder: finalGlobalOrder,
+        category: update.category,
+        type: update.type,
+        categoryOrder: update.categoryOrder,
+        typeOrder: update.typeOrder,
+        globalCustomOrder: update.globalCustomOrder,
       );
-
-      _buildDisplayList();
-      notifyListeners();
-
-      // 2. Background Sync to Firestore (Replacing _saveItemsToStorage)
-      final uid = AuthService.currentUserId;
-      if (uid != null && _currentListId != null) {
-        // FIXED: Synced with the shared collection path
-        FirebaseFirestore.instance
-            .collection('lists')
-            .doc(_currentListId)
-            .collection('items')
-            .doc(draggedItem.id)
-            .update({
-          'category': newCategory,
-          'type': newType,
-          'categoryOrder': finalCatOrder,
-          'typeOrder': finalTypeOrder,
-          'globalCustomOrder': finalGlobalOrder,
-        });
-      }
     }
+
+    _buildDisplayList();
+    notifyListeners();
+    _persistItemOrders(updates);
+  }
+
+  void _persistItemOrders(List<ItemOrderUpdate> updates) {
+    final uid = AuthService.currentUserId;
+    if (uid == null || _currentListId == null || updates.isEmpty) return;
+
+    final batch = FirebaseFirestore.instance.batch();
+    final items = FirebaseFirestore.instance.collection('lists').doc(_currentListId).collection('items');
+    for (final update in updates) {
+      batch.update(items.doc(update.id), {
+        'category': update.category,
+        'type': update.type,
+        'categoryOrder': update.categoryOrder,
+        'typeOrder': update.typeOrder,
+        'globalCustomOrder': update.globalCustomOrder,
+      });
+    }
+    batch.commit();
+  }
+
+  void _persistOrderRepairs(List<ListItem> before, List<ListItem> after) {
+    final uid = AuthService.currentUserId;
+    if (uid == null || _currentListId == null) return;
+
+    final previous = {for (final item in before) item.id: item};
+    final batch = FirebaseFirestore.instance.batch();
+    final items = FirebaseFirestore.instance.collection('lists').doc(_currentListId).collection('items');
+    var writes = 0;
+    for (final item in after) {
+      final prior = previous[item.id];
+      if (prior == null) continue;
+      if (prior.categoryOrder == item.categoryOrder && prior.typeOrder == item.typeOrder && prior.globalCustomOrder == item.globalCustomOrder) {
+        continue;
+      }
+      batch.update(items.doc(item.id), {
+        'categoryOrder': item.categoryOrder,
+        'typeOrder': item.typeOrder,
+        'globalCustomOrder': item.globalCustomOrder,
+      });
+      writes++;
+    }
+    if (writes > 0) batch.commit();
+  }
+
+  /// Copies the open list type's section order into the display builder.
+  /// Does not notify. Call this during build, before reading [displayList].
+  void stageGroupOrder(List<String> typeOrder, List<String> categoryOrder) {
+    if (_sameOrder(preferredTypeOrder, typeOrder) && _sameOrder(preferredCategoryOrder, categoryOrder)) return;
+    preferredTypeOrder = List<String>.from(typeOrder);
+    preferredCategoryOrder = List<String>.from(categoryOrder);
+    _buildDisplayList();
+  }
+
+  bool _sameOrder(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   SortMode get currentSortMode => _currentSortMode;
@@ -441,9 +453,15 @@ class ListProvider extends ChangeNotifier {
 
     if (exactMatchIndex != -1) {
       final existingItem = _items[exactMatchIndex];
+      final quantity = (existingItem.quantity + newQty).clamp(0, 99);
+      _items[exactMatchIndex] = existingItem.copyWith(quantity: quantity, unit: newUnit);
+      _buildDisplayList();
+      notifyListeners();
       listRef.doc(existingItem.id).update({
-        'quantity': (existingItem.quantity + newQty).clamp(0, 99),
+        'quantity': quantity,
         'unit': newUnit,
+      }).catchError((Object error) {
+        debugPrint('addItem quantity update failed: $error');
       });
       triggerSequentialFlash(existingItem.id);
       return;
@@ -469,13 +487,24 @@ class ListProvider extends ChangeNotifier {
       globalCustomOrder: maxGlobal + 100.0,
     );
 
+    _items.add(newItem);
+    _pendingItemIds.add(newItem.id);
+    _buildDisplayList();
     _adjustActiveItemCount(_currentListId!, 1);
-    listRef.doc(newItem.id).set(newItem.toMap());
 
     _flashItemId = newItem.id;
+    notifyListeners();
     _flashTimer?.cancel();
     _flashTimer = Timer(const Duration(seconds: 4), () {
       _flashItemId = null;
+      notifyListeners();
+    });
+
+    listRef.doc(newItem.id).set(newItem.toMap()).catchError((Object error) {
+      debugPrint('addItem failed: $error');
+      _pendingItemIds.remove(newItem.id);
+      _items.removeWhere((item) => item.id == newItem.id);
+      _buildDisplayList();
       notifyListeners();
     });
   }
@@ -1278,47 +1307,12 @@ class ListProvider extends ChangeNotifier {
         strictlySortedArray.addAll(currentGroup);
       }
     } else {
-      // 4. Fallback for A-Z or Custom Flat sorting
-      final flattenedArray = SortModeEngine.execute(
-        activeItems,
-        _currentSortMode,
-      );
-
-      if (_currentSortMode != SortMode.az) {
-        List<ListItem> currentGroup = [];
-        String? currentHeader;
-
-        for (var item in flattenedArray) {
-          if (item is String) {
-            if (currentHeader != null || currentGroup.isNotEmpty) {
-              currentGroup.sort((a, b) => a.globalCustomOrder.compareTo(b.globalCustomOrder));
-              strictlySortedArray.addAll(currentGroup);
-              currentGroup.clear();
-            }
-            currentHeader = item;
-            strictlySortedArray.add(item);
-          } else if (item is ListItem) {
-            currentGroup.add(item);
-          }
-        }
-        if (currentGroup.isNotEmpty) {
-          currentGroup.sort((a, b) => a.globalCustomOrder.compareTo(b.globalCustomOrder));
-          strictlySortedArray.addAll(currentGroup);
-        }
-      } else {
-        strictlySortedArray = flattenedArray;
-      }
+      strictlySortedArray = SortModeEngine.execute(activeItems, _currentSortMode);
     }
 
     displayList.clear();
     displayList.addAll(strictlySortedArray);
     _recalculateYOffsets();
-  }
-
-  double _getActiveOrder(ListItem item) {
-    if (_currentSortMode == SortMode.categories) return item.categoryOrder;
-    if (_currentSortMode == SortMode.types) return item.typeOrder;
-    return item.globalCustomOrder;
   }
 
   void _recalculateYOffsets() {

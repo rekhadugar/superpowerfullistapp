@@ -1,3 +1,5 @@
+// Location: lib/widgets/edit_item_bottom_sheet.dart
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -29,14 +31,15 @@ class _EditItemBottomSheetState extends State<EditItemBottomSheet> {
 
   late int _quantity;
   late String _unit;
-  late String _selectedCategory; // Conceptually Axis 2
-  late String _selectedStore;    // Conceptually Axis 1
+  late String _selectedCategory;
+  late String _selectedStore;
   late List<String> _selectedTags;
 
   bool _isConfirmationState = false;
   List<SmartItem> _suggestions = [];
 
-  final List<String> _units = ['pcs', 'lbs', 'oz', 'gal', 'pk', 'box', 'bag'];
+  // FIXED: Injected an empty string as the very first option
+  final List<String> _units = ['', 'pcs', 'lbs', 'oz', 'gal', 'pk', 'box', 'bag'];
 
   @override
   void initState() {
@@ -45,7 +48,13 @@ class _EditItemBottomSheetState extends State<EditItemBottomSheet> {
     _titleFocus = FocusNode();
 
     _quantity = widget.item?.quantity ?? 1;
-    _unit = _units.contains(widget.item?.unit) ? (widget.item?.unit ?? 'pcs') : 'pcs';
+
+    // FIXED: Default to blank instead of 'pcs', and safely add unknown custom units
+    _unit = widget.item?.unit ?? '';
+    if (!_units.contains(_unit)) {
+      _units.insert(1, _unit);
+    }
+
     _selectedCategory = widget.item?.category ?? '';
     _selectedStore = widget.item?.type ?? '';
     _selectedTags = List.from(widget.item?.attributeRows ?? []);
@@ -168,15 +177,12 @@ class _EditItemBottomSheetState extends State<EditItemBottomSheet> {
     final settings = context.watch<SettingsProvider>();
     final theme = Theme.of(context);
 
-    // --- ALIAS MAPPING ENGINE ---
     final typeId = macroProvider.activeList?.typeId ?? 'sys_shopping';
     final appType = settings.getTypeById(typeId);
 
-    // Fetch defaults from settings
     final axis1Settings = settings.getAxis1Groups(typeId).map((g) => g.name).toList();
     final axis2Settings = settings.getAxis2Groups(typeId).map((g) => g.name).toList();
 
-    // FIXED: Merge Settings defaults with the user's historical cloud dictionary!
     final axis1Dict = {...axis1Settings, ...listProvider.activeStoreDictionary}.toList();
     final axis2Dict = {...axis2Settings, ...listProvider.activeCategoryDictionary}.toList();
     final tagsDict = listProvider.activeTagDictionary;
@@ -262,7 +268,11 @@ class _EditItemBottomSheetState extends State<EditItemBottomSheet> {
                         child: DropdownButton<String>(
                           value: _unit,
                           isExpanded: true,
-                          items: _units.map((u) => DropdownMenuItem(value: u, child: Text(u, style: const TextStyle(fontWeight: FontWeight.bold)))).toList(),
+                          // FIXED: Maps the empty string to a dash for visual clarity in the dropdown
+                          items: _units.map((u) => DropdownMenuItem(
+                              value: u,
+                              child: Text(u.isEmpty ? '-' : u, style: const TextStyle(fontWeight: FontWeight.bold))
+                          )).toList(),
                           onChanged: (val) { if (val != null) setState(() => _unit = val); },
                         ),
                       ),
@@ -275,18 +285,19 @@ class _EditItemBottomSheetState extends State<EditItemBottomSheet> {
               const Divider(height: 32.0, thickness: 1.0),
 
               HorizontalPillSelector(
-                title: appType.axis2Label, // FIXED: Dynamic Label
-                dictionary: axis2Dict,     // FIXED: Dynamic Dictionary
-                selectedItems: _selectedCategory.isNotEmpty ? [_selectedCategory] : [],
-                isMultiSelect: false,
-                onSelectionChanged: (vals) => setState(() => _selectedCategory = vals.isNotEmpty ? vals.first : ''),
+                title: 'Tags',
+                dictionary: tagsDict,
+                selectedItems: _selectedTags,
+                isMultiSelect: true,
+                isTag: true,
+                onSelectionChanged: (vals) => setState(() => _selectedTags = vals),
               ),
 
               const Divider(height: 32.0, thickness: 1.0),
 
               HorizontalPillSelector(
-                title: appType.axis1Label, // FIXED: Dynamic Label
-                dictionary: axis1Dict,     // FIXED: Dynamic Dictionary
+                title: appType.axis1Label,
+                dictionary: axis1Dict,
                 selectedItems: _selectedStore.isNotEmpty ? [_selectedStore] : [],
                 isMultiSelect: false,
                 onSelectionChanged: (vals) => setState(() => _selectedStore = vals.isNotEmpty ? vals.first : ''),
@@ -295,12 +306,11 @@ class _EditItemBottomSheetState extends State<EditItemBottomSheet> {
               const Divider(height: 32.0, thickness: 1.0),
 
               HorizontalPillSelector(
-                title: 'Tags',
-                dictionary: tagsDict,
-                selectedItems: _selectedTags,
-                isMultiSelect: true,
-                isTag: true,
-                onSelectionChanged: (vals) => setState(() => _selectedTags = vals),
+                title: appType.axis2Label,
+                dictionary: axis2Dict,
+                selectedItems: _selectedCategory.isNotEmpty ? [_selectedCategory] : [],
+                isMultiSelect: false,
+                onSelectionChanged: (vals) => setState(() => _selectedCategory = vals.isNotEmpty ? vals.first : ''),
               ),
               const SizedBox(height: 24.0),
 

@@ -3,10 +3,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../engine/aisle_path.dart';
 import '../engine/shopping_mode_engine.dart';
 import '../engine/sort_mode_engine.dart';
 import '../models/list_item.dart';
 import '../providers/list_provider.dart';
+import '../providers/settings_provider.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../widgets/fluid_edit_sheet.dart';
@@ -137,6 +139,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
   @override
   Widget build(BuildContext context) {
     final listProvider = context.watch<ListProvider>();
+    final settings = context.watch<SettingsProvider>();
     final theme = Theme.of(context);
     final safeBottom = MediaQuery.of(context).padding.bottom;
 
@@ -184,28 +187,13 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
       activeStore: listProvider.activeShoppingStore!,
     );
 
-    final List<String> sortedMainCategories = result.mainItemsByCategory.keys.toList();
-    sortedMainCategories.sort((a, b) {
-      int idxA = listProvider.preferredCategoryOrder.indexOf(a);
-      int idxB = listProvider.preferredCategoryOrder.indexOf(b);
-      if (idxA == -1) idxA = 999;
-      if (idxB == -1) idxB = 999;
-      int cmp = idxA.compareTo(idxB);
-      if (cmp == 0) return a.compareTo(b);
-      return cmp;
-    });
+    final aislePath = settings.aislePathFor('sys_shopping', listProvider.activeShoppingStore!);
+    final List<String> sortedMainCategories = result.mainItemsByCategory.keys.toList()
+      ..sort((a, b) => compareByAislePath(a, b, aislePath));
 
     final List<String> orphanedCategories = result.alsoAvailableByCategory.keys
-        .where((k) => !sortedMainCategories.contains(k)).toList();
-    orphanedCategories.sort((a, b) {
-      int idxA = listProvider.preferredCategoryOrder.indexOf(a);
-      int idxB = listProvider.preferredCategoryOrder.indexOf(b);
-      if (idxA == -1) idxA = 999;
-      if (idxB == -1) idxB = 999;
-      int cmp = idxA.compareTo(idxB);
-      if (cmp == 0) return a.compareTo(b);
-      return cmp;
-    });
+        .where((k) => !sortedMainCategories.contains(k)).toList()
+      ..sort((a, b) => compareByAislePath(a, b, aislePath));
 
     final isBatchMode = listProvider.selectedItemIds.isNotEmpty;
 

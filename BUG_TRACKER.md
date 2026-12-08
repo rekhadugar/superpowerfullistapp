@@ -16,6 +16,13 @@ Status values: `open`, `fixed`, `verified`.
 - Fix: `lib/engine/aisle_path.dart` and `SettingsProvider` store a route per store. Shop Mode sorts with `compareByAislePath`. The route editor is `lib/screens/store_aisle_path_screen.dart`.
 - Verification: `test/aisle_path_test.dart`. The code is in the working tree and is not committed. Status: `fixed`.
 
+## BT-004 Added items never appear for a guest
+
+- Symptom: After Continue as Guest, items added from the list do not show up.
+- Root cause: `MacroListProvider` loaded lists once at startup, before sign-in, and never tried again. `addItem` wrote the item to Firestore and left `_items` unchanged, so the screen kept rendering the empty list.
+- Fix: List loading starts from the auth state listener. `addItem` inserts the item locally and keeps it until the snapshot confirms it. Guest sign-in opens `RootNavigationScreen`.
+- Verification: `test/pending_items_test.dart`. Needs a fresh guest run on the phone. Status: `fixed`.
+
 ## BT-003 Z-A sort was discarded after the engine ran
 
 - Symptom: `SortMode.za` exists and is not shown in the options sheet. Any future use would lose its order.

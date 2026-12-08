@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../engine/reorder_engine.dart';
 import '../models/macro_list.dart';
 import '../services/auth_service.dart';
 
@@ -13,6 +14,8 @@ class MacroListProvider extends ChangeNotifier {
   String? _activeListId;
   bool _isInitialized = false;
   StreamSubscription? _listSubscription;
+  StreamSubscription<User?>? _authSubscription;
+  String? _boundUid;
 
   List<MacroList> get lists => _lists;
   String? get activeListId => _activeListId;
@@ -27,11 +30,27 @@ class MacroListProvider extends ChangeNotifier {
   }
 
   MacroListProvider() {
-    _loadLists();
+    _authSubscription = FirebaseAuth.instance.authStateChanges().listen((user) {
+      final uid = user?.uid;
+      if (uid == null) {
+        _boundUid = null;
+        _listSubscription?.cancel();
+        _listSubscription = null;
+        _lists = [];
+        _activeListId = null;
+        _isInitialized = false;
+        notifyListeners();
+        return;
+      }
+      if (_boundUid == uid && _listSubscription != null) return;
+      _boundUid = uid;
+      _loadLists();
+    });
   }
 
   @override
   void dispose() {
+    _authSubscription?.cancel();
     _listSubscription?.cancel();
     super.dispose();
   }
@@ -40,30 +59,33 @@ class MacroListProvider extends ChangeNotifier {
     final uid = AuthService.currentUserId;
     if (uid == null) return;
 
+    await _listSubscription?.cancel();
     final prefs = await SharedPreferences.getInstance();
     _activeListId = prefs.getString('active_list_id');
 
-    // MULTIPLAYER MAGIC: Listen to the top-level collection, filtering by your UID
     _listSubscription = FirebaseFirestore.instance
         .collection('lists')
         .where('editors', arrayContains: uid)
         .snapshots()
         .listen((snapshot) {
+      try {
+        _lists = snapshot.docs.map((doc) => MacroList.fromMap(doc.data())).toList();
+        _lists.sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
 
-      _lists = snapshot.docs.map((doc) => MacroList.fromMap(doc.data())).toList();
-      _lists.sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
-
-      if (_lists.isEmpty) {
-        addList('Groceries', 'sys_shopping'); // Auto-create default
-      } else {
-        if (_activeListId == null || !_lists.any((l) => l.id == _activeListId)) {
+        if (_lists.isEmpty) {
+          addList('Groceries', 'sys_shopping');
+        } else if (_activeListId == null || !_lists.any((l) => l.id == _activeListId)) {
           _activeListId = _lists.first.id;
           prefs.setString('active_list_id', _activeListId!);
         }
-      }
 
-      _isInitialized = true;
-      notifyListeners();
+        _isInitialized = true;
+        notifyListeners();
+      } catch (error, stack) {
+        debugPrint('List snapshot failed: $error\n$stack');
+      }
+    }, onError: (Object error) {
+      debugPrint('List listener failed: $error');
     });
   }
 
@@ -177,24 +199,34 @@ class MacroListProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> reorderLists(int oldIndex, int newIndex) async {
+  /// [newIndex] is the insert index from ReorderableListView.onReorderItem,
+  /// counted only among lists of [typeId]. Other types stay in their slots.
+  Future<void> reorderListsOfType(String typeId, int oldIndex, int newIndex) async {
     final uid = AuthService.currentUserId;
     if (uid == null) return;
 
-    if (oldIndex < newIndex) newIndex -= 1;
-    final item = _lists.removeAt(oldIndex);
-    _lists.insert(newIndex, item);
+    final next = reorderScoped(_lists, (list) => list.typeId == typeId, oldIndex, newIndex);
+    if (identical(next, _lists)) return;
 
     final batch = FirebaseFirestore.instance.batch();
-    for (int i = 0; i < _lists.length; i++) {
-      final newOrder = (i + 1) * 100.0;
-      _lists[i] = _lists[i].copyWith(displayOrder: newOrder);
-
-      final docRef = FirebaseFirestore.instance.collection('lists').doc(_lists[i].id);
-      batch.update(docRef, {'displayOrder': newOrder});
+    final updated = <MacroList>[];
+    var writes = 0;
+    for (var i = 0; i < next.length; i++) {
+      final order = (i + 1) * 100.0;
+      final list = next[i].displayOrder == order ? next[i] : next[i].copyWith(displayOrder: order);
+      updated.add(list);
+      if (list.displayOrder != next[i].displayOrder) {
+        writes++;
+        batch.update(
+          FirebaseFirestore.instance.collection('lists').doc(list.id),
+          {'displayOrder': order},
+        );
+      }
     }
-    await batch.commit();
+
+    _lists = updated;
     notifyListeners();
+    if (writes > 0) await batch.commit();
   }
 
   Future<void> deleteAllListsOfType(String typeId) async {

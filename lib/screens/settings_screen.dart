@@ -11,6 +11,7 @@ import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import 'store_aisle_path_screen.dart';
 
 // ==========================================
 // LEVEL 1: THE HUB (List of all Types)
@@ -446,10 +447,8 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
                 : ReorderableListView.builder(
               padding: const EdgeInsets.only(bottom: 100),
               itemCount: activeLists.length,
-              onReorder: (oldIndex, newIndex) {
-                final globalOld = macroProvider.lists.indexOf(activeLists[oldIndex]);
-                final globalNew = macroProvider.lists.indexOf(activeLists[newIndex < activeLists.length ? newIndex : activeLists.length - 1]);
-                macroProvider.reorderLists(globalOld, globalNew);
+              onReorderItem: (oldIndex, newIndex) {
+                macroProvider.reorderListsOfType(widget.listType.id, oldIndex, newIndex);
               },
               itemBuilder: (context, index) {
                 final list = activeLists[index];
@@ -494,7 +493,7 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
                     buildDefaultDragHandles: false,
                     padding: const EdgeInsets.only(bottom: 100),
                     itemCount: settings.getAxis1Groups(widget.listType.id).length,
-                    onReorder: (oldIdx, newIdx) => settings.reorderGroups(widget.listType.id, oldIdx, newIdx, isAxis1: true),
+                    onReorderItem: (oldIdx, newIdx) => settings.reorderGroups(widget.listType.id, oldIdx, newIdx, isAxis1: true),
                     itemBuilder: (context, index) => _buildGroupTile(context, settings.getAxis1Groups(widget.listType.id)[index], index, isAxis1: true),
                   ),
                 ),
@@ -516,7 +515,7 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
                     buildDefaultDragHandles: false,
                     padding: const EdgeInsets.only(bottom: 100),
                     itemCount: settings.getAxis2Groups(widget.listType.id).length,
-                    onReorder: (oldIdx, newIdx) => settings.reorderGroups(widget.listType.id, oldIdx, newIdx, isAxis1: false),
+                    onReorderItem: (oldIdx, newIdx) => settings.reorderGroups(widget.listType.id, oldIdx, newIdx, isAxis1: false),
                     itemBuilder: (context, index) => _buildGroupTile(context, settings.getAxis2Groups(widget.listType.id)[index], index, isAxis1: false),
                   ),
                 ),
@@ -571,7 +570,31 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
           : null,
       trailing: group.isLocked
           ? const SizedBox.shrink()
-          : ReorderableDragStartListener(index: index, child: const Icon(Icons.drag_handle_rounded, color: Colors.grey)),
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (isAxis1)
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: 'Order ${widget.listType.axis2Label}',
+                    icon: const Icon(Icons.alt_route, color: Colors.grey),
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => StoreAislePathScreen(
+                            typeId: widget.listType.id,
+                            storeName: group.name,
+                            axis1Label: widget.listType.axis1Label,
+                            axis2Label: widget.listType.axis2Label,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ReorderableDragStartListener(index: index, child: const Icon(Icons.drag_handle_rounded, color: Colors.grey)),
+              ],
+            ),
       onLongPress: group.isLocked ? null : () {
         if (!isBatchMode) _toggleSelection(group.id);
       },

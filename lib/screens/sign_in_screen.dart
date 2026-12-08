@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
-import 'main_screen.dart';
+import 'root_navigation_screen.dart';
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
@@ -19,7 +19,7 @@ class _SignInScreenState extends State<SignInScreen> {
 
     if (user != null && mounted) {
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const MainScreen()),
+        MaterialPageRoute(builder: (_) => const RootNavigationScreen()),
       );
     } else {
       if (mounted) setState(() => _isLoading = false);
@@ -28,11 +28,17 @@ class _SignInScreenState extends State<SignInScreen> {
 
   Future<void> _handleGuestSignIn() async {
     setState(() => _isLoading = true);
-    await AuthService.signInAnonymously();
+    try {
+      await AuthService.signInAnonymously();
+    } catch (error) {
+      debugPrint('Guest sign-in failed: $error');
+      if (mounted) setState(() => _isLoading = false);
+      return;
+    }
 
     if (mounted) {
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const MainScreen()),
+        MaterialPageRoute(builder: (_) => const RootNavigationScreen()),
       );
     } else {
       if (mounted) setState(() => _isLoading = false);

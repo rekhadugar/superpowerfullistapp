@@ -164,39 +164,37 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
   }
 
   void _saveAndClose() {
-    if (_draftItem == null || _originalItem == null) {
+    try {
+      if (_draftItem == null || _originalItem == null) return;
+
+      if (_tagInputController.text.trim().isNotEmpty) {
+        _addTag(_tagInputController.text);
+      }
+
+      final provider = context.read<ListProvider>();
       FocusManager.instance.primaryFocus?.unfocus();
-      context.read<ListProvider>().setFullEditRequest(false); // FIXED: Reset State
+
+      if (_hasModifications) {
+        provider.editItem(
+          _originalItem!.id,
+          _draftItem!.title.trim().isEmpty ? _originalItem!.title : _draftItem!.title.trim(),
+          _draftItem!.attributeRows,
+          _draftItem!.type,
+          _draftItem!.category,
+          _draftItem!.quantity,
+          _draftItem!.unit,
+        );
+      }
+    } finally {
+      // Guaranteed execution prevents the sheet from getting stuck
+      context.read<ListProvider>().setFullEditRequest(false);
       context.read<ListProvider>().setEditItem(null);
-      return;
     }
-
-    if (_tagInputController.text.trim().isNotEmpty) {
-      _addTag(_tagInputController.text);
-    }
-
-    final provider = context.read<ListProvider>();
-    FocusManager.instance.primaryFocus?.unfocus();
-
-    if (_hasModifications) {
-      provider.editItem(
-        _originalItem!.id,
-        _draftItem!.title.trim().isEmpty ? _originalItem!.title : _draftItem!.title.trim(),
-        _draftItem!.attributeRows,
-        _draftItem!.type,
-        _draftItem!.category,
-        _draftItem!.quantity,
-        _draftItem!.unit,
-      );
-    }
-
-    provider.setFullEditRequest(false); // FIXED: Reset State
-    provider.setEditItem(null);
   }
 
   void _discardAndClose() {
     FocusManager.instance.primaryFocus?.unfocus();
-    context.read<ListProvider>().setFullEditRequest(false); // FIXED: Reset State
+    context.read<ListProvider>().setFullEditRequest(false);
     context.read<ListProvider>().setEditItem(null);
   }
 
@@ -272,7 +270,7 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
       }
     }
 
-    // FIXED: Scan real-time memory (display lists) to grab brand new categories added during this session
+    // Scan real-time memory
     final activeItems = [...provider.displayList, ...provider.checkedDisplayList, ...provider.shoppingModeItems];
     for (var item in activeItems) {
       if (item is ListItem) {
@@ -302,7 +300,6 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
     return tags.toList().take(15).toList();
   }
 
-  // FIXED: Mathematical layout engine to enforce exactly 2 Rows, preserving the `+ Add` button
   List<String> _getFittingItems(List<String> items, double maxWidth, ThemeData theme) {
     final style = theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold) ?? const TextStyle(fontSize: 14, fontWeight: FontWeight.bold);
     final List<String> fitting = [];
@@ -316,7 +313,7 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
     double measureWidth(String text, {bool isAction = false}) {
       tp.text = TextSpan(text: text, style: style);
       tp.layout();
-      return tp.width + 32.0 + (isAction ? 2.0 : 0.0); // 16px padding on left and right
+      return tp.width + 32.0 + (isAction ? 2.0 : 0.0);
     }
 
     final double addWidth = measureWidth('+ Add', isAction: true);
@@ -331,7 +328,6 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
       }
 
       if (currentRow == 2) {
-        // If adding this item means we don't have room for "+ Add" on the 2nd row, we drop it!
         if (currentX + itemWidth + spacing + addWidth > maxWidth) {
           break;
         }
@@ -408,23 +404,24 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
                   ),
                 ),
 
-                if (isActive)
-                  Positioned(
-                    left: 0, right: 0,
-                    bottom: 4.0,
-                    child: TextField(
-                      controller: controller,
-                      focusNode: focusNode,
-                      keyboardType: keyboardType,
-                      textAlign: TextAlign.left,
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        contentPadding: EdgeInsets.zero,
-                        border: InputBorder.none,
-                      ),
+                // FIXED: Removed Opacity wrapper. The text field naturally hides its text when empty,
+                // but remains physically present to perfectly catch all taps and focus requests.
+                Positioned(
+                  left: 0, right: 0,
+                  bottom: 4.0,
+                  child: TextField(
+                    controller: controller,
+                    focusNode: focusNode,
+                    keyboardType: keyboardType,
+                    textAlign: TextAlign.left,
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      contentPadding: EdgeInsets.zero,
+                      border: InputBorder.none,
                     ),
                   ),
+                ),
               ],
             ),
           );
@@ -508,7 +505,6 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
     final settings = context.watch<SettingsProvider>();
     final typeId = macroProvider.activeList?.typeId ?? 'sys_shopping';
 
-    // FIXED: Crash-proof Settings Lookup. Safely falls back if the dictionary is unmapped.
     String axis1Label = 'Store';
     String axis2Label = 'Category';
     List<String> axis1Base = [];
@@ -520,9 +516,7 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
       axis2Label = appType.axis2Label;
       axis1Base = settings.getAxis1Groups(typeId).map((g) => g.name).where((n) => n != 'Any' && n != 'Everything Else').toList();
       axis2Base = settings.getAxis2Groups(typeId).map((g) => g.name).where((n) => n != 'Any' && n != 'Everything Else').toList();
-    } catch (_) {
-      // Silent catch: UI will survive using the safe defaults above
-    }
+    } catch (_) {}
 
     final double maxWrapWidth = MediaQuery.of(context).size.width - (geometry.horizontalPadding * 2);
 
@@ -602,14 +596,10 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              if (_hasModifications)
-                                TextButton(
-                                  onPressed: _discardAndClose,
-                                  child: const Text('Cancel', style: TextStyle(color: AppColors.destructiveAction, fontSize: 16, fontWeight: FontWeight.bold)),
-                                )
-                              else
-                                const SizedBox(width: 60),
-
+                              TextButton(
+                                onPressed: _discardAndClose,
+                                child: Text('Cancel', style: TextStyle(color: _hasModifications ? AppColors.destructiveAction : theme.hintColor, fontSize: 16, fontWeight: FontWeight.bold)),
+                              ),
                               TextButton(
                                 onPressed: _saveAndClose,
                                 child: const Text('Done', style: TextStyle(color: AppColors.successAction, fontSize: 16, fontWeight: FontWeight.bold)),
@@ -714,52 +704,6 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
 
                                   const SizedBox(height: 24.0),
 
-                                  Text(axis2Label, style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold, color: theme.hintColor)),
-                                  const SizedBox(height: 8.0),
-                                  Wrap(
-                                    spacing: 8.0, runSpacing: 8.0,
-                                    children: [
-                                      ...displayCategories.map((cat) => _buildChip(
-                                        label: cat,
-                                        isSelected: _draftItem!.category == cat,
-                                        onTap: () {
-                                          if (_draftItem!.category == cat) {
-                                            setState(() => _draftItem = _draftItem!.copyWith(category: 'Everything Else'));
-                                          } else {
-                                            setState(() => _draftItem = _draftItem!.copyWith(category: cat));
-                                          }
-                                        },
-                                        theme: theme,
-                                      )),
-                                      _buildChip(label: '+ Add', isSelected: false, isAction: true, theme: theme, onTap: () => _openAxisSelector(false, typeId)),
-                                    ],
-                                  ),
-
-                                  const SizedBox(height: 24.0),
-
-                                  Text(axis1Label, style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold, color: theme.hintColor)),
-                                  const SizedBox(height: 8.0),
-                                  Wrap(
-                                    spacing: 8.0, runSpacing: 8.0,
-                                    children: [
-                                      ...displayStores.map((store) => _buildChip(
-                                        label: store,
-                                        isSelected: _draftItem!.type == store,
-                                        onTap: () {
-                                          if (_draftItem!.type == store) {
-                                            setState(() => _draftItem = _draftItem!.copyWith(type: 'Any'));
-                                          } else {
-                                            setState(() => _draftItem = _draftItem!.copyWith(type: store));
-                                          }
-                                        },
-                                        theme: theme,
-                                      )),
-                                      _buildChip(label: '+ Add', isSelected: false, isAction: true, theme: theme, onTap: () => _openAxisSelector(true, typeId)),
-                                    ],
-                                  ),
-
-                                  const SizedBox(height: 24.0),
-
                                   Text('Tags', style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold, color: theme.hintColor)),
                                   const SizedBox(height: 8.0),
 
@@ -839,6 +783,52 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
                                         ],
                                       ),
                                     ),
+                                  ),
+
+                                  const SizedBox(height: 24.0),
+
+                                  Text(axis1Label, style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold, color: theme.hintColor)),
+                                  const SizedBox(height: 8.0),
+                                  Wrap(
+                                    spacing: 8.0, runSpacing: 8.0,
+                                    children: [
+                                      ...displayStores.map((store) => _buildChip(
+                                        label: store,
+                                        isSelected: _draftItem!.type == store,
+                                        onTap: () {
+                                          if (_draftItem!.type == store) {
+                                            setState(() => _draftItem = _draftItem!.copyWith(type: 'Any'));
+                                          } else {
+                                            setState(() => _draftItem = _draftItem!.copyWith(type: store));
+                                          }
+                                        },
+                                        theme: theme,
+                                      )),
+                                      _buildChip(label: '+ Add', isSelected: false, isAction: true, theme: theme, onTap: () => _openAxisSelector(true, typeId)),
+                                    ],
+                                  ),
+
+                                  const SizedBox(height: 24.0),
+
+                                  Text(axis2Label, style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold, color: theme.hintColor)),
+                                  const SizedBox(height: 8.0),
+                                  Wrap(
+                                    spacing: 8.0, runSpacing: 8.0,
+                                    children: [
+                                      ...displayCategories.map((cat) => _buildChip(
+                                        label: cat,
+                                        isSelected: _draftItem!.category == cat,
+                                        onTap: () {
+                                          if (_draftItem!.category == cat) {
+                                            setState(() => _draftItem = _draftItem!.copyWith(category: 'Everything Else'));
+                                          } else {
+                                            setState(() => _draftItem = _draftItem!.copyWith(category: cat));
+                                          }
+                                        },
+                                        theme: theme,
+                                      )),
+                                      _buildChip(label: '+ Add', isSelected: false, isAction: true, theme: theme, onTap: () => _openAxisSelector(false, typeId)),
+                                    ],
                                   ),
 
                                   const SizedBox(height: 48.0),
