@@ -20,7 +20,7 @@ class AppConstants {
   static const double attributeIconSize = 14.0;
 
   // --- Sticky Header Constants ---
-  static const double screenTitleFontSize = 20.0;
+  static const double screenTitleFontSize = 18.0;
   static const double bodyFontSize = 14.0;
   static const double captionFontSize = 12.0;
   static const double headerFontSize = titleFontSize;
@@ -31,6 +31,8 @@ class AppConstants {
   // --- Card Internal Layout ---
   static const double cardTopPadding = 18.0;
   static const double titleBadgeGap = 4.0;
+  // A row with no pill uses the same inset above and below the name.
+  static const double nameRowVerticalPadding = 12.0;
   static const double borderWidth = 1.0;
   static const int maxTitleLines = 6;
   static const double titleFontSize = 16.0;
@@ -114,6 +116,7 @@ class FluidGeometry {
   double get nameWrapHeightStep => AppConstants.nameWrapHeightStep * scale;
   double get cardTopPadding => AppConstants.cardTopPadding * scale;
   double get titleBadgeGap => AppConstants.titleBadgeGap * scale;
+  double get nameRowVerticalPadding => AppConstants.nameRowVerticalPadding * scale;
 
   double titleTextHeight(int nWrap) =>
       (AppConstants.titleFontSize * AppConstants.titleLineHeight * scale) + (nWrap * nameWrapHeightStep);
@@ -125,6 +128,24 @@ class FluidGeometry {
 
   /// Space above the name, the name row, and the short gap before the shop or category pill.
   double itemNameBandHeight(int nWrap) => cardTopPadding + titleRowHeight(nWrap) + titleBadgeGap;
+
+  /// Painted card height. The context row and the gap before it are included only when a pill is shown.
+  double listItemHeight({
+    required int nWrap,
+    required bool showContextBadge,
+    required bool showTagRows,
+    required int nTagRows,
+    required bool isCompact,
+  }) {
+    final context = !isCompact && showContextBadge;
+    final tags = !isCompact && showTagRows;
+    final hasPills = context || tags;
+    var height = (hasPills ? cardTopPadding : nameRowVerticalPadding) + titleRowHeight(nWrap);
+    height += hasPills ? titleBadgeGap : nameRowVerticalPadding;
+    if (context) height += attributeRowHeight;
+    if (tags) height += nTagRows * attributeRowHeight;
+    return height + AppConstants.cardMargin;
+  }
 
   // Layout Blocks & Margins
   double get horizontalPadding => AppConstants.horizontalPadding * scale;
@@ -150,10 +171,7 @@ class FluidGeometry {
   }
 
   double tagAvailableWidth(double viewportWidth) {
-    return viewportWidth -
-        (horizontalPadding * 2) -
-        checkSlotWidth -
-        checkTitleGap;
+    return viewportWidth - (horizontalPadding * 2);
   }
 }
 

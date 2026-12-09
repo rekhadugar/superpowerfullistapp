@@ -643,6 +643,8 @@ class ListProvider extends ChangeNotifier {
 
   void toggleCompactView() {
     _isCompactView = !_isCompactView;
+    _recalculateYOffsets();
+    _recalculateCheckedYOffsets();
     notifyListeners();
   }
 
@@ -1263,7 +1265,9 @@ class ListProvider extends ChangeNotifier {
     checkedCumulativeYOffsets.clear();
     final calculatedOffsets = StickyHeaderEngine.calculateSpatialCache(
         checkedDisplayList,
-        textScaleFactor: _textScaleFactor
+        textScaleFactor: _textScaleFactor,
+        sortMode: _currentSortMode,
+        isCompact: _isCompactView,
     );
     checkedCumulativeYOffsets.addAll(calculatedOffsets);
   }
@@ -1360,7 +1364,9 @@ class ListProvider extends ChangeNotifier {
     cumulativeYOffsets.clear();
     final calculatedOffsets = StickyHeaderEngine.calculateSpatialCache(
         displayList,
-        textScaleFactor: _textScaleFactor
+        textScaleFactor: _textScaleFactor,
+        sortMode: _currentSortMode,
+        isCompact: _isCompactView,
     );
     cumulativeYOffsets.addAll(calculatedOffsets);
 

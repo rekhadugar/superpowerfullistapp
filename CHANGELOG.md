@@ -23,3 +23,7 @@
 - Screen titles, row names, sentences, and captions use the same size and weight on every screen, in light and dark.
 - List section headings match Shop Mode: small blue uppercase labels near the left edge.
 - The space between an item name and its store or category pill is shorter.
+- Screen titles are 18 points.
+- An item with no store omits the Any pill, and the list scroll height drops by that row.
+- On that shorter row, the name and circle sit in the middle, with the same padding above and below.
+- Store, category, and tag pills start at the circle, so a long pill has more room on the line.

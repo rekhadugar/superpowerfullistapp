@@ -7,6 +7,7 @@ import '../providers/macro_list_provider.dart'; // NEW
 import '../providers/settings_provider.dart'; // NEW
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
+import '../engine/item_layout_engine.dart';
 import '../engine/sort_mode_engine.dart';
 
 class ListItemCard extends StatefulWidget {
@@ -218,8 +219,12 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
       // Silent catch: If the ID isn't in the dictionary, keep the safe fallback icon
     }
 
-    // If sorting by Categories (Axis 2), display the Store (Axis 1) badge for context
+    // If sorting by Categories (Axis 2), display the Store (Axis 1) badge for context.
+    // A store of Any is omitted, and the scroll cache uses the same rule.
     final bool showAxis1 = widget.sortMode == SortMode.categories;
+    final bool showContext = ItemLayoutEngine.showsContextBadge(widget.sortMode, widget.type);
+    final bool showTags = ItemLayoutEngine.showsTagRows(widget.attributeRows, widget.nTagRows);
+    final bool hasPills = !widget.isCompact && (showContext || showTags);
     final String contextBadgeText = showAxis1 ? widget.type : widget.category;
 
     // Dynamically assign the list's main icon to Axis 1, and a generic folder to Axis 2
@@ -264,7 +269,10 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
               mainAxisSize: widget.isFeedback ? MainAxisSize.min : MainAxisSize.max,
               children: [
                 Padding(
-                  padding: EdgeInsets.only(top: geometry.cardTopPadding),
+                  padding: EdgeInsets.only(
+                    top: hasPills ? geometry.cardTopPadding : geometry.nameRowVerticalPadding,
+                    bottom: hasPills ? 0 : geometry.nameRowVerticalPadding,
+                  ),
                   child: SizedBox(
                     height: geometry.titleRowHeight(widget.nWrap),
                     child: Row(
@@ -296,24 +304,22 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
                     ),
                   ),
                 ),
-                SizedBox(height: geometry.titleBadgeGap),
-                // FIXED: Suppress metadata rendering if Compact View is active
+                if (hasPills) SizedBox(height: geometry.titleBadgeGap),
                 if (!widget.isCompact) ...[
-                  SizedBox(
-                    height: geometry.attributeRowHeight,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(width: geometry.checkSlotWidth + geometry.checkTitleGap),
-                        _buildBadge(theme, contextBadgeText, contextIcon, geometry),
-                      ],
+                  if (showContext)
+                    SizedBox(
+                      height: geometry.attributeRowHeight,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildBadge(theme, contextBadgeText, contextIcon, geometry),
+                        ],
+                      ),
                     ),
-                  ),
-                  if (widget.attributeRows.isNotEmpty && widget.nTagRows > 0)
+                  if (showTags)
                     Container(
                       width: double.infinity,
                       height: widget.nTagRows * geometry.attributeRowHeight,
-                      padding: EdgeInsets.only(left: geometry.checkSlotWidth + geometry.checkTitleGap, top: 0.0),
                       child: Wrap(spacing: 8.0, runSpacing: 6.0, children: widget.attributeRows.map((attr) => _buildBadge(theme, attr, Icons.sell_outlined, geometry)).toList()),
                     ),
                 ],

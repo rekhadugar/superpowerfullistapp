@@ -15,6 +15,9 @@
 - Screen titles, row names, sentences, and captions share one size and weight from `AppTheme`, in light and dark.
 - List section headings use the same blue caption style and left inset as a shop aisle heading.
 - An item name sits closer to its store or category pill. The scroll cache uses that shorter name band.
+- Screen titles are 18 points.
+- An item whose store is Any does not show that pill. The scroll cache omits the same row, and the name sits in the middle of that shorter row.
+- Pills start at the circle. Tag wrap uses that wider line, and the scroll cache uses the resulting row count.
 
 ## Active
 

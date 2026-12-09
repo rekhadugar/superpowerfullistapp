@@ -3,6 +3,8 @@
 import '../models/list_item.dart';
 import '../theme/app_constants.dart';
 import 'completion_history.dart';
+import 'item_layout_engine.dart';
+import 'sort_mode_engine.dart';
 
 // Moved from MainScreen: A pure data class for the engine's output
 class PhantomHeaderData {
@@ -14,7 +16,12 @@ class PhantomHeaderData {
 class StickyHeaderEngine {
   /// BATCH 1: O(N) Spatial Cache Builder
   /// Calculates the absolute Y-coordinates, now scaled dynamically by FluidGeometry.
-  static List<double> calculateSpatialCache(List<dynamic> displayList, {double textScaleFactor = 1.0}) {
+  static List<double> calculateSpatialCache(
+    List<dynamic> displayList, {
+    double textScaleFactor = 1.0,
+    SortMode sortMode = SortMode.categories,
+    bool isCompact = false,
+  }) {
     final List<double> offsets = [];
     double currentY = 0.0;
 
@@ -33,10 +40,13 @@ class StickyHeaderEngine {
                 ? item.item
                 : null;
         if (row != null) {
-          double cardHeight = geometry.itemNameBandHeight(row.nWrap);
-          cardHeight += geometry.attributeRowHeight;
-          cardHeight += row.nTagRows * geometry.attributeRowHeight;
-          cardHeight += AppConstants.cardMargin;
+          final cardHeight = geometry.listItemHeight(
+            nWrap: row.nWrap,
+            showContextBadge: ItemLayoutEngine.showsContextBadge(sortMode, row.type),
+            showTagRows: ItemLayoutEngine.showsTagRows(row.attributeRows, row.nTagRows),
+            nTagRows: row.nTagRows,
+            isCompact: isCompact,
+          );
           currentY += cardHeight;
         }
       }

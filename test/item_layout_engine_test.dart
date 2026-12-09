@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:listicle_v2/engine/item_layout_engine.dart';
+import 'package:listicle_v2/engine/sort_mode_engine.dart';
 import 'package:listicle_v2/engine/sticky_header_engine.dart';
 import 'package:listicle_v2/models/list_item.dart';
 import 'package:listicle_v2/theme/app_constants.dart';
@@ -51,11 +52,29 @@ void main() {
     );
     expect(AppConstants.titleBadgeGap, 4);
 
-    final offsets = StickyHeaderEngine.calculateSpatialCache([
+    final namedStore = StickyHeaderEngine.calculateSpatialCache([
+      ListItem(id: '1', title: 'Milk', type: 'Costco'),
+      ListItem(id: '2', title: 'Eggs', type: 'Costco'),
+    ]);
+    expect(namedStore[1], geometry.itemNameBandHeight(0) + geometry.attributeRowHeight);
+
+    final anyStore = StickyHeaderEngine.calculateSpatialCache([
       ListItem(id: '1', title: 'Milk'),
       ListItem(id: '2', title: 'Eggs'),
     ]);
-    expect(offsets[1], geometry.itemNameBandHeight(0) + geometry.attributeRowHeight);
+    expect(
+      anyStore[1],
+      (AppConstants.nameRowVerticalPadding * 2) + geometry.iconSize,
+    );
+
+    final groupedByStore = StickyHeaderEngine.calculateSpatialCache(
+      [
+        ListItem(id: '1', title: 'Milk'),
+        ListItem(id: '2', title: 'Eggs'),
+      ],
+      sortMode: SortMode.types,
+    );
+    expect(groupedByStore[1], geometry.itemNameBandHeight(0) + geometry.attributeRowHeight);
   });
 
   test('the title width is the row after the checkbox and the gap beside it', () {
@@ -68,6 +87,10 @@ void main() {
           (AppConstants.horizontalPadding * 2) -
           AppConstants.checkSlotWidth -
           AppConstants.checkTitleGap,
+    );
+    expect(
+      geometry.tagAvailableWidth(viewport),
+      viewport - (AppConstants.horizontalPadding * 2),
     );
   });
 }

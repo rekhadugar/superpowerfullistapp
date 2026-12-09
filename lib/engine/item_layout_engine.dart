@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_constants.dart';
+import 'sort_mode_engine.dart';
 
 class ItemLayoutMetrics {
   final int nWrap;
@@ -12,6 +13,16 @@ class ItemLayoutMetrics {
 /// Measures how many title and tag rows a card needs.
 /// The list and Shop Mode both use this so a geometry change lands in both places.
 class ItemLayoutEngine {
+  /// The store pill is the context badge only while the list is grouped by category.
+  /// "Any" means no store, so that pill is omitted and its row is not counted.
+  static bool showsContextBadge(SortMode sortMode, String store) {
+    if (sortMode != SortMode.categories) return true;
+    final name = store.trim().toLowerCase();
+    return name.isNotEmpty && name != 'any';
+  }
+
+  static bool showsTagRows(List<String> tags, int nTagRows) => tags.isNotEmpty && nTagRows > 0;
+
   static ItemLayoutMetrics? measure({
     required String title,
     required List<String> tags,
