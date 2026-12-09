@@ -285,7 +285,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final geometry = FluidGeometry(textScale);
 
-    final double pillHeight = geometry.baseCardHeight;
+    final double pillHeight = geometry.listTitleBarHeight;
+    final double titleSideSlot = geometry.iconSize + (geometry.interElementGap * 2);
+    final Color? quickAddToolColor = theme.textTheme.titleMedium?.color;
+    final double quickAddToolWidth = geometry.iconSize + geometry.checkTitleGap;
 
     return GestureDetector(
       onTap: () {
@@ -343,23 +346,16 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               ],
             )
                 : AppBar(
-              leadingWidth: _isQuickAdding
-                  ? geometry.leadingBlockWidth + geometry.horizontalPadding
-                  : geometry.horizontalPadding + geometry.checkSlotWidth + geometry.checkTitleGap,
+              automaticallyImplyLeading: !_isQuickAdding,
+              leadingWidth: _isQuickAdding ? 0 : titleSideSlot,
               leading: _isQuickAdding
-                  ? IconButton(
-                icon: Icon(Icons.arrow_back_rounded, size: geometry.iconSize, color: theme.textTheme.titleMedium?.color),
-                onPressed: _closeQuickAdd,
-              )
-                  : Padding(
-                padding: EdgeInsets.only(left: geometry.horizontalPadding),
-                child: Builder(
-                  builder: (context) => IconButton(
-                    icon: Icon(Icons.menu_rounded, size: geometry.iconSize, color: theme.textTheme.titleMedium?.color),
-                    padding: EdgeInsets.zero,
-                    alignment: Alignment.centerLeft,
-                    onPressed: () => context.findRootAncestorStateOfType<ScaffoldState>()?.openDrawer(),
-                  ),
+                  ? const SizedBox.shrink()
+                  : Builder(
+                builder: (context) => IconButton(
+                  icon: Icon(Icons.menu_rounded, size: geometry.iconSize, color: theme.textTheme.titleMedium?.color),
+                  padding: EdgeInsets.zero,
+                  constraints: BoxConstraints.tightFor(width: titleSideSlot, height: kToolbarHeight),
+                  onPressed: () => context.findRootAncestorStateOfType<ScaffoldState>()?.openDrawer(),
                 ),
               ),
               titleSpacing: 0,
@@ -367,46 +363,48 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                 duration: const Duration(milliseconds: 250),
                 curve: Curves.easeOutCubic,
                 height: pillHeight,
-                margin: EdgeInsets.only(
-                  right: _isQuickAdding ? 0.0 : geometry.horizontalPadding,
-                ),
                 decoration: BoxDecoration(
                   color: theme.cardColor,
-                  borderRadius: BorderRadius.circular(pillHeight / 2),
+                  borderRadius: BorderRadius.circular(geometry.listTitleBarRadius),
                 ),
                 child: _isQuickAdding
-                    ? AnimatedBuilder(
-                  animation: _quickAddController,
-                  builder: (context, child) {
-                    return Stack(
-                      alignment: Alignment.centerLeft,
+                    ? Row(
                       children: [
-                        if (_quickAddController.text.isEmpty)
-                          Center(
-                            child: Text(
-                              'Add an item...',
-                              style: theme.textTheme.titleMedium?.copyWith(color: theme.hintColor),
+                        Expanded(
+                          child: TextField(
+                            controller: _quickAddController,
+                            focusNode: _quickAddFocus,
+                            textAlign: TextAlign.left,
+                            textCapitalization: TextCapitalization.words,
+                            textInputAction: TextInputAction.done,
+                            onSubmitted: (_) => _commitQuickAdd(),
+                            textAlignVertical: TextAlignVertical.center,
+                            style: theme.textTheme.titleMedium,
+                            decoration: InputDecoration(
+                              border: InputBorder.none,
+                              isDense: true,
+                              hintText: 'Add an item...',
+                              hintStyle: theme.textTheme.titleMedium?.copyWith(color: theme.hintColor),
+                              contentPadding: EdgeInsets.only(left: geometry.horizontalPadding),
                             ),
                           ),
-                        TextField(
-                          controller: _quickAddController,
-                          focusNode: _quickAddFocus,
-                          textAlign: TextAlign.left,
-                          textCapitalization: TextCapitalization.words,
-                          textInputAction: TextInputAction.done,
-                          onSubmitted: (_) => _commitQuickAdd(),
-                          textAlignVertical: TextAlignVertical.center,
-                          style: theme.textTheme.titleMedium,
-                          decoration: InputDecoration(
-                            border: InputBorder.none,
-                            isDense: true,
-                            contentPadding: EdgeInsets.symmetric(horizontal: geometry.horizontalPadding),
-                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Barcode scanner',
+                          onPressed: () {},
+                          padding: EdgeInsets.zero,
+                          constraints: BoxConstraints.tightFor(width: quickAddToolWidth, height: pillHeight),
+                          icon: Icon(Icons.qr_code_scanner_rounded, size: geometry.iconSize, color: quickAddToolColor),
+                        ),
+                        IconButton(
+                          tooltip: 'Voice input',
+                          onPressed: () {},
+                          padding: EdgeInsets.zero,
+                          constraints: BoxConstraints.tightFor(width: quickAddToolWidth, height: pillHeight),
+                          icon: Icon(Icons.mic_none_rounded, size: geometry.iconSize, color: quickAddToolColor),
                         ),
                       ],
-                    );
-                  },
-                )
+                    )
                     : GestureDetector(
                   onTap: _startQuickAdd,
                   behavior: HitTestBehavior.opaque,
@@ -428,14 +426,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               surfaceTintColor: Colors.transparent,
               centerTitle: false,
               actions: [
-                if (_isQuickAdding)
-                  IconButton(
-                    icon: Icon(Icons.check_rounded, size: geometry.iconSize * 1.15, color: AppColors.primaryAction),
-                    onPressed: _commitQuickAdd,
-                  )
-                else
+                if (!_isQuickAdding)
                   IconButton(
                     icon: Icon(Icons.more_vert_rounded, size: geometry.iconSize, color: theme.textTheme.titleMedium?.color),
+                    padding: EdgeInsets.zero,
+                    constraints: BoxConstraints.tightFor(width: titleSideSlot, height: kToolbarHeight),
                     onPressed: () {
                       showModalBottomSheet(
                         context: context,
