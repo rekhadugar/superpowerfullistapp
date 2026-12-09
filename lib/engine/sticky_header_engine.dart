@@ -21,6 +21,7 @@ class StickyHeaderEngine {
     double textScaleFactor = 1.0,
     SortMode sortMode = SortMode.categories,
     bool isCompact = false,
+    Map<String, double> heightFactors = const {},
   }) {
     final List<double> offsets = [];
     double currentY = 0.0;
@@ -47,7 +48,7 @@ class StickyHeaderEngine {
             nTagRows: row.nTagRows,
             isCompact: isCompact,
           );
-          currentY += cardHeight;
+          currentY += cardHeight * (heightFactors[row.id] ?? 1);
         }
       }
     }

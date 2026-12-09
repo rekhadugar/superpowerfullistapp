@@ -6,6 +6,8 @@ import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
 import '../theme/app_theme.dart';
 import '../engine/sort_mode_engine.dart';
+import '../screens/completed_items_screen.dart';
+import 'action_toast.dart';
 
 class MainOptionsSheet extends StatelessWidget {
   const MainOptionsSheet({super.key});
@@ -138,21 +140,25 @@ class MainOptionsSheet extends StatelessWidget {
             leading: Icon(Icons.checklist_rounded, color: theme.textTheme.titleMedium?.color),
             title: Text('Check off all items', style: theme.textTheme.titleMedium),
             onTap: () {
-              provider.checkAllActiveItems();
+              final ids = provider.checkAllActiveItems();
+              if (ids.isNotEmpty) {
+                ActionToast.show(context, '${ids.length} items checked off', () => provider.cancelCheckoff(ids));
+              }
               Navigator.pop(context);
             },
           ),
           ListTile(
             leading: Icon(Icons.fact_check_outlined, color: theme.textTheme.titleMedium?.color),
-            title: Text('View checked items', style: theme.textTheme.titleMedium),
+            title: Text('View recent items', style: theme.textTheme.titleMedium),
             onTap: () {
-              Navigator.pop(context);
-              // TODO: Navigate to Archive Screen
+              final navigator = Navigator.of(context);
+              navigator.pop();
+              navigator.push(MaterialPageRoute(builder: (_) => const CompletedItemsScreen()));
             },
           ),
           ListTile(
             leading: const Icon(Icons.delete_outline_rounded, color: AppColors.destructiveAction),
-            title: Text('Delete purchased items', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.destructiveAction)),
+            title: Text('Clear recent items', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.destructiveAction)),
             onTap: () {
               provider.deleteCompletedItems();
               Navigator.pop(context);

@@ -28,6 +28,8 @@ class ListItemCard extends StatefulWidget {
   final bool isBatchSelected;
   final bool isFluidEditing;
   final bool isCompact; // NEW: Added Compact State
+  final bool isCheckingOff;
+  final double collapse;
 
   final VoidCallback onTap;
   final VoidCallback onCheck;
@@ -51,6 +53,8 @@ class ListItemCard extends StatefulWidget {
     this.isBatchSelected = false,
     this.isFluidEditing = false,
     this.isCompact = false, // NEW: Default to false
+    this.isCheckingOff = false,
+    this.collapse = 1,
     required this.onTap,
     required this.onCheck,
     required this.onToggleSelection,
@@ -232,7 +236,14 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
         ? IconData(iconCodePoint, fontFamily: 'MaterialIcons')
         : Icons.folder_outlined;
 
-    return AnimatedScale(
+    final rowHeight = geometry.titleRowHeight(widget.nWrap);
+    final nameTop = hasPills ? geometry.cardTopPadding : geometry.nameRowVerticalPadding;
+    final hitWidth = geometry.checkHitTargetWidth;
+    final hitHeight = geometry.checkHitTargetHeight(widget.nWrap);
+    final hitLeft = geometry.horizontalPadding + (geometry.checkSlotWidth - hitWidth) / 2;
+    final hitTop = nameTop + (rowHeight - hitHeight) / 2;
+
+    final card = AnimatedScale(
       scale: _isGrabbed ? 0.96 : 1.0,
       duration: const Duration(milliseconds: 150),
       curve: Curves.easeOutCubic,
@@ -253,15 +264,42 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
 
               if (_flashController.isAnimating) backgroundColor = _colorAnimation.value;
 
+              if (widget.isCheckingOff) {
+                backgroundColor = Color.alphaBlend(
+                  AppColors.successAction.withValues(alpha: 0.18),
+                  backgroundColor ?? theme.cardColor,
+                );
+              }
+
               return Container(
-                padding: EdgeInsets.symmetric(horizontal: geometry.horizontalPadding),
                 margin: widget.isFeedback ? EdgeInsets.zero : const EdgeInsets.only(bottom: AppConstants.cardMargin),
                 decoration: BoxDecoration(
                   color: backgroundColor,
                   borderRadius: widget.isFeedback ? BorderRadius.circular(12.0) : null,
                   border: widget.isFeedback ? Border.all(color: AppColors.primaryAction.withValues(alpha: 0.3), width: 1.5) : Border(bottom: BorderSide(color: theme.dividerColor, width: AppConstants.borderWidth)),
                 ),
-                child: Opacity(opacity: widget.isDragging ? 0.0 : 1.0, child: child),
+                child: Opacity(
+                  opacity: widget.isDragging ? 0.0 : 1.0,
+                  child: Stack(
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: geometry.horizontalPadding),
+                        child: child,
+                      ),
+                      Positioned(
+                        left: hitLeft,
+                        top: hitTop,
+                        width: hitWidth,
+                        height: hitHeight,
+                        child: GestureDetector(
+                          onTap: () => widget.isBatchModeActive ? widget.onToggleSelection() : widget.onCheck(),
+                          behavior: HitTestBehavior.opaque,
+                          child: const SizedBox.expand(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               );
             },
             child: Column(
@@ -278,18 +316,17 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        GestureDetector(
-                          onTap: () => widget.isBatchModeActive ? widget.onToggleSelection() : widget.onCheck(),
-                          behavior: HitTestBehavior.opaque,
-                          child: Container(
-                            width: geometry.checkSlotWidth,
-                            height: geometry.titleRowHeight(widget.nWrap),
-                            alignment: Alignment.center,
-                            child: Icon(
-                              widget.isBatchModeActive && widget.isBatchSelected ? Icons.check_circle : Icons.circle_outlined,
-                              size: geometry.iconSize,
-                              color: widget.isBatchModeActive && widget.isBatchSelected ? AppColors.primaryAction : theme.dividerColor,
-                            ),
+                        SizedBox(
+                          width: geometry.checkSlotWidth,
+                          height: rowHeight,
+                          child: Icon(
+                            widget.isCheckingOff || (widget.isBatchModeActive && widget.isBatchSelected) ? Icons.check_circle : Icons.circle_outlined,
+                            size: geometry.iconSize,
+                            color: widget.isCheckingOff
+                                ? AppColors.successAction
+                                : widget.isBatchModeActive && widget.isBatchSelected
+                                    ? AppColors.primaryAction
+                                    : theme.dividerColor,
                           ),
                         ),
                         SizedBox(width: geometry.checkTitleGap),
@@ -305,28 +342,45 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
                   ),
                 ),
                 if (hasPills) SizedBox(height: geometry.titleBadgeGap),
-                if (!widget.isCompact) ...[
-                  if (showContext)
-                    SizedBox(
-                      height: geometry.attributeRowHeight,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildBadge(theme, contextBadgeText, contextIcon, geometry),
-                        ],
-                      ),
+                if (!widget.isCompact)
+                  Transform.translate(
+                    offset: Offset(-geometry.pillIconCenterOffset, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (showContext)
+                          SizedBox(
+                            height: geometry.attributeRowHeight,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildBadge(theme, contextBadgeText, contextIcon, geometry),
+                              ],
+                            ),
+                          ),
+                        if (showTags)
+                          SizedBox(
+                            width: double.infinity,
+                            height: widget.nTagRows * geometry.attributeRowHeight,
+                            child: Wrap(spacing: 8.0, runSpacing: 6.0, children: widget.attributeRows.map((attr) => _buildBadge(theme, attr, Icons.sell_outlined, geometry)).toList()),
+                          ),
+                      ],
                     ),
-                  if (showTags)
-                    Container(
-                      width: double.infinity,
-                      height: widget.nTagRows * geometry.attributeRowHeight,
-                      child: Wrap(spacing: 8.0, runSpacing: 6.0, children: widget.attributeRows.map((attr) => _buildBadge(theme, attr, Icons.sell_outlined, geometry)).toList()),
-                    ),
-                ],
+                  ),
               ],
             ),
           ),
         ),
+      ),
+    );
+
+    final factor = widget.collapse.clamp(0.0, 1.0);
+    if (factor >= 1) return card;
+    return ClipRect(
+      child: Align(
+        alignment: Alignment.topCenter,
+        heightFactor: factor,
+        child: card,
       ),
     );
   }

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 
-/// Aisle and group heading shared by the open list, completed items, and a shop trip.
+/// Aisle and group heading shared by the open list, recent items, and a shop trip.
 class SectionHeader extends StatelessWidget {
   final String title;
 

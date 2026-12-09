@@ -17,6 +17,8 @@ class ListItemEntry extends StatelessWidget {
   final bool isSelected;
   final bool isEditing;
   final bool isCompact;
+  final bool isCheckingOff;
+  final double collapse;
   final bool isCompletedScreen;
   final String swipeKey;
   final VoidCallback onCheck;
@@ -42,6 +44,8 @@ class ListItemEntry extends StatelessWidget {
     this.isSelected = false,
     this.isEditing = false,
     this.isCompact = false,
+    this.isCheckingOff = false,
+    this.collapse = 1,
     this.isCompletedScreen = false,
   });
 
@@ -72,6 +76,8 @@ class ListItemEntry extends StatelessWidget {
         isBatchSelected: isSelected,
         isFluidEditing: isEditing,
         isCompact: isCompact,
+        isCheckingOff: isCheckingOff,
+        collapse: collapse,
         onCheck: onCheck,
         onTap: onOpen,
         onToggleSelection: onToggleSelection,

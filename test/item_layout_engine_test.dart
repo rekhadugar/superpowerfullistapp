@@ -77,6 +77,21 @@ void main() {
     expect(groupedByStore[1], geometry.itemNameBandHeight(0) + geometry.attributeRowHeight);
   });
 
+  test('a collapsing row keeps a matching share of the scroll height', () {
+    final full = StickyHeaderEngine.calculateSpatialCache([
+      ListItem(id: '1', title: 'Milk', type: 'Costco'),
+      ListItem(id: '2', title: 'Eggs', type: 'Costco'),
+    ]);
+    final half = StickyHeaderEngine.calculateSpatialCache(
+      [
+        ListItem(id: '1', title: 'Milk', type: 'Costco'),
+        ListItem(id: '2', title: 'Eggs', type: 'Costco'),
+      ],
+      heightFactors: const {'1': 0.5},
+    );
+    expect(half[1], full[1] * 0.5);
+  });
+
   test('the title width is the row after the checkbox and the gap beside it', () {
     const viewport = 400.0;
     final geometry = FluidGeometry(1);
@@ -92,5 +107,11 @@ void main() {
       geometry.tagAvailableWidth(viewport),
       viewport - (AppConstants.horizontalPadding * 2),
     );
+    expect(
+      geometry.pillIconCenterOffset,
+      AppConstants.badgeHorizontalPadding + (AppConstants.badgeIconSize / 2) - (AppConstants.checkSlotWidth / 2),
+    );
+    expect(geometry.checkHitTargetWidth, AppConstants.checkSlotWidth * 1.15);
+    expect(geometry.checkHitTargetHeight(0), geometry.titleRowHeight(0) * 1.15);
   });
 }

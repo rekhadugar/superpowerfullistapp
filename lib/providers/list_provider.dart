@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/mock_global_dictionary.dart';
+import '../engine/checkoff_cue.dart';
 import '../engine/completion_history.dart';
 import '../engine/item_layout_engine.dart';
 import '../engine/item_reuse.dart';
@@ -45,6 +46,7 @@ class ListProvider extends ChangeNotifier {
   @override
   void dispose() {
     _itemsSubscription?.cancel();
+    _stopCheckoffTicker();
     super.dispose();
   }
 
@@ -155,8 +157,9 @@ class ListProvider extends ChangeNotifier {
       _items = repaired ?? merged;
       if (repaired != null) _persistOrderRepairs(incoming, repaired);
       final backfilled = itemsWithBackfilledLog(_items);
-      final changedLogs = completionLogsChanged(_items, backfilled);
-      _items = backfilled;
+      final recent = withoutRecentWhileListed(backfilled);
+      final changedLogs = completionLogsChanged(_items, recent);
+      _items = recent;
       if (changedLogs.isNotEmpty) _persistCompletionLogs(changedLogs);
 
       // FIXED: Force the geometry engine to allocate vertical space for tags
@@ -456,8 +459,13 @@ class ListProvider extends ChangeNotifier {
     if (decision.kind == ItemReuseKind.reactivate && decision.item != null) {
       final index = _items.indexWhere((item) => item.id == decision.item!.id);
       if (index != -1) {
-        _items[index] = _items[index].copyWith(isCompleted: false, clearCompletedAt: true);
+        _items[index] = _items[index].copyWith(
+          isCompleted: false,
+          clearCompletedAt: true,
+          completionLog: const [],
+        );
         _buildDisplayList();
+        _buildCheckedDisplayList();
         ActiveItemCount.adjust(_currentListId!, 1);
         _writeHistory(_items[index]);
         _flashItem(_items[index].id);
@@ -625,6 +633,7 @@ class ListProvider extends ChangeNotifier {
         'typeOrder': newTypeOrder,
         'isCompleted': false,
         'completedAt': null,
+        'completionLog': <Map<String, dynamic>>[],
       });
 
       clearSelection();
@@ -640,6 +649,73 @@ class ListProvider extends ChangeNotifier {
 
   bool _isCompactView = false;
   bool get isCompactView => _isCompactView;
+
+  final CheckoffCue checkoffCue = CheckoffCue();
+  final Map<String, void Function()> _commitCheckoff = {};
+  final Map<String, void Function()> _undoCommittedCheckoff = {};
+  Timer? _checkoffTimer;
+  DateTime? _checkoffClock;
+
+  bool isCheckingOff(String id) => checkoffCue.isTinted(id);
+
+  void queueCheckoff(
+    List<String> ids, {
+    required void Function(String id) commit,
+    required void Function(String id) undo,
+  }) {
+    final added = checkoffCue.queue(ids);
+    for (final id in added) {
+      _commitCheckoff[id] = () => commit(id);
+      _undoCommittedCheckoff[id] = () => undo(id);
+    }
+    if (added.isEmpty) return;
+    if (_checkoffTimer == null) {
+      _checkoffClock = DateTime.now();
+      _checkoffTimer = Timer.periodic(const Duration(milliseconds: 16), (_) => _advanceCheckoff());
+    }
+    notifyListeners();
+  }
+
+  void cancelCheckoff(List<String> ids) {
+    final cancelled = checkoffCue.cancel(ids).toSet();
+    for (final id in ids) {
+      if (cancelled.contains(id)) {
+        _commitCheckoff.remove(id);
+        _undoCommittedCheckoff.remove(id);
+      } else {
+        _commitCheckoff.remove(id);
+        _undoCommittedCheckoff.remove(id)?.call();
+      }
+    }
+    _recalculateYOffsets();
+    if (checkoffCue.isIdle) _stopCheckoffTicker();
+    notifyListeners();
+  }
+
+  void _advanceCheckoff() {
+    final now = DateTime.now();
+    final step = _checkoffClock == null ? const Duration(milliseconds: 16) : now.difference(_checkoffClock!);
+    _checkoffClock = now;
+    final done = checkoffCue.advance(step);
+    for (final id in done) {
+      _commitCheckoff.remove(id)?.call();
+    }
+    _recalculateYOffsets();
+    if (checkoffCue.isIdle) _stopCheckoffTicker();
+    notifyListeners();
+  }
+
+  void _stopCheckoffTicker() {
+    _checkoffTimer?.cancel();
+    _checkoffTimer = null;
+    _checkoffClock = null;
+  }
+
+  Map<String, double> _checkoffHeightFactors() {
+    final id = checkoffCue.collapsingId;
+    if (id == null || checkoffCue.collapseScale == 1) return const {};
+    return {id: checkoffCue.collapseScale};
+  }
 
   void toggleCompactView() {
     _isCompactView = !_isCompactView;
@@ -748,15 +824,11 @@ class ListProvider extends ChangeNotifier {
   }
 
   ListItem _reopened(ListItem item) {
-    final eventId = item.completedAt == null ? null : completionEventId(item.id, item.completedAt!);
-    final log = eventId == null
-        ? item.completionLog
-        : item.completionLog.where((event) => event.id != eventId).toList();
     return item.copyWith(
       isDeleted: false,
       isCompleted: false,
       clearCompletedAt: true,
-      completionLog: log,
+      completionLog: const [],
     );
   }
 
@@ -868,57 +940,35 @@ class ListProvider extends ChangeNotifier {
   }
 
   // --- BATCH ACTIONS ---
-  void checkAllActiveItems() {
+  List<String> checkAllActiveItems() {
     final uid = AuthService.currentUserId;
-    if (uid == null || _currentListId == null) return;
+    if (uid == null || _currentListId == null) return [];
 
-    final batch = FirebaseFirestore.instance.batch();
-    final listRef = FirebaseFirestore.instance.collection('lists').doc(_currentListId).collection('items');
-    int changedCount = 0;
-
-    for (int i = 0; i < _items.length; i++) {
-      if (!_items[i].isDeleted && !_items[i].isCompleted) {
-        _items[i] = _checkedOff(_items[i], DateTime.now());
-        batch.update(listRef.doc(_items[i].id), _historyFields(_items[i]));
-        changedCount++;
-      }
-    }
-    if (changedCount > 0) {
-      ActiveItemCount.adjust(_currentListId!, -changedCount);
-      batch.commit();
-      _buildDisplayList();
-      _buildCheckedDisplayList();
-      notifyListeners();
-    }
+    final ids = _items.where((item) => !item.isDeleted && !item.isCompleted).map((item) => item.id).toList();
+    queueCheckoff(ids, commit: _commitListCheckoff, undo: _undoListCheckoff);
+    return ids;
   }
 
   List<String> checkSelectedItems() {
     final uid = AuthService.currentUserId;
     if (uid == null || _currentListId == null) return [];
 
-    final checkedIds = List<String>.from(_selectedItemIds);
-    final batch = FirebaseFirestore.instance.batch();
-    final listRef = FirebaseFirestore.instance.collection('lists').doc(_currentListId).collection('items');
-
-    int activeChecked = 0;
-
-    for (String id in checkedIds) {
+    final ids = _selectedItemIds.where((id) {
       final index = _items.indexWhere((item) => item.id == id);
-      if (index == -1 || _items[index].isCompleted || _items[index].isDeleted) continue;
-      activeChecked++;
-      _items[index] = _checkedOff(_items[index], DateTime.now());
-      batch.update(listRef.doc(id), _historyFields(_items[index]));
-    }
-
-    if (activeChecked > 0) {
-      ActiveItemCount.adjust(_currentListId!, -activeChecked);
-      batch.commit();
-    }
+      return index != -1 && !_items[index].isCompleted && !_items[index].isDeleted;
+    }).toList();
+    queueCheckoff(ids, commit: _commitListCheckoff, undo: _undoListCheckoff);
     clearSelection();
-    _buildDisplayList();
-    _buildCheckedDisplayList();
-    return checkedIds;
+    return ids;
   }
+
+  void queueOpenListCheckoff(List<String> ids) {
+    queueCheckoff(ids, commit: _commitListCheckoff, undo: _undoListCheckoff);
+  }
+
+  void _commitListCheckoff(String id) => toggleCompletion(id);
+
+  void _undoListCheckoff(String id) => restoreItems([id]);
 
   List<String> deleteSelectedItems() {
     final uid = AuthService.currentUserId;
@@ -1184,35 +1234,51 @@ class ListProvider extends ChangeNotifier {
     if (index == -1) return;
     final item = _items[index];
     if (!item.isCompleted && !item.isDeleted) {
+      if (item.completionLog.isNotEmpty) {
+        _items[index] = item.copyWith(completionLog: const []);
+        _writeHistory(_items[index]);
+        _buildCheckedDisplayList();
+        notifyListeners();
+      }
       _flashItem(item.id);
       return;
     }
-    _items[index] = item.copyWith(isDeleted: false, isCompleted: false, clearCompletedAt: true);
+    _items[index] = item.copyWith(
+      isDeleted: false,
+      isCompleted: false,
+      clearCompletedAt: true,
+      completionLog: const [],
+    );
     ActiveItemCount.adjust(_currentListId!, 1);
     _writeHistory(_items[index]);
     _buildDisplayList();
+    _buildCheckedDisplayList();
     notifyListeners();
     _flashItem(item.id);
   }
 
-  void completeWithoutHistory(String itemId) {
+  void completeWithoutHistory(
+    String itemId, {
+    List<CompletionEvent>? log,
+    DateTime? completedAt,
+  }) {
     if (_currentListId == null || AuthService.currentUserId == null) return;
     final index = _items.indexWhere((item) => item.id == itemId);
     if (index == -1) return;
     final item = _items[index];
     if (item.isCompleted && !item.isDeleted) return;
 
-    DateTime? completedAt;
-    for (final event in item.completionLog) {
-      if (completedAt == null || event.completedAt.isAfter(completedAt)) {
-        completedAt = event.completedAt;
-      }
+    final restoredLog = log ?? item.completionLog;
+    DateTime? at = completedAt;
+    for (final event in restoredLog) {
+      if (at == null || event.completedAt.isAfter(at)) at = event.completedAt;
     }
     final wasActive = !item.isDeleted && !item.isCompleted;
     _items[index] = item.copyWith(
       isDeleted: false,
       isCompleted: true,
-      completedAt: completedAt ?? DateTime.now(),
+      completedAt: at ?? DateTime.now(),
+      completionLog: restoredLog,
     );
     if (wasActive) ActiveItemCount.adjust(_currentListId!, -1);
     _writeHistory(_items[index]);
@@ -1268,6 +1334,7 @@ class ListProvider extends ChangeNotifier {
         textScaleFactor: _textScaleFactor,
         sortMode: _currentSortMode,
         isCompact: _isCompactView,
+        heightFactors: _checkoffHeightFactors(),
     );
     checkedCumulativeYOffsets.addAll(calculatedOffsets);
   }
@@ -1367,6 +1434,7 @@ class ListProvider extends ChangeNotifier {
         textScaleFactor: _textScaleFactor,
         sortMode: _currentSortMode,
         isCompact: _isCompactView,
+        heightFactors: _checkoffHeightFactors(),
     );
     cumulativeYOffsets.addAll(calculatedOffsets);
 

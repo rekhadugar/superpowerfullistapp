@@ -242,7 +242,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                             child: TextButton.icon(
                               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CompletedItemsScreen(isShoppingMode: true))),
                               icon: Icon(Icons.history_rounded, color: theme.textTheme.bodyMedium?.color),
-                              label: Text('View Completed Items', style: theme.textTheme.bodyMedium),
+                              label: Text('View Recent Items', style: theme.textTheme.bodyMedium),
                             ),
                           ),
                         ]
@@ -307,7 +307,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                                   onPressed: () {
                                     final activeIds = selectedItems.where((i) => !i.excludedLocations.map((e)=>e.toLowerCase()).contains(storeLower)).map((i) => i.id).toList();
                                     trip.toggleShoppingItemsCompletion(activeIds);
-                                    ActionToast.show(context, '${activeIds.length} items checked off', () => trip.restoreShoppingItems(activeIds));
+                                    ActionToast.show(context, '${activeIds.length} items checked off', () => listProvider.cancelCheckoff(activeIds));
                                   },
                                 ),
                             ],

@@ -27,3 +27,8 @@
 - An item with no store omits the Any pill, and the list scroll height drops by that row.
 - On that shorter row, the name and circle sit in the middle, with the same padding above and below.
 - Store, category, and tag pills start at the circle, so a long pill has more room on the line.
+- The pill icon lines up with the center of the circle.
+- Checking an item off shows a green check and a green tint, then the row collapses. Fast taps stay green together and collapse one after another.
+- Completed items is now Recent items. An item leaves Recent when it is on the list, restored, or added again.
+- The circle's tap area is 15% larger. The icon itself stays the same size.
+- Store and category on the edit sheet are one scrolling row of pills. The selected pill is blue and starts the row. Choosing another pill in the row highlights it without moving the row. The header opens a page to pick or add a store or category, with the current one highlighted.

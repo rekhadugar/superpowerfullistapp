@@ -10,6 +10,34 @@ class EditChoiceEngine {
   static const int maxTagSuggestions = 15;
   static const String addChipLabel = '+ Add';
 
+  /// Keeps [previous] order and appends new choices.
+  /// [pinSelected] moves the current choice to the front. Placeholders are left out.
+  static List<String> axisRow({
+    required List<String> previous,
+    required List<String> available,
+    required String selected,
+    required bool pinSelected,
+  }) {
+    final next = <String>[];
+    for (final label in previous) {
+      if (label.isEmpty || placeholders.contains(label) || next.contains(label)) continue;
+      if (available.contains(label) || label == selected) next.add(label);
+    }
+    for (final label in available) {
+      if (label.isNotEmpty && !placeholders.contains(label) && !next.contains(label)) {
+        next.add(label);
+      }
+    }
+    final chosen = selected.trim();
+    if (chosen.isEmpty || placeholders.contains(chosen)) return next;
+    if (!next.contains(chosen)) next.insert(0, chosen);
+    if (pinSelected) {
+      next.remove(chosen);
+      next.insert(0, chosen);
+    }
+    return next;
+  }
+
   static List<String> appendUnique(List<String> base, Iterable<String> values, {required Set<String> excluded}) {
     final results = List<String>.from(base);
     for (final value in values) {

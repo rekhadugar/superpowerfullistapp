@@ -248,7 +248,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const Divider(height: 1, indent: 56),
               _buildActionTile(theme, icon: Icons.sort_rounded, title: 'Default Sort Mode', trailingText: 'By Store', onTap: () => _showComingSoon('Global Sort Options')),
               const Divider(height: 1, indent: 56),
-              _buildActionTile(theme, icon: Icons.history_rounded, title: 'Completed Items', trailingText: 'View Archive', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CompletedItemsScreen()))),
+              _buildActionTile(theme, icon: Icons.history_rounded, title: 'Recent Items', trailingText: 'View', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CompletedItemsScreen()))),
               const Divider(height: 1, indent: 56),
               _buildSwitchTile(theme, icon: Icons.compress_rounded, title: 'Compact List Layout', value: context.watch<ListProvider>().isCompactView, onChanged: (v) => context.read<ListProvider>().toggleCompactView()),
               const Divider(height: 1, indent: 56),

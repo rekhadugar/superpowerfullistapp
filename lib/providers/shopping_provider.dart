@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import '../engine/completion_history.dart';
 import '../engine/item_layout_engine.dart';
 import '../engine/shopping_mode_engine.dart';
-import '../models/completion_event.dart';
 import '../models/list_item.dart';
 import '../models/macro_list.dart';
 import '../services/active_item_count.dart';
@@ -147,38 +146,35 @@ class ShoppingProvider extends ChangeNotifier {
     _lists.syncOpenListItem(listId, updatedItem);
   }
 
-  Future<void> toggleShoppingItemsCompletion(List<String> itemIds) async {
-    final listDeltas = <String, int>{};
+  void toggleShoppingItemsCompletion(List<String> itemIds) {
+    final pending = itemIds.where((id) => _shoppingModeItems.any((item) => item.id == id)).toList();
+    _lists.queueCheckoff(pending, commit: _commitShoppingCheckoff, undo: _undoShoppingCheckoff);
+  }
 
-    for (final itemId in itemIds) {
-      final index = _shoppingModeItems.indexWhere((item) => item.id == itemId);
-      if (index == -1) continue;
+  void _commitShoppingCheckoff(String itemId) {
+    final index = _shoppingModeItems.indexWhere((item) => item.id == itemId);
+    if (index == -1) return;
 
-      var item = _shoppingModeItems[index];
-      final listId = _itemOriginMap[itemId];
-      if (listId != null) {
-        listDeltas[listId] = (listDeltas[listId] ?? 0) - 1;
-      }
+    var item = _shoppingModeItems[index];
+    final listId = _itemOriginMap[itemId];
+    final checkedAt = DateTime.now();
+    item = item.copyWith(
+      locations: ShoppingModeEngine.withLearnedStore(item.locations, _activeShoppingStore),
+      isCompleted: true,
+      completedAt: checkedAt,
+      completionLog: [...item.completionLog, completionFromItem(item, checkedAt)],
+    );
 
-      final checkedAt = DateTime.now();
-      item = item.copyWith(
-        locations: ShoppingModeEngine.withLearnedStore(item.locations, _activeShoppingStore),
-        isCompleted: true,
-        completedAt: checkedAt,
-        completionLog: [...item.completionLog, completionFromItem(item, checkedAt)],
-      );
-
-      _shoppingModeItems.removeAt(index);
-      _shoppingCompletedItems.insert(0, item);
-      await _updateOriginListStorage(itemId, item);
-    }
-
-    for (final entry in listDeltas.entries) {
-      ActiveItemCount.adjust(entry.key, entry.value);
-    }
-
+    _shoppingModeItems.removeAt(index);
+    _shoppingCompletedItems.insert(0, item);
+    if (listId != null) ActiveItemCount.adjust(listId, -1);
+    _updateOriginListStorage(itemId, item);
     _lists.clearSelection();
     notifyListeners();
+  }
+
+  void _undoShoppingCheckoff(String itemId) {
+    restoreShoppingItems([itemId]);
   }
 
   Future<void> restoreShoppingItems(List<String> itemIds) async {
@@ -189,11 +185,7 @@ class ShoppingProvider extends ChangeNotifier {
       if (compIndex == -1) continue;
 
       final checked = _shoppingCompletedItems[compIndex];
-      final eventId = checked.completedAt == null ? null : completionEventId(checked.id, checked.completedAt!);
-      final log = eventId == null
-          ? checked.completionLog
-          : checked.completionLog.where((event) => event.id != eventId).toList();
-      final item = checked.copyWith(isCompleted: false, clearCompletedAt: true, completionLog: log);
+      final item = checked.copyWith(isCompleted: false, clearCompletedAt: true, completionLog: const []);
       final listId = _itemOriginMap[itemId];
       if (listId != null) {
         listDeltas[listId] = (listDeltas[listId] ?? 0) + 1;

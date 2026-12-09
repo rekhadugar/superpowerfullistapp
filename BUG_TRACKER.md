@@ -37,6 +37,13 @@ Status values: `open`, `fixed`, `verified`.
 - Fix: Each check-off is appended to the item's `completionLog`. The completed screen reads that log. `decideItemReuse` flashes an active match, reactivates a checked match, or creates a record. Quick add ranks this list's items ahead of the dictionary.
 - Verification: `test/item_reuse_test.dart`, `test/quick_add_merge_test.dart`, `test/completion_history_test.dart`. Not exercised on a phone. Status: `fixed`.
 
+## BT-007 Check-off jumped to completed with no response
+
+- Symptom: Tapping the circle moved the item to Completed in the same frame. Fast taps on several circles did the same, with no check, tint, or collapse.
+- Root cause: `toggleCompletion` and `toggleShoppingItemsCompletion` wrote the item complete and dropped it from the visible list on the tap.
+- Fix: `CheckoffCue` tints every tapped row immediately and collapses one row at a time. The write happens when that row finishes collapsing. Undo before the write cancels the row. The scroll cache uses the shrinking height.
+- Verification: `test/checkoff_cue_test.dart` and the collapsing-row case in `test/item_layout_engine_test.dart`. The motion was not run on a phone. Status: `fixed`.
+
 ## BT-003 Z-A sort was discarded after the engine ran
 
 - Symptom: `SortMode.za` exists and is not shown in the options sheet. Any future use would lose its order.

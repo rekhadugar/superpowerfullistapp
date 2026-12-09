@@ -5,6 +5,7 @@ import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
 import '../theme/app_theme.dart';
+import 'action_toast.dart';
 
 class BatchActionBar extends StatelessWidget {
   final bool isCompletedScreen;
@@ -134,7 +135,12 @@ class BatchActionBar extends StatelessWidget {
                 TextButton.icon(
                   icon: const Icon(Icons.check_circle_outline, color: AppColors.primaryAction),
                   label: Text('Check', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.primaryAction)),
-                  onPressed: () => provider.checkSelectedItems(),
+                  onPressed: () {
+                    final ids = provider.checkSelectedItems();
+                    if (ids.isNotEmpty) {
+                      ActionToast.show(context, '${ids.length} items checked off', () => provider.cancelCheckoff(ids));
+                    }
+                  },
                 ),
                 TextButton.icon(
                   icon: Icon(Icons.drive_file_move_outline, color: theme.colorScheme.onInverseSurface),

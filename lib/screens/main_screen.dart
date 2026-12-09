@@ -137,6 +137,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   void _onProviderStateChanged() {
     if (!mounted) return;
     final provider = context.read<ListProvider>();
+    _syncPhantomHeader();
 
     if (provider.flashItemId != null && provider.flashItemId != _lastScrolledFlashId) {
       _lastScrolledFlashId = provider.flashItemId;
@@ -174,9 +175,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  void _onScroll() {
-    // FIXED: Prevents math errors if forced to recalculate during a hard layout shift
-    if (!_scrollController.hasClients) return;
+  void _onScroll() => _syncPhantomHeader();
+
+  void _syncPhantomHeader() {
+    if (!mounted || !_scrollController.hasClients) return;
 
     final provider = context.read<ListProvider>();
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
@@ -463,7 +465,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                         TextButton.icon(
                           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CompletedItemsScreen())),
                           icon: Icon(Icons.history_rounded, color: theme.textTheme.bodyMedium?.color),
-                          label: Text('View Completed Items', style: theme.textTheme.bodyMedium),
+                          label: Text('View Recent Items', style: theme.textTheme.bodyMedium),
                         ),
                       ],
                       // NEW: Inject the shared notation if list is empty but shared
@@ -522,7 +524,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                               child: TextButton.icon(
                                 onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CompletedItemsScreen())),
                                 icon: Icon(Icons.history_rounded, color: theme.textTheme.bodyMedium?.color),
-                                label: Text('View Completed Items', style: theme.textTheme.bodyMedium),
+                                label: Text('View Recent Items', style: theme.textTheme.bodyMedium),
                               ),
                             ),
                             // NEW: Inject the shared notation at the bottom of the list
@@ -562,9 +564,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                               isSelected: listProvider.selectedItemIds.contains(item.id),
                               isEditing: listProvider.editItemId == item.id,
                               isCompact: listProvider.isCompactView,
+                              isCheckingOff: listProvider.isCheckingOff(item.id),
+                              collapse: listProvider.checkoffCue.heightFactor(item.id),
                               onCheck: () {
-                                final id = listProvider.toggleCompletion(item.id);
-                                ActionToast.show(context, '${item.title} checked off', () => listProvider.restoreItems([id]));
+                                if (listProvider.isCheckingOff(item.id)) return;
+                                listProvider.queueOpenListCheckoff([item.id]);
+                                ActionToast.show(context, '${item.title} checked off', () => listProvider.cancelCheckoff([item.id]));
                               },
                               onOpen: () {
                                 if (listProvider.openSwipeItemId.value != null) {

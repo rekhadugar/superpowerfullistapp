@@ -31,16 +31,36 @@ List<ListItem> completionLogsChanged(List<ListItem> before, List<ListItem> after
   return changed;
 }
 
-/// Headers and rows for the completed screen, newest check-off first.
+/// An item on the open list is not recent. Its check-off log is cleared.
+List<ListItem> withoutRecentWhileListed(List<ListItem> items) {
+  return items.map((item) {
+    if (item.isDeleted || item.isCompleted || item.completionLog.isEmpty) return item;
+    return item.copyWith(completionLog: const []);
+  }).toList();
+}
+
+CompletionEvent? latestCompletion(ListItem item) {
+  CompletionEvent? latest;
+  for (final event in item.completionLog) {
+    if (latest == null || event.completedAt.isAfter(latest.completedAt)) latest = event;
+  }
+  if (latest != null) return latest;
+  if (!item.isCompleted || item.completedAt == null) return null;
+  return completionFromItem(item, item.completedAt!);
+}
+
+/// Headers and one row per recent item, newest check-off first.
+/// Items on the open list are left out.
 List<dynamic> buildCheckedHistory({
   required List<ListItem> items,
   required DateTime now,
 }) {
   final events = <_DatedEvent>[];
   for (final item in items) {
-    for (final event in item.completionLog) {
-      events.add(_DatedEvent(item, event));
-    }
+    if (item.isDeleted || !item.isCompleted) continue;
+    final event = latestCompletion(item);
+    if (event == null) continue;
+    events.add(_DatedEvent(item, event));
   }
   events.sort((a, b) => b.event.completedAt.compareTo(a.event.completedAt));
 

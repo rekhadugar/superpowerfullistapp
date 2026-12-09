@@ -33,6 +33,24 @@ void main() {
     expect(tags.length, EditChoiceEngine.maxTagSuggestions);
   });
 
+  test('the selected choice starts the row and a later pick stays in place', () {
+    final opened = EditChoiceEngine.axisRow(
+      previous: const [],
+      available: const ['Costco', 'Target', 'Aldi'],
+      selected: 'Target',
+      pinSelected: true,
+    );
+    expect(opened, ['Target', 'Costco', 'Aldi']);
+
+    final picked = EditChoiceEngine.axisRow(
+      previous: opened,
+      available: const ['Costco', 'Target', 'Aldi'],
+      selected: 'Aldi',
+      pinSelected: false,
+    );
+    expect(picked, ['Target', 'Costco', 'Aldi']);
+  });
+
   test('a chip row stops when the next chip would crowd out add', () {
     const style = TextStyle(fontSize: 14, fontWeight: FontWeight.bold);
     final wide = EditChoiceEngine.chipsThatFit(

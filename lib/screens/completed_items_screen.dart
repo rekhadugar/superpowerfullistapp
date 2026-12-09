@@ -81,7 +81,7 @@ class _CompletedItemsScreenState extends State<CompletedItemsScreen> {
 
     // FIXED: Dynamically load the correct array based on context
     List<dynamic> displayList = widget.isShoppingMode
-        ? ['Completed Shopping Items', ...trip!.shoppingCompletedItems]
+        ? ['Recent Items', ...trip!.shoppingCompletedItems]
         : listProvider.checkedDisplayList;
 
     return GestureDetector(
@@ -102,7 +102,7 @@ class _CompletedItemsScreenState extends State<CompletedItemsScreen> {
             onPressed: () => Navigator.of(context).pop(),
           ),
           title: Text(
-            'Completed Items',
+            'Recent Items',
             style: theme.textTheme.titleLarge,
           ),
         ),
@@ -111,7 +111,7 @@ class _CompletedItemsScreenState extends State<CompletedItemsScreen> {
             displayList.isEmpty
                 ? Center(
               child: Text(
-                'No completed items yet.',
+                'No recent items yet.',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium,
               ),
@@ -165,8 +165,14 @@ class _CompletedItemsScreenState extends State<CompletedItemsScreen> {
                           isSelected: listProvider.selectedItemIds.contains(row.id),
                           isEditing: listProvider.editItemId == row.id,
                           onCheck: () {
+                            final savedLog = row.completionLog;
+                            final savedAt = entry.event.completedAt;
                             listProvider.reactivateFromHistory(row.id);
-                            ActionToast.show(context, '${row.title} added back', () => listProvider.completeWithoutHistory(row.id));
+                            ActionToast.show(
+                              context,
+                              '${row.title} added back',
+                              () => listProvider.completeWithoutHistory(row.id, log: savedLog, completedAt: savedAt),
+                            );
                           },
                           onOpen: () {
                             if (listProvider.openSwipeItemId.value != null) {
@@ -190,7 +196,7 @@ class _CompletedItemsScreenState extends State<CompletedItemsScreen> {
                             if (removal == null) return;
                             ActionToast.show(
                               context,
-                              '${row.title} removed from history',
+                              '${row.title} removed from recent',
                               () => listProvider.undoDeleteHistoryLine(removal),
                             );
                           },

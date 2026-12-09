@@ -41,6 +41,9 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
   bool _isFullScreen = false;
   double _dragHeightDelta = 0.0;
   String? _flashingChipLabel;
+  String? _axisOrderItemId;
+  List<String> _storeOrder = [];
+  List<String> _categoryOrder = [];
 
   @override
   void initState() {
@@ -115,6 +118,9 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
 
           _isFullScreen = provider.isFullEditRequested;
           _dragHeightDelta = 0.0;
+          _axisOrderItemId = null;
+          _storeOrder = [];
+          _categoryOrder = [];
         }
       } else if (provider.isFullEditRequested && !_isFullScreen) {
         _isFullScreen = true;
@@ -132,6 +138,9 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
             _quantityController.clear();
             _unitController.clear();
             _tagInputController.clear();
+            _axisOrderItemId = null;
+            _storeOrder = [];
+            _categoryOrder = [];
           });
         }
       });
@@ -239,20 +248,40 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
     });
   }
 
-  void _openAxisSelector(bool isAxis1, String typeId) async {
-    final result = await Navigator.push(
+  void _openAxisSelector(bool isAxis1, String typeId, List<String> choices) async {
+    final result = await Navigator.push<String>(
       context,
-      MaterialPageRoute(builder: (_) => AxisSelectorScreen(isAxis1: isAxis1, typeId: typeId)),
+      MaterialPageRoute(
+        builder: (_) => AxisSelectorScreen(
+          isAxis1: isAxis1,
+          typeId: typeId,
+          selected: isAxis1 ? _draftItem!.type : _draftItem!.category,
+          choices: choices,
+        ),
+      ),
     );
 
-    if (result != null && mounted) {
+    if (result != null && result.trim().isNotEmpty && mounted) {
+      final value = result.trim();
       setState(() {
         if (isAxis1) {
-          _draftItem = _draftItem!.copyWith(type: result);
+          _draftItem = _draftItem!.copyWith(type: value);
+          _storeOrder = EditChoiceEngine.axisRow(
+            previous: _storeOrder,
+            available: [..._storeOrder, value],
+            selected: value,
+            pinSelected: true,
+          );
         } else {
-          _draftItem = _draftItem!.copyWith(category: result);
+          _draftItem = _draftItem!.copyWith(category: value);
+          _categoryOrder = EditChoiceEngine.axisRow(
+            previous: _categoryOrder,
+            available: [..._categoryOrder, value],
+            selected: value,
+            pinSelected: true,
+          );
         }
-        _flashingChipLabel = result;
+        _flashingChipLabel = value;
       });
 
       Future.delayed(const Duration(milliseconds: 600), () {
@@ -284,14 +313,61 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
     );
   }
 
-  List<String> _getFittingItems(List<String> items, double maxWidth, ThemeData theme) {
-    final style = theme.textTheme.labelSmall ?? const TextStyle(fontSize: AppConstants.captionFontSize, fontWeight: FontWeight.w600);
-    return EditChoiceEngine.chipsThatFit(labels: items, maxWidth: maxWidth, style: style);
+  bool _sameLabels(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   List<String> _getPopularUnits(ListProvider provider) {
     final dict = provider.searchSmartDictionary('');
     return EditChoiceEngine.units(dict.map((item) => item.unit));
+  }
+
+  Widget _axisHeader(ThemeData theme, String label, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4.0),
+        child: Row(
+          children: [
+            Text(label, style: theme.textTheme.labelSmall?.copyWith(color: theme.hintColor)),
+            const Spacer(),
+            Icon(Icons.chevron_right, color: theme.hintColor, size: AppConstants.titleFontSize + 6),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _axisPillRow({
+    required String rowKey,
+    required List<String> labels,
+    required String selected,
+    required ValueChanged<String> onSelected,
+  }) {
+    return SingleChildScrollView(
+      key: ValueKey('$rowKey-${labels.isEmpty ? '' : labels.first}'),
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      child: Row(
+        children: [
+          for (final label in labels)
+            Padding(
+              padding: const EdgeInsets.only(right: AppConstants.editChipSpacing),
+              child: EditChoiceChip(
+                label: label,
+                isSelected: selected == label,
+                isFlashing: _flashingChipLabel == label,
+                onTap: () => onSelected(label),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   void _addTag(String tag) {
@@ -346,27 +422,34 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
       axis2Base = settings.getAxis2Groups(typeId).map((g) => g.name).where((n) => n != 'Any' && n != 'Everything Else').toList();
     } catch (_) {}
 
-    final double maxWrapWidth = MediaQuery.of(context).size.width - (geometry.horizontalPadding * 2);
-
-    List<String> rawCategories = _getPopularList(provider, shoppingItems, 'category', axis2Base);
-    if (_draftItem!.category.isNotEmpty && _draftItem!.category != 'Everything Else' && !rawCategories.contains(_draftItem!.category)) {
-      rawCategories.insert(0, _draftItem!.category);
+    final rawCategories = _getPopularList(provider, shoppingItems, 'category', axis2Base);
+    final rawStores = _getPopularList(provider, shoppingItems, 'store', axis1Base);
+    final freshItem = _axisOrderItemId != _draftItem!.id;
+    final displayStores = EditChoiceEngine.axisRow(
+      previous: freshItem ? const [] : _storeOrder,
+      available: rawStores,
+      selected: _draftItem!.type,
+      pinSelected: freshItem,
+    );
+    final displayCategories = EditChoiceEngine.axisRow(
+      previous: freshItem ? const [] : _categoryOrder,
+      available: rawCategories,
+      selected: _draftItem!.category,
+      pinSelected: freshItem,
+    );
+    if (freshItem || !_sameLabels(_storeOrder, displayStores) || !_sameLabels(_categoryOrder, displayCategories)) {
+      final itemId = _draftItem!.id;
+      final stores = displayStores;
+      final categories = displayCategories;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _draftItem?.id != itemId) return;
+        setState(() {
+          _axisOrderItemId = itemId;
+          _storeOrder = stores;
+          _categoryOrder = categories;
+        });
+      });
     }
-    if (_draftItem!.category != 'Everything Else' && rawCategories.contains(_draftItem!.category)) {
-      rawCategories.remove(_draftItem!.category);
-      rawCategories.insert(0, _draftItem!.category);
-    }
-    final displayCategories = _getFittingItems(rawCategories, maxWrapWidth, theme);
-
-    List<String> rawStores = _getPopularList(provider, shoppingItems, 'store', axis1Base);
-    if (_draftItem!.type.isNotEmpty && _draftItem!.type != 'Any' && !rawStores.contains(_draftItem!.type)) {
-      rawStores.insert(0, _draftItem!.type);
-    }
-    if (_draftItem!.type != 'Any' && rawStores.contains(_draftItem!.type)) {
-      rawStores.remove(_draftItem!.type);
-      rawStores.insert(0, _draftItem!.type);
-    }
-    final displayStores = _getFittingItems(rawStores, maxWrapWidth, theme);
 
     final allUnits = _getPopularUnits(provider);
     final allPopularTags = _getPopularTags(provider);
@@ -610,60 +693,36 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
 
                                   const SizedBox(height: 24.0),
 
-                                  Text(axis1Label, style: theme.textTheme.labelSmall?.copyWith(color: theme.hintColor)),
+                                  _axisHeader(theme, axis1Label, () => _openAxisSelector(true, typeId, displayStores)),
                                   const SizedBox(height: 8.0),
-                                  Wrap(
-                                    spacing: AppConstants.editChipSpacing, runSpacing: AppConstants.editChipSpacing,
-                                    children: [
-                                      ...displayStores.map((store) => EditChoiceChip(
-                                        label: store,
-                                        isSelected: _draftItem!.type == store,
-                                        isFlashing: _flashingChipLabel == store,
-                                        onTap: () {
-                                          if (_draftItem!.type == store) {
-                                            setState(() => _draftItem = _draftItem!.copyWith(type: 'Any'));
-                                          } else {
-                                            setState(() => _draftItem = _draftItem!.copyWith(type: store));
-                                          }
-                                        },
-                                      )),
-                                      EditChoiceChip(
-                                        label: EditChoiceEngine.addChipLabel,
-                                        isSelected: false,
-                                        isAction: true,
-                                        isFlashing: _flashingChipLabel == EditChoiceEngine.addChipLabel,
-                                        onTap: () => _openAxisSelector(true, typeId),
-                                      ),
-                                    ],
+                                  _axisPillRow(
+                                    rowKey: 'store',
+                                    labels: displayStores,
+                                    selected: _draftItem!.type,
+                                    onSelected: (store) {
+                                      setState(() {
+                                        _draftItem = _draftItem!.copyWith(
+                                          type: _draftItem!.type == store ? 'Any' : store,
+                                        );
+                                      });
+                                    },
                                   ),
 
                                   const SizedBox(height: 24.0),
 
-                                  Text(axis2Label, style: theme.textTheme.labelSmall?.copyWith(color: theme.hintColor)),
+                                  _axisHeader(theme, axis2Label, () => _openAxisSelector(false, typeId, displayCategories)),
                                   const SizedBox(height: 8.0),
-                                  Wrap(
-                                    spacing: AppConstants.editChipSpacing, runSpacing: AppConstants.editChipSpacing,
-                                    children: [
-                                      ...displayCategories.map((cat) => EditChoiceChip(
-                                        label: cat,
-                                        isSelected: _draftItem!.category == cat,
-                                        isFlashing: _flashingChipLabel == cat,
-                                        onTap: () {
-                                          if (_draftItem!.category == cat) {
-                                            setState(() => _draftItem = _draftItem!.copyWith(category: 'Everything Else'));
-                                          } else {
-                                            setState(() => _draftItem = _draftItem!.copyWith(category: cat));
-                                          }
-                                        },
-                                      )),
-                                      EditChoiceChip(
-                                        label: EditChoiceEngine.addChipLabel,
-                                        isSelected: false,
-                                        isAction: true,
-                                        isFlashing: _flashingChipLabel == EditChoiceEngine.addChipLabel,
-                                        onTap: () => _openAxisSelector(false, typeId),
-                                      ),
-                                    ],
+                                  _axisPillRow(
+                                    rowKey: 'category',
+                                    labels: displayCategories,
+                                    selected: _draftItem!.category,
+                                    onSelected: (category) {
+                                      setState(() {
+                                        _draftItem = _draftItem!.copyWith(
+                                          category: _draftItem!.category == category ? 'Everything Else' : category,
+                                        );
+                                      });
+                                    },
                                   ),
 
                                   const SizedBox(height: 48.0),

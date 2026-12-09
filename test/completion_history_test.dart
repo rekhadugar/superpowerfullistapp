@@ -20,12 +20,13 @@ void main() {
     ], items).map((item) => item.id), ['milk']);
   });
 
-  test('two check-offs of the same item both stay on the completed screen', () {
+  test('a completed item appears once, from its latest check-off', () {
     final now = DateTime(2026, 12, 8, 15);
     final item = ListItem(
       id: 'milk',
       title: 'Milk',
-      isCompleted: false,
+      isCompleted: true,
+      completedAt: DateTime(2026, 12, 8, 11),
       completionLog: [
         completionFromItem(
           ListItem(id: 'milk', title: 'Milk'),
@@ -40,30 +41,27 @@ void main() {
 
     final display = buildCheckedHistory(items: [item], now: now);
 
-    expect(display.whereType<String>(), ['Today', 'This Week']);
+    expect(display.whereType<String>(), ['Today']);
     final rows = display.whereType<CheckedHistoryEntry>().toList();
-    expect(rows, hasLength(2));
+    expect(rows, hasLength(1));
     expect(rows.first.event.completedAt, DateTime(2026, 12, 8, 11));
     expect(isLatestCompletion(rows.first.event, item.completionLog), isTrue);
-    expect(isLatestCompletion(rows.last.event, item.completionLog), isFalse);
   });
 
-  test('putting the item back on the list keeps the history line', () {
+  test('an item on the list is left out of recent and its log is cleared', () {
     final checkedAt = DateTime(2026, 12, 8, 11);
-    final logged = ListItem(
+    final listed = ListItem(
       id: 'milk',
       title: 'Milk',
-      isCompleted: true,
-      completedAt: checkedAt,
+      isCompleted: false,
       completionLog: [
         completionFromItem(ListItem(id: 'milk', title: 'Milk'), checkedAt),
       ],
     );
-    final reopened = logged.copyWith(isCompleted: false, clearCompletedAt: true);
 
-    expect(reopened.completedAt, isNull);
-    expect(reopened.completionLog, hasLength(1));
-    final display = buildCheckedHistory(items: [reopened], now: DateTime(2026, 12, 8, 15));
-    expect(display.whereType<CheckedHistoryEntry>(), hasLength(1));
+    final cleared = withoutRecentWhileListed([listed]);
+    expect(cleared.first.completionLog, isEmpty);
+    final display = buildCheckedHistory(items: cleared, now: DateTime(2026, 12, 8, 15));
+    expect(display.whereType<CheckedHistoryEntry>(), isEmpty);
   });
 }

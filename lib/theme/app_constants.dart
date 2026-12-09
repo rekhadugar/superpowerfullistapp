@@ -17,6 +17,8 @@ class AppConstants {
   // The list checkbox is a 24 circle. The slot is the icon, and the gap is the space before the title.
   static const double checkSlotWidth = 24.0;
   static const double checkTitleGap = 8.0;
+  // The tap target is larger than the circle. The icon stays checkSlotWidth.
+  static const double checkHitTargetScale = 1.15;
   static const double attributeIconSize = 14.0;
 
   // --- Sticky Header Constants ---
@@ -154,6 +156,9 @@ class FluidGeometry {
   double get interElementGap => AppConstants.interElementGap * scale;
   double get checkSlotWidth => AppConstants.checkSlotWidth * scale;
   double get checkTitleGap => AppConstants.checkTitleGap * scale;
+  double get checkHitTargetWidth => checkSlotWidth * AppConstants.checkHitTargetScale;
+
+  double checkHitTargetHeight(int nWrap) => titleRowHeight(nWrap) * AppConstants.checkHitTargetScale;
 
   // Badges & Icons
   double get badgeHeight => AppConstants.badgeHeight * scale;
@@ -162,6 +167,10 @@ class FluidGeometry {
   double get badgeIconGap => AppConstants.badgeIconGap * scale;
   double get attributeIconSize => AppConstants.attributeIconSize * scale;
   double get iconSize => 24.0 * scale;
+
+  /// The pill icon sits this far to the right of the circle's center. Shifting the pill left by this amount lines the two icons up.
+  double get pillIconCenterOffset =>
+      badgeHorizontalPadding + (badgeIconSize / 2) - (checkSlotWidth / 2);
 
   double titleAvailableWidth(double viewportWidth) {
     return viewportWidth -

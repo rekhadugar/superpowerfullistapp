@@ -66,6 +66,8 @@ class ShoppingItemTile extends StatelessWidget {
         isBatchModeActive: isBatchMode,
         isBatchSelected: lists.selectedItemIds.contains(item.id),
         isFluidEditing: lists.editItemId == item.id,
+        isCheckingOff: lists.isCheckingOff(item.id),
+        collapse: lists.checkoffCue.heightFactor(item.id),
         onTap: () {
           if (isBatchMode) {
             lists.toggleSelection(item.id);
@@ -82,7 +84,8 @@ class ShoppingItemTile extends StatelessWidget {
   }
 
   void _checkOff(BuildContext context) {
+    if (lists.isCheckingOff(item.id)) return;
     trip.toggleShoppingItemsCompletion([item.id]);
-    ActionToast.show(context, '${item.title} checked off', () => trip.restoreShoppingItems([item.id]));
+    ActionToast.show(context, '${item.title} checked off', () => lists.cancelCheckoff([item.id]));
   }
 }
