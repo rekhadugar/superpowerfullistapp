@@ -1,0 +1,19 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Versioned dictionary and any future categorization artifact.
+    // Anonymous guests are signed in, so request.auth != null covers them.
+    // Clients cannot write. Upload with the Admin SDK or gcloud.
+    match /app_assets/categorization/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    // DictionaryService still downloads this file until Batch 2 replaces it.
+    // Removing the read here would 403 current suggestions on a rules deploy.
+    match /dictionaries/clean_global_dictionary.json {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+  }
+}

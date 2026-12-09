@@ -28,7 +28,7 @@ void main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  DictionaryService.initialize();
+  DictionaryService.listenForAuth();
 
   // 2. Enable Firestore Native Offline Persistence (The Local-First Magic)
   FirebaseFirestore.instance.settings = const Settings(

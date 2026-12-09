@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/mock_global_dictionary.dart';
+import '../engine/quantity_format.dart';
 import '../models/list_item.dart';
 import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
@@ -13,7 +14,7 @@ import 'horizontal_pill_selector.dart';
 
 class EditItemBottomSheet extends StatefulWidget {
   final ListItem? item;
-  final Function(String title, List<String> attributes, String type, String category, int quantity, String unit) onSave;
+  final Function(String title, List<String> attributes, String type, String category, double quantity, String unit) onSave;
 
   const EditItemBottomSheet({
     super.key,
@@ -29,7 +30,7 @@ class _EditItemBottomSheetState extends State<EditItemBottomSheet> {
   late TextEditingController _titleController;
   late FocusNode _titleFocus;
 
-  late int _quantity;
+  late double _quantity;
   late String _unit;
   late String _selectedCategory;
   late String _selectedStore;
@@ -250,9 +251,9 @@ class _EditItemBottomSheetState extends State<EditItemBottomSheet> {
                     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12.0), border: Border.all(color: Colors.grey.shade300)),
                     child: Row(
                       children: [
-                        IconButton(icon: const Icon(Icons.remove), onPressed: () => setState(() => _quantity = (_quantity - 1).clamp(0, 99))),
-                        SizedBox(width: 24, child: Text('$_quantity', textAlign: TextAlign.center, style: theme.textTheme.titleMedium)),
-                        IconButton(icon: const Icon(Icons.add), onPressed: () => setState(() => _quantity = (_quantity + 1).clamp(0, 99))),
+                        IconButton(icon: const Icon(Icons.remove), onPressed: () => setState(() => _quantity = (_quantity - 1).clamp(0, 99).toDouble())),
+                        SizedBox(width: 24, child: Text(formatQuantity(_quantity), textAlign: TextAlign.center, style: theme.textTheme.titleMedium)),
+                        IconButton(icon: const Icon(Icons.add), onPressed: () => setState(() => _quantity = (_quantity + 1).clamp(0, 99).toDouble())),
                       ],
                     ),
                   ),

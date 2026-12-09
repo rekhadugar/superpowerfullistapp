@@ -239,13 +239,21 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   ]) {
     final text = specificName ?? _quickAddController.text.trim();
     if (text.isNotEmpty) {
+      final settings = context.read<SettingsProvider>();
+      final list = context.read<MacroListProvider>().activeList;
+      final typeId = list?.typeId;
       context.read<ListProvider>().addItem(
           text,
           tags ?? const [],
           store ?? 'Any',
-          category ?? 'Everything Else',
+          category ?? settings.fallbackAisle,
           0,
-          unit ?? 'pcs'
+          unit ?? 'pcs',
+          listTypeId: typeId,
+          storeNames: typeId == null
+              ? const []
+              : settings.getAxis1Groups(typeId).map((group) => group.name).toList(),
+          fallbackAisle: settings.fallbackAisle,
       );
       _quickAddController.clear();
       setState(() => _quickAddQuery = '');

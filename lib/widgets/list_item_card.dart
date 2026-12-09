@@ -8,6 +8,7 @@ import '../providers/settings_provider.dart'; // NEW
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../engine/item_layout_engine.dart';
+import '../engine/quantity_format.dart';
 import '../engine/sort_mode_engine.dart';
 import '../engine/store_brands.dart';
 
@@ -19,7 +20,7 @@ class ListItemCard extends StatefulWidget {
   final String type;
   final String category;
   final SortMode sortMode;
-  final int quantity;
+  final double quantity;
   final String unit;
   final bool isHighlighted;
   final bool isDragging;
@@ -334,7 +335,7 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
                         SizedBox(width: geometry.checkTitleGap),
                         Expanded(
                           child: Text(
-                            widget.quantity > 0 ? '${widget.title} - ${widget.quantity} ${widget.unit}' : widget.title,
+                            widget.quantity > 0 ? '${widget.title} - ${formatQuantity(widget.quantity)} ${widget.unit}' : widget.title,
                             maxLines: AppConstants.maxTitleLines, overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.titleMedium,
                           ),

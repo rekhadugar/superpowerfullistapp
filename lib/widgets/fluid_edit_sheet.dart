@@ -8,6 +8,7 @@ import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/shopping_provider.dart';
 import '../engine/completion_history.dart';
+import '../engine/quantity_format.dart';
 import '../engine/store_brands.dart';
 import '../engine/edit_choice_engine.dart';
 import '../models/list_item.dart';
@@ -63,7 +64,7 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
 
     _quantityController.addListener(() {
       if (_draftItem == null) return;
-      final val = int.tryParse(_quantityController.text) ?? 0;
+      final val = double.tryParse(_quantityController.text) ?? 0;
       if (val != _draftItem!.quantity) {
         setState(() => _draftItem = _draftItem!.copyWith(quantity: val));
       }
@@ -114,7 +115,7 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
           _draftItem = item.copyWith();
           _nameController.text = item.title;
 
-          _quantityController.text = item.quantity > 0 ? item.quantity.toString() : '';
+          _quantityController.text = item.quantity > 0 ? formatQuantity(item.quantity) : '';
           _unitController.text = item.unit;
 
           _isFullScreen = provider.isFullEditRequested;
@@ -185,6 +186,8 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
       }
 
       final provider = context.read<ListProvider>();
+      final settings = context.read<SettingsProvider>();
+      final typeId = context.read<MacroListProvider>().activeList?.typeId;
       FocusManager.instance.primaryFocus?.unfocus();
 
       if (_hasModifications) {
@@ -196,6 +199,13 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
           _draftItem!.category,
           _draftItem!.quantity,
           _draftItem!.unit,
+          listTypeId: typeId,
+          storeNames: typeId == null
+              ? const []
+              : settings.getAxis1Groups(typeId).map((group) => group.name).toList(),
+          fallbackAisle: settings.fallbackAisle,
+          categoryManuallyChosen: _originalItem!.category != _draftItem!.category,
+          storeManuallyChosen: _originalItem!.type != _draftItem!.type,
         );
       }
     } finally {
@@ -590,8 +600,8 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
                                         child: IconButton(
                                             icon: const Icon(Icons.remove_rounded, color: AppColors.destructiveAction),
                                             onPressed: () {
-                                              final newQ = ((int.tryParse(_quantityController.text) ?? 0) - 1).clamp(0, 9999);
-                                              _quantityController.text = newQ.toString();
+                                              final newQ = ((double.tryParse(_quantityController.text) ?? 0) - 1).clamp(0, 9999).toDouble();
+                                              _quantityController.text = formatQuantity(newQ);
                                             }
                                         ),
                                       ),
@@ -601,8 +611,8 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
                                         child: IconButton(
                                             icon: const Icon(Icons.add_rounded, color: AppColors.successAction),
                                             onPressed: () {
-                                              final newQ = ((int.tryParse(_quantityController.text) ?? 0) + 1).clamp(0, 9999);
-                                              _quantityController.text = newQ.toString();
+                                              final newQ = ((double.tryParse(_quantityController.text) ?? 0) + 1).clamp(0, 9999).toDouble();
+                                              _quantityController.text = formatQuantity(newQ);
                                             }
                                         ),
                                       ),

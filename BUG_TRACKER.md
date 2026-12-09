@@ -57,3 +57,17 @@ Status values: `open`, `fixed`, `verified`.
 - Root cause: `_buildDisplayList` sorted every non-A-Z result again by `globalCustomOrder`.
 - Fix: Non-grouped modes now keep the `SortModeEngine` result.
 - Verification: No dedicated Z-A test, and the mode is still hidden. Status: `fixed`.
+
+## BT-009 Leaving shopping settings put auto-categorized items in Everything Else
+
+- Symptom: An item placed in a canonical aisle (for example Produce) was moved to Everything Else after closing type settings, when that aisle name was missing from the saved category list.
+- Root cause: `syncWithGlobalSettings` treated every category outside the saved group list as an orphan and rewrote it to Everything Else. Empty canonical aisles are hidden on the list, so the saved list could lag the 22 aisle names.
+- Fix: `categorySurvivesSettingsSync` keeps a category that is on the active list or is one of the 22 canonical aisles. Startup merges any missing canonical aisles into the saved shopping categories and leaves custom aisles, including a legacy Dairy group, in place.
+- Verification: `test/shopping_parser_test.dart`. Not exercised on a phone. Status: `fixed`.
+
+## BT-010 An empty override snapshot cleared aisles saved on the device
+
+- Symptom: A manual aisle choice could disappear if the category-override listener received a snapshot that did not yet contain that choice.
+- Root cause: The listener replaced the in-memory map with the snapshot documents. A local save that Firestore had not confirmed, and an empty first snapshot, were both dropped.
+- Fix: `mergeOverrideSnapshot` keeps the device map, applies the snapshot on top, and keeps an unconfirmed edit ahead of both.
+- Verification: `test/shopping_parser_test.dart`. Status: `fixed`.

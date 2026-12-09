@@ -21,6 +21,17 @@ Stores core identity data and private subcollections for individual users.
 
 ```
 
+**Subcollection:** `/users/{uid}/category_overrides/{key}`
+
+The key is the shared dictionary key (singular, lowercase, no quantity or store). Only that user may read or write it.
+
+```json
+{
+  "category": "string",
+  "updatedAt": "timestamp"
+}
+```
+
 **Subcollection:** `/users/{uid}/invitations/{invitationId}`
 Stores pending share requests sent by other users.
 
@@ -90,7 +101,8 @@ Houses the actual list items. By decoupling items from the user profile, all `ed
       "quantity": "number"
     }
   ],
-  "quantity": "number (integer)",
+  "quantity": "number (double; older integers still read)",
+  "categorizationSource": "string or null (override, dictionary, cloud_llm, fallback_gibberish, fallback_miss, manual)",
   "unit": "string",
   "nWrap": "number (integer)",
   "nTagRows": "number (integer)",
@@ -100,6 +112,44 @@ Houses the actual list items. By decoupling items from the user profile, all `ed
 }
 
 ```
+
+---
+
+### 2.3. `app_config/categorization_manifest`
+
+One document. Authenticated users, including anonymous guests, may read it. Client writes are denied. Publish it with the Admin SDK or the Firebase console after uploading a new gzip.
+
+**Document Path:** `/app_config/categorization_manifest`
+
+```json
+{
+  "dictionaryVersion": 1,
+  "storagePath": "app_assets/categorization/item_dictionary_v1.json.gz",
+  "sha256": "lowercase hex of the gzip bytes",
+  "updatedAt": "timestamp"
+}
+```
+
+* **`dictionaryVersion`:** Integer. The client downloads only when this is newer than the local copy.
+* **`storagePath`:** Object path inside the default bucket `listicle-36491.firebasestorage.app`.
+* **`sha256`:** Hash of the gzip bytes, printed by `dart run scripts/taxonomy/build_dictionary.dart`.
+* **`updatedAt`:** Server timestamp of that publish.
+
+`global_item_categories` is not part of this batch. Client reads and writes of `/global_dictionary` are denied.
+
+### 2.4. Storage `app_assets/categorization/`
+
+Authenticated read, client write denied. The current suggestion file `dictionaries/clean_global_dictionary.json` stays readable until the client downloader moves to the versioned object. Rules live in `firestore.rules` and `storage.rules`.
+
+Build the artifact, then upload and publish:
+
+```
+dart run scripts/taxonomy/build_dictionary.dart
+gcloud storage cp scripts/taxonomy/out/item_dictionary_v1.json.gz gs://listicle-36491.firebasestorage.app/app_assets/categorization/item_dictionary_v1.json.gz
+firebase deploy --only firestore:rules,storage --project listicle-36491
+```
+
+The manifest document is a console or Admin SDK write. These rules are in the repo and have not been deployed. Deploying them replaces the console ruleset.
 
 ---
 

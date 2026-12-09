@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../engine/canonical_aisles.dart';
 import '../engine/completion_history.dart';
 import '../models/app_list_type.dart';
 import '../models/macro_list.dart';
@@ -82,6 +83,29 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
   void dispose() {
     _tabController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickFallbackAisle(BuildContext context) async {
+    final settings = context.read<SettingsProvider>();
+    final names = settings.getAxis2Groups(widget.listType.id).map((group) => group.name).toList();
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) {
+        return SafeArea(
+          child: ListView(
+            children: [
+              for (final name in names)
+                ListTile(
+                  title: Text(name),
+                  trailing: name == settings.fallbackAisle ? const Icon(Icons.check) : null,
+                  onTap: () => Navigator.pop(ctx, name),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+    if (picked != null) settings.setFallbackAisle(picked);
   }
 
   void _triggerSyncOnExit(BuildContext context) {
@@ -375,6 +399,12 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
             // TAB 3: AXIS 2
             Column(
               children: [
+                if (widget.listType.id == shoppingTypeId)
+                  ListTile(
+                    title: const Text('Default aisle'),
+                    subtitle: Text(context.watch<SettingsProvider>().fallbackAisle),
+                    onTap: () => _pickFallbackAisle(context),
+                  ),
                 SwitchListTile(
                   title: const Text('Anchor "Everything Else" to Top'),
                   value: settings.getAnchorAxis2(widget.listType.id),

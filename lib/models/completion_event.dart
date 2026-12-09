@@ -7,7 +7,7 @@ class CompletionEvent {
   final String type;
   final List<String> attributeRows;
   final String unit;
-  final int quantity;
+  final double quantity;
   final DateTime completedAt;
 
   const CompletionEvent({
@@ -45,7 +45,7 @@ class CompletionEvent {
       type: map['type']?.toString() ?? 'Any',
       attributeRows: List<String>.from(map['attributeRows'] ?? const []),
       unit: map['unit']?.toString() ?? 'pcs',
-      quantity: (map['quantity'] as num?)?.toInt() ?? 0,
+      quantity: (map['quantity'] as num?)?.toDouble() ?? 0,
       completedAt: completedAt,
     );
   }

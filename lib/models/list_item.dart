@@ -1,5 +1,13 @@
 import 'completion_event.dart';
 
+const Object _keepSource = Object();
+
+String? _readSource(dynamic value) {
+  final text = value?.toString().trim() ?? '';
+  if (text.isEmpty || text == 'null') return null;
+  return text;
+}
+
 class ListItem {
   final String id;
   final String title;
@@ -18,8 +26,9 @@ class ListItem {
   final List<CompletionEvent> completionLog;
 
   // --- Item Quantity ---
-  final int quantity;
+  final double quantity;
   final String unit;
+  final String? categorizationSource;
 
   // --- Layout Geometry ---
   final int nWrap;
@@ -42,8 +51,9 @@ class ListItem {
     this.isDeleted = false,
     this.completedAt,
     this.completionLog = const [],
-    this.quantity = 0,
+    this.quantity = 0.0,
     this.unit = 'pcs',
+    this.categorizationSource,
     this.nWrap = 0,
     this.nTagRows = 0,
     this.typeOrder = 0.0,
@@ -64,8 +74,9 @@ class ListItem {
     DateTime? completedAt,
     bool clearCompletedAt = false,
     List<CompletionEvent>? completionLog,
-    int? quantity,
+    double? quantity,
     String? unit,
+    Object? categorizationSource = _keepSource,
     int? nWrap,
     int? nTagRows,
     double? typeOrder,
@@ -86,6 +97,9 @@ class ListItem {
       completionLog: completionLog ?? this.completionLog,
       quantity: quantity ?? this.quantity,
       unit: unit ?? this.unit,
+      categorizationSource: identical(categorizationSource, _keepSource)
+          ? this.categorizationSource
+          : categorizationSource as String?,
       nWrap: nWrap ?? this.nWrap,
       nTagRows: nTagRows ?? this.nTagRows,
       typeOrder: typeOrder ?? this.typeOrder,
@@ -109,6 +123,7 @@ class ListItem {
       'completionLog': completionLog.map((event) => event.toMap()).toList(),
       'quantity': quantity,
       'unit': unit,
+      'categorizationSource': categorizationSource,
       'nWrap': nWrap,
       'nTagRows': nTagRows,
       'typeOrder': typeOrder,
@@ -130,8 +145,9 @@ class ListItem {
       isDeleted: map['isDeleted'] ?? false,
       completedAt: map['completedAt'] != null ? DateTime.tryParse(map['completedAt']) : null,
       completionLog: readCompletionLog(map['id']?.toString() ?? '', map['completionLog']),
-      quantity: map['quantity']?.toInt() ?? 0,
+      quantity: (map['quantity'] as num?)?.toDouble() ?? 0,
       unit: map['unit'] ?? 'pcs',
+      categorizationSource: _readSource(map['categorizationSource']),
       nWrap: map['nWrap']?.toInt() ?? 0,
       nTagRows: map['nTagRows']?.toInt() ?? 0,
       typeOrder: (map['typeOrder'] ?? 0.0).toDouble(),

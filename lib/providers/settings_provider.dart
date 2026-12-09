@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../engine/aisle_path.dart';
+import '../engine/canonical_aisles.dart';
 import '../models/settings_models.dart';
 import '../models/app_list_type.dart';
 
@@ -21,6 +22,9 @@ class SettingsProvider extends ChangeNotifier {
 
   /// typeId -> store key -> category names in walk order.
   Map<String, Map<String, List<String>>> _storeAislePaths = {};
+
+  String _fallbackAisle = fallbackAisleName;
+  String get fallbackAisle => _fallbackAisle;
 
   List<AppListType> get allTypes => [...AppListType.systemDefaults, ..._customTypes];
 
@@ -46,6 +50,7 @@ class SettingsProvider extends ChangeNotifier {
     _anchorAxis1ToTop = _loadAnchorMap(prefs, 'map_anchor_axis1');
     _anchorAxis2ToTop = _loadAnchorMap(prefs, 'map_anchor_axis2');
     _storeAislePaths = _loadAislePaths(prefs);
+    _fallbackAisle = prefs.getString('fallback_aisle_sys_shopping') ?? fallbackAisleName;
 
     // 4. Factory Initialization
     _ensureSystemDefaultsExist();
@@ -101,6 +106,15 @@ class SettingsProvider extends ChangeNotifier {
     await prefs.setString('map_anchor_axis1', jsonEncode(_anchorAxis1ToTop));
     await prefs.setString('map_anchor_axis2', jsonEncode(_anchorAxis2ToTop));
     await prefs.setString('map_store_aisle_paths', jsonEncode(_storeAislePaths));
+    await prefs.setString('fallback_aisle_sys_shopping', _fallbackAisle);
+  }
+
+  void setFallbackAisle(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || trimmed == _fallbackAisle) return;
+    _fallbackAisle = trimmed;
+    _saveSettings();
+    notifyListeners();
   }
 
   Map<String, Map<String, List<String>>> _loadAislePaths(SharedPreferences prefs) {
@@ -125,11 +139,11 @@ class SettingsProvider extends ChangeNotifier {
       ];
     }
     if (!_axis2Groups.containsKey(AppListType.shopping.id)) {
-      _axis2Groups[AppListType.shopping.id] = [
-        GroupConfig(id: 'c1', name: 'Produce'),
-        GroupConfig(id: 'c2', name: 'Dairy'),
-        GroupConfig(id: 'default_c1', name: 'Everything Else', isLocked: true),
-      ];
+      _axis2Groups[AppListType.shopping.id] = canonicalShoppingAisles();
+    } else {
+      _axis2Groups[AppListType.shopping.id] = mergeMissingCanonicalAisles(
+        _axis2Groups[AppListType.shopping.id]!,
+      );
     }
 
     for (var type in AppListType.systemDefaults) {

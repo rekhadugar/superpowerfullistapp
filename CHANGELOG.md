@@ -4,8 +4,14 @@
 
 ### Added
 
+- Shopping dictionary build in `scripts/taxonomy/`. It maps USDA SR Legacy and the Shopify and Google taxonomies onto 22 aisles and writes a gitignored gzip. Firestore and Storage rules cover `app_config/categorization_manifest`, `app_assets/categorization/`, and per-user category overrides.
+- Shopping lists parse quantity, unit, store, and tags from the item name, then categorize from the user's overrides and the downloaded dictionary. The default aisle is chosen in the shopping type settings. Quantity can be a decimal.
 - `.cursorrules` and an always-on Cursor rule for root-cause diagnosis, layer boundaries, batch scope, tests, living docs, and Conventional Commits.
 - Baseline specs: `ARCHITECTURE.md`, `DEVELOPMENT_PLAN.md`, `BUG_TRACKER.md`, and this changelog.
+
+### Removed
+
+- The bundled USDA JSON, the Profile "UPLOAD GLOBAL DICTIONARY" button, and the unused `google_generative_ai` dependency.
 
 ### Fixed
 

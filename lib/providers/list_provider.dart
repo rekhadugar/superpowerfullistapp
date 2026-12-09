@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/mock_global_dictionary.dart';
+import '../engine/canonical_aisles.dart';
 import '../engine/checkoff_cue.dart';
 import '../engine/completion_history.dart';
 import '../engine/item_layout_engine.dart';
@@ -15,6 +16,7 @@ import '../engine/item_variant.dart';
 import '../engine/pending_items.dart';
 import '../engine/quick_add_merge.dart';
 import '../engine/reorder_engine.dart';
+import '../engine/shopping_resolution.dart';
 import '../engine/sort_mode_engine.dart';
 import '../engine/sticky_header_engine.dart';
 import '../engine/suggestion_ranker.dart';
@@ -23,6 +25,8 @@ import '../models/list_item.dart';
 import '../models/macro_list.dart';
 import '../services/active_item_count.dart';
 import '../services/auth_service.dart';
+import '../services/category_override_store.dart';
+import '../services/dictionary_service.dart';
 
 class ListProvider extends ChangeNotifier {
   String? _currentListId;
@@ -99,7 +103,7 @@ class ListProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  final Map<String, int> _draftQuantities = {};
+  final Map<String, double> _draftQuantities = {};
   final String currentListType = 'Shopping';
 
   // --- AGILE DICTIONARY STATE ---
@@ -289,7 +293,7 @@ class ListProvider extends ChangeNotifier {
 
   bool get isEditMode => _selectedItemIds.isNotEmpty;
 
-  int getDraftQuantity(String id) => _draftQuantities[id] ?? 0;
+  double getDraftQuantity(String id) => _draftQuantities[id] ?? 0;
 
   void updateDraftQuantity(String id, int delta) {
     if (!_draftQuantities.containsKey(id)) return;
@@ -447,13 +451,72 @@ class ListProvider extends ChangeNotifier {
 
   Future<void> loadItemsForList(String listId) => loadItems(listId);
 
-  void addItem(String title, List<String> attributes, String type, String category, int newQty, String newUnit) {
+  ShoppingResolution _resolve({
+    required String title,
+    required List<String> attributes,
+    required String type,
+    required String category,
+    required double quantity,
+    required String unit,
+    required String? listTypeId,
+    required List<String> storeNames,
+    required String fallbackAisle,
+    required bool categoryManuallyChosen,
+    required bool storeManuallyChosen,
+  }) {
+    return resolveShoppingInput(
+      rawTitle: title,
+      tags: attributes,
+      store: type,
+      category: category,
+      quantity: quantity,
+      unit: unit,
+      shoppingList: listTypeId == shoppingTypeId,
+      categoryManuallyChosen: categoryManuallyChosen,
+      storeManuallyChosen: storeManuallyChosen,
+      knownStores: storeNames,
+      fallbackAisle: fallbackAisle,
+      overrides: CategoryOverrideStore.instance.current,
+      dictionary: DictionaryService.entries,
+    );
+  }
+
+  void addItem(
+    String title,
+    List<String> attributes,
+    String type,
+    String category,
+    double newQty,
+    String newUnit, {
+    String? listTypeId,
+    List<String> storeNames = const [],
+    String fallbackAisle = fallbackAisleName,
+    bool categoryManuallyChosen = false,
+    bool storeManuallyChosen = false,
+  }) {
     if (_currentListId == null) return;
     final uid = AuthService.currentUserId;
     if (uid == null) return;
 
-    final safeType = type.trim().isEmpty ? "Any" : type.trim();
-    final safeCategory = category.trim().isEmpty ? "Everything Else" : category.trim();
+    final resolved = _resolve(
+      title: title,
+      attributes: attributes,
+      type: type,
+      category: category,
+      quantity: newQty,
+      unit: newUnit,
+      listTypeId: listTypeId,
+      storeNames: storeNames,
+      fallbackAisle: fallbackAisle,
+      categoryManuallyChosen: categoryManuallyChosen,
+      storeManuallyChosen: storeManuallyChosen,
+    );
+    final safeType = resolved.store;
+    final safeCategory = resolved.category;
+    title = resolved.title;
+    attributes = resolved.tags;
+    newQty = resolved.quantity;
+    newUnit = resolved.unit;
     final sortedNewTags = List<String>.from(attributes)..sort();
 
     final listRef = FirebaseFirestore.instance
@@ -504,6 +567,7 @@ class ListProvider extends ChangeNotifier {
       category: safeCategory,
       quantity: newQty,
       unit: newUnit,
+      categorizationSource: resolved.categorizationSource,
       categoryOrder: maxCat + 100.0,
       typeOrder: maxType + 100.0,
       globalCustomOrder: maxGlobal + 100.0,
@@ -521,6 +585,10 @@ class ListProvider extends ChangeNotifier {
       _flashItemId = null;
       notifyListeners();
     });
+
+    if (resolved.overrideKey != null) {
+      CategoryOverrideStore.instance.save(resolved.overrideKey!, resolved.category);
+    }
 
     listRef.doc(newItem.id).set(newItem.toMap()).catchError((Object error) {
       debugPrint('addItem failed: $error');
@@ -574,7 +642,20 @@ class ListProvider extends ChangeNotifier {
     return id;
   }
 
-  void editItem(String id, String newTitle, List<String> newAttributes, String type, String category, int newQty, String newUnit) {
+  void editItem(
+    String id,
+    String newTitle,
+    List<String> newAttributes,
+    String type,
+    String category,
+    double newQty,
+    String newUnit, {
+    String? listTypeId,
+    List<String> storeNames = const [],
+    String fallbackAisle = fallbackAisleName,
+    bool categoryManuallyChosen = false,
+    bool storeManuallyChosen = false,
+  }) {
     if (_currentListId == null) return;
     final uid = AuthService.currentUserId;
     if (uid == null) return;
@@ -582,8 +663,28 @@ class ListProvider extends ChangeNotifier {
     final index = _items.indexWhere((item) => item.id == id);
     if (index != -1) {
       final oldItem = _items[index];
-      final safeType = type.trim().isEmpty ? "Any" : type.trim();
-      final safeCategory = category.trim().isEmpty ? "Everything Else" : category.trim();
+      final resolved = _resolve(
+        title: newTitle,
+        attributes: newAttributes,
+        type: type,
+        category: category,
+        quantity: newQty,
+        unit: newUnit,
+        listTypeId: listTypeId,
+        storeNames: storeNames,
+        fallbackAisle: fallbackAisle,
+        categoryManuallyChosen: categoryManuallyChosen,
+        storeManuallyChosen: storeManuallyChosen,
+      );
+      newTitle = resolved.title;
+      newAttributes = resolved.tags;
+      final safeType = resolved.store;
+      final safeCategory = resolved.category;
+      newQty = resolved.quantity;
+      newUnit = resolved.unit;
+      if (resolved.overrideKey != null) {
+        CategoryOverrideStore.instance.save(resolved.overrideKey!, resolved.category);
+      }
 
       final sortedNewTags = List<String>.from(newAttributes)..sort();
       final newTagString = sortedNewTags.join(",");
@@ -653,6 +754,7 @@ class ListProvider extends ChangeNotifier {
         'category': safeCategory,
         'quantity': newQty,
         'unit': newUnit,
+        'categorizationSource': resolved.categorizationSource,
         'categoryOrder': newCatOrder,
         'typeOrder': newTypeOrder,
         'isCompleted': false,
@@ -1243,7 +1345,7 @@ class ListProvider extends ChangeNotifier {
 
     final index = _items.indexWhere((item) => item.id == id);
     if (index != -1) {
-      final newQuantity = (_items[index].quantity + delta).clamp(0, 99);
+      final newQuantity = (_items[index].quantity + delta).clamp(0, 99).toDouble();
       if (_items[index].quantity != newQuantity) {
         // FIXED: Synced with the shared collection path
         FirebaseFirestore.instance
@@ -1442,8 +1544,8 @@ class ListProvider extends ChangeNotifier {
         newType = 'Any';
         modified = true;
       }
-      if (!activeCategories.contains(newCategory)) {
-        newCategory = 'Everything Else';
+      if (!categorySurvivesSettingsSync(newCategory, activeCategories)) {
+        newCategory = fallbackAisleName;
         modified = true;
       }
 
