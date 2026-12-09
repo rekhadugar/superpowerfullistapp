@@ -21,6 +21,7 @@
 - A check-off shows a green check and tint immediately, then collapses. Queued check-offs collapse one at a time, and the scroll cache follows the shrinking row.
 - The circle tap target is 15% larger than the icon. The icon size and the row layout stay the same.
 - The edit sheet shows store and category as one scrolling pill row. The header opens a page to pick or add one, and the current choice is highlighted.
+- A reverse swipe closes the row once more than a fifth of the open color is showing. On the delete side, the blue and red count together, and 15% of that strip closes even after the finger crosses onto the green side.
 
 ## Active
 

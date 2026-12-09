@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:provider/provider.dart';
+import '../engine/swipe_reverse.dart';
 import '../providers/list_provider.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_constants.dart';
@@ -49,6 +50,9 @@ class _SwipeActionWrapperState extends State<SwipeActionWrapper> with TickerProv
 
   bool _isExecutingAction = false;
   bool _isConfirmingDelete = false;
+  int _lockedSide = 0;
+  bool _startedOnMenu = false;
+  int _motionToken = 0;
 
   ListProvider? _provider;
 
@@ -63,11 +67,7 @@ class _SwipeActionWrapperState extends State<SwipeActionWrapper> with TickerProv
       vsync: this,
       duration: const Duration(milliseconds: 250),
     );
-    _offsetController.addListener(() {
-      setState(() {
-        _currentVisualOffset = _offsetController.value;
-      });
-    });
+    _offsetController.addListener(_onOffsetTick);
 
     _confirmController = AnimationController(
       vsync: this,
@@ -108,6 +108,21 @@ class _SwipeActionWrapperState extends State<SwipeActionWrapper> with TickerProv
     super.dispose();
   }
 
+  void _onOffsetTick() {
+    if (!mounted) return;
+    setState(() => _currentVisualOffset = _offsetController.value);
+  }
+
+  void _finishAtRest() {
+    _offsetController.value = 0.0;
+    _currentVisualOffset = 0.0;
+    _lockedSide = 0;
+    if (_provider?.openSwipeItemId.value == widget.itemId) {
+      _provider?.openSwipeItemId.value = null;
+    }
+    if (mounted) setState(() {});
+  }
+
   void _onGlobalStateChanged() {
     if (_provider?.openSwipeItemId.value != widget.itemId && _currentVisualOffset != 0.0) {
       _snapTo(0.0, 0.0);
@@ -132,6 +147,7 @@ class _SwipeActionWrapperState extends State<SwipeActionWrapper> with TickerProv
       _provider?.setEditItem(null);
     }
 
+    _motionToken++;
     if (_offsetController.isAnimating) {
       _offsetController.stop();
     }
@@ -146,6 +162,33 @@ class _SwipeActionWrapperState extends State<SwipeActionWrapper> with TickerProv
     }
 
     _rawDragDistance = _currentVisualOffset;
+    _lockedSide = 0;
+    _startedOnMenu = _currentVisualOffset < 0;
+    _rememberOpenSide(_currentVisualOffset);
+  }
+
+  void _rememberOpenSide(double offset) {
+    if (_lockedSide != 0) return;
+    if (_startedOnMenu) {
+      if (SwipeReverse.combinedMenuEngaged(
+        offset: offset,
+        menuWidth: _menuSnapWidth,
+        fraction: AppPhysics.menuReverseCloseFraction,
+      )) {
+        _lockedSide = -1;
+      }
+      return;
+    }
+    final fraction = AppPhysics.reverseCloseFraction;
+    if (SwipeReverse.engaged(offset: offset, fullReveal: _checkoutThreshold, fraction: fraction) && offset > 0) {
+      _lockedSide = 1;
+    } else if (SwipeReverse.combinedMenuEngaged(
+      offset: offset,
+      menuWidth: _menuSnapWidth,
+      fraction: AppPhysics.menuReverseCloseFraction,
+    )) {
+      _lockedSide = -1;
+    }
   }
 
   void _onDragUpdate(DragUpdateDetails details) {
@@ -172,6 +215,19 @@ class _SwipeActionWrapperState extends State<SwipeActionWrapper> with TickerProv
         }
       }
 
+      _rememberOpenSide(calculatedOffset);
+      final peek = _otherSidePeek();
+      calculatedOffset = SwipeReverse.peekPastClosedEdge(
+        lockedSide: _lockedSide,
+        proposedOffset: calculatedOffset,
+        peek: peek,
+      );
+      if (_lockedSide > 0 && calculatedOffset <= -peek) {
+        _rawDragDistance = calculatedOffset;
+      } else if (_lockedSide < 0 && calculatedOffset >= peek) {
+        _rawDragDistance = calculatedOffset;
+      }
+
       _offsetController.value = calculatedOffset;
     });
   }
@@ -183,15 +239,33 @@ class _SwipeActionWrapperState extends State<SwipeActionWrapper> with TickerProv
     final double screenWidth = MediaQuery.of(context).size.width;
     final double projectedOffset = _currentVisualOffset + (velocity * AppPhysics.momentumMultiplier);
 
+    if (SwipeReverse.blocksCheckout(
+      lockedSide: _lockedSide,
+      startedOnMenu: _startedOnMenu,
+      velocity: velocity,
+    )) {
+      if (_lockedSide == -1) {
+        _elasticClose();
+      } else {
+        _snapTo(0.0, velocity);
+      }
+      return;
+    }
+
     // === RIGHT SWIPE (Checkout / Restore) ===
-    if (_currentVisualOffset > 0) {
+    if (_currentVisualOffset > 0 || _lockedSide == 1) {
       final double checkoutTriggerPoint = screenWidth * AppPhysics.checkoutThreshold;
 
-      if (projectedOffset >= checkoutTriggerPoint) {
+      if (_lockedSide == 1 && velocity < 0) {
+        _elasticClose();
+      } else if (projectedOffset >= checkoutTriggerPoint && velocity >= 0) {
+        _lockedSide = 0;
         _glideOffScreen(screenWidth, velocity, () {
           _forceCloseMenu();
           widget.onCheckout();
         });
+      } else if (_lockedSide == 1) {
+        _elasticClose();
       } else {
         _snapTo(0.0, velocity);
       }
@@ -220,12 +294,44 @@ class _SwipeActionWrapperState extends State<SwipeActionWrapper> with TickerProv
     }
   }
 
+  double _otherSidePeek() {
+    if (_lockedSide > 0) return _menuSnapWidth * AppPhysics.reversePeekFraction;
+    if (_lockedSide < 0) return _checkoutThreshold * AppPhysics.reversePeekFraction;
+    return 0;
+  }
+
+  void _elasticClose() {
+    final peekDistance = _otherSidePeek();
+    final peek = _lockedSide > 0 ? -peekDistance : peekDistance;
+    if (_isConfirmingDelete) {
+      setState(() => _isConfirmingDelete = false);
+      _confirmController.reverse();
+    }
+    final token = ++_motionToken;
+    _offsetController.animateTo(
+      peek,
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOut,
+    ).then((_) {
+      if (!mounted || token != _motionToken) return;
+      _offsetController.animateTo(
+        0.0,
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeIn,
+      ).then((_) {
+        if (!mounted || token != _motionToken) return;
+        _finishAtRest();
+      });
+    });
+  }
+
   void _snapTo(double targetOffset, double velocity) {
     if (targetOffset == 0.0 && _isConfirmingDelete) {
       setState(() => _isConfirmingDelete = false);
       _confirmController.reverse();
     }
 
+    final token = ++_motionToken;
     final simulation = SpringSimulation(
       const SpringDescription(
         mass: AppPhysics.springMass,
@@ -238,11 +344,14 @@ class _SwipeActionWrapperState extends State<SwipeActionWrapper> with TickerProv
     );
 
     _offsetController.animateWith(simulation).then((_) {
-      if (!mounted) return;
+      if (!mounted || token != _motionToken) return;
       _offsetController.value = targetOffset;
       _currentVisualOffset = targetOffset;
-      if (targetOffset == 0.0 && _provider?.openSwipeItemId.value == widget.itemId) {
-        _provider?.openSwipeItemId.value = null;
+      if (targetOffset == 0.0) {
+        _lockedSide = 0;
+        if (_provider?.openSwipeItemId.value == widget.itemId) {
+          _provider?.openSwipeItemId.value = null;
+        }
       }
     });
   }

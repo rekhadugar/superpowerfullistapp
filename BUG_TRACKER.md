@@ -44,6 +44,13 @@ Status values: `open`, `fixed`, `verified`.
 - Fix: `CheckoffCue` tints every tapped row immediately and collapses one row at a time. The write happens when that row finishes collapsing. Undo before the write cancels the row. The scroll cache uses the shrinking height.
 - Verification: `test/checkoff_cue_test.dart` and the collapsing-row case in `test/item_layout_engine_test.dart`. The motion was not run on a phone. Status: `fixed`.
 
+## BT-008 A reverse swipe opened the other action
+
+- Symptom: After opening the green check side, a fast swipe back opened Delete. The other way, a left-to-right swipe still checked the item off until the blue and red strip looked about 30% open.
+- Root cause: The 15% rule already measured the blue and red as one strip. Once the finger crossed onto the green side, the release applied flick momentum and checked the item off before that rule could close the row. The close rule only ran while the finger was still on the blue and red, so the strip had to be open further before a reverse swipe stayed there.
+- Fix: A rightward release closes first whenever that combined strip is at least 15% open, including after the finger has crossed onto the green side. The row peeks at about 15% of the green, then snaps shut.
+- Verification: `test/swipe_reverse_test.dart`. The gesture was not run on a phone. Status: `fixed`.
+
 ## BT-003 Z-A sort was discarded after the engine ran
 
 - Symptom: `SortMode.za` exists and is not shown in the options sheet. Any future use would lose its order.

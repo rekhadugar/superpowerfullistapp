@@ -2,6 +2,9 @@ class AppConstants {
   // Strict Math-Driven Heights
   static const double headerHeight = 50.0;
   static const double baseCardHeight = 56.0;
+  // The list title bar is shorter than a row. Both the name and the add field use it.
+  static const double listTitleBarHeight = 44.0;
+  static const double listTitleBarRadius = 2.0;
   static const double attributeRowHeight = 25.0; // Increased to 25px for visual breathing room
   static const double nameWrapHeightStep = 20.0;
   static const double topBarHeight = 76.0;
@@ -86,6 +89,12 @@ class AppPhysics {
   static const double menuWidth = 0.45;              // How far the menu opens initially
   static const double swipeExecuteThreshold = 0.60;  // Distance required to trigger left-swipe Delete
   static const double checkoutThreshold = 0.45;      // Distance required to trigger right-swipe Checkout
+  // A reverse swipe closes when more than this share of the open color is showing.
+  static const double reverseCloseFraction = 0.20;
+  // The right side is edit and delete together. 15% of that combined strip closes instead of checking off.
+  static const double menuReverseCloseFraction = 0.15;
+  // The close then shows this share of the other side before snapping shut.
+  static const double reversePeekFraction = 0.15;
 
   static const double deleteSlotRatio = 0.30;        // Initial size of the Red box
   static const double editSlotRatio = 0.70;          // Initial size of the Blue box
@@ -114,6 +123,8 @@ class FluidGeometry {
   double get headerHeight => AppConstants.headerHeight * scale;
   double get sectionHeaderHorizontalPadding => AppConstants.sectionHeaderHorizontalPadding * scale;
   double get baseCardHeight => AppConstants.baseCardHeight * scale;
+  double get listTitleBarHeight => AppConstants.listTitleBarHeight * scale;
+  double get listTitleBarRadius => AppConstants.listTitleBarRadius * scale;
   double get attributeRowHeight => AppConstants.attributeRowHeight * scale;
   double get nameWrapHeightStep => AppConstants.nameWrapHeightStep * scale;
   double get cardTopPadding => AppConstants.cardTopPadding * scale;

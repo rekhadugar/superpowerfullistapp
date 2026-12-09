@@ -32,3 +32,4 @@
 - Completed items is now Recent items. An item leaves Recent when it is on the list, restored, or added again.
 - The circle's tap area is 15% larger. The icon itself stays the same size.
 - Store and category on the edit sheet are one scrolling row of pills. The selected pill is blue and starts the row. Choosing another pill in the row highlights it without moving the row. The header opens a page to pick or add a store or category, with the current one highlighted.
+- Reversing a swipe after more than a fifth of that side's color is showing closes the row. The close peeks at about 15% of the other color, then snaps shut. On the delete side, edit and delete count as one strip, and 15% of that strip closes even if the finger has crossed onto the green side.
