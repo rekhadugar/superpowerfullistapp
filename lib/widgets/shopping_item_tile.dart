@@ -67,6 +67,7 @@ class ShoppingItemTile extends StatelessWidget {
         isBatchSelected: lists.selectedItemIds.contains(item.id),
         isFluidEditing: lists.editItemId == item.id,
         isCheckingOff: lists.isCheckingOff(item.id),
+        pillReveal: lists.compactReveal,
         collapse: lists.checkoffCue.heightFactor(item.id),
         onTap: () {
           if (isBatchMode) {

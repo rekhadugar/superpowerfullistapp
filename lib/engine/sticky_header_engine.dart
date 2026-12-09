@@ -20,7 +20,7 @@ class StickyHeaderEngine {
     List<dynamic> displayList, {
     double textScaleFactor = 1.0,
     SortMode sortMode = SortMode.categories,
-    bool isCompact = false,
+    double pillReveal = 1,
     Map<String, double> heightFactors = const {},
   }) {
     final List<double> offsets = [];
@@ -46,7 +46,7 @@ class StickyHeaderEngine {
             showContextBadge: ItemLayoutEngine.showsContextBadge(sortMode, row.type),
             showTagRows: ItemLayoutEngine.showsTagRows(row.attributeRows, row.nTagRows),
             nTagRows: row.nTagRows,
-            isCompact: isCompact,
+            pillReveal: pillReveal,
           );
           currentY += cardHeight * (heightFactors[row.id] ?? 1);
         }

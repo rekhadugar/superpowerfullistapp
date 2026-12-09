@@ -28,7 +28,8 @@ class ListItemCard extends StatefulWidget {
   final bool isBatchModeActive;
   final bool isBatchSelected;
   final bool isFluidEditing;
-  final bool isCompact; // NEW: Added Compact State
+  /// 1 while the pills are open, 0 when the row is compact.
+  final double pillReveal;
   final bool isCheckingOff;
   final double collapse;
 
@@ -53,7 +54,7 @@ class ListItemCard extends StatefulWidget {
     this.isBatchModeActive = false,
     this.isBatchSelected = false,
     this.isFluidEditing = false,
-    this.isCompact = false, // NEW: Default to false
+    this.pillReveal = 1,
     this.isCheckingOff = false,
     this.collapse = 1,
     required this.onTap,
@@ -230,7 +231,8 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
     final bool showAxis1 = widget.sortMode == SortMode.categories;
     final bool showContext = ItemLayoutEngine.showsContextBadge(widget.sortMode, widget.type);
     final bool showTags = ItemLayoutEngine.showsTagRows(widget.attributeRows, widget.nTagRows);
-    final bool hasPills = !widget.isCompact && (showContext || showTags);
+    final bool pillsPossible = showContext || showTags;
+    final double reveal = pillsPossible ? widget.pillReveal.clamp(0.0, 1.0) : 0.0;
     final String contextBadgeText = showAxis1 ? widget.type : widget.category;
 
     // Dynamically assign the list's main icon to Axis 1, and a generic folder to Axis 2
@@ -239,7 +241,8 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
         : Icons.folder_outlined;
 
     final rowHeight = geometry.titleRowHeight(widget.nWrap);
-    final nameTop = hasPills ? geometry.cardTopPadding : geometry.nameRowVerticalPadding;
+    final nameTop = pillsPossible ? geometry.revealedNameTop(reveal) : geometry.nameRowVerticalPadding;
+    final nameBottom = pillsPossible ? geometry.revealedNameBottom(reveal) : geometry.nameRowVerticalPadding;
     final hitWidth = geometry.checkHitTargetWidth;
     final hitHeight = geometry.checkHitTargetHeight(widget.nWrap);
     final hitLeft = geometry.horizontalPadding + (geometry.checkSlotWidth - hitWidth) / 2;
@@ -309,10 +312,7 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
               mainAxisSize: widget.isFeedback ? MainAxisSize.min : MainAxisSize.max,
               children: [
                 Padding(
-                  padding: EdgeInsets.only(
-                    top: hasPills ? geometry.cardTopPadding : geometry.nameRowVerticalPadding,
-                    bottom: hasPills ? 0 : geometry.nameRowVerticalPadding,
-                  ),
+                  padding: EdgeInsets.only(top: nameTop),
                   child: SizedBox(
                     height: geometry.titleRowHeight(widget.nWrap),
                     child: Row(
@@ -343,38 +343,49 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
                     ),
                   ),
                 ),
-                if (hasPills) SizedBox(height: geometry.titleBadgeGap),
-                if (!widget.isCompact)
-                  Padding(
-                    padding: EdgeInsets.only(left: geometry.pillIconNameOffset),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (showContext)
-                          SizedBox(
-                            height: geometry.attributeRowHeight,
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _buildBadge(
-                                  theme,
-                                  contextBadgeText,
-                                  contextIcon,
-                                  geometry,
-                                  brand: StoreBrands.match(contextBadgeText),
+                if (reveal > 0) ...[
+                  SizedBox(height: geometry.titleBadgeGap * reveal),
+                  ClipRect(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      heightFactor: reveal,
+                      child: Opacity(
+                        opacity: reveal,
+                        child: Padding(
+                          padding: EdgeInsets.only(left: geometry.pillIconNameOffset),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (showContext)
+                                SizedBox(
+                                  height: geometry.attributeRowHeight,
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      _buildBadge(
+                                        theme,
+                                        contextBadgeText,
+                                        contextIcon,
+                                        geometry,
+                                        brand: StoreBrands.match(contextBadgeText),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ],
-                            ),
+                              if (showTags)
+                                SizedBox(
+                                  width: double.infinity,
+                                  height: widget.nTagRows * geometry.attributeRowHeight,
+                                  child: Wrap(spacing: 8.0, runSpacing: 6.0, children: widget.attributeRows.map((attr) => _buildBadge(theme, attr, Icons.sell_outlined, geometry)).toList()),
+                                ),
+                            ],
                           ),
-                        if (showTags)
-                          SizedBox(
-                            width: double.infinity,
-                            height: widget.nTagRows * geometry.attributeRowHeight,
-                            child: Wrap(spacing: 8.0, runSpacing: 6.0, children: widget.attributeRows.map((attr) => _buildBadge(theme, attr, Icons.sell_outlined, geometry)).toList()),
-                          ),
-                      ],
+                        ),
+                      ),
                     ),
                   ),
+                ],
+                SizedBox(height: nameBottom),
               ],
             ),
           ),

@@ -16,7 +16,7 @@ class ListItemEntry extends StatelessWidget {
   final bool isBatchMode;
   final bool isSelected;
   final bool isEditing;
-  final bool isCompact;
+  final double pillReveal;
   final bool isCheckingOff;
   final double collapse;
   final bool isCompletedScreen;
@@ -43,7 +43,7 @@ class ListItemEntry extends StatelessWidget {
     this.isBatchMode = false,
     this.isSelected = false,
     this.isEditing = false,
-    this.isCompact = false,
+    this.pillReveal = 1,
     this.isCheckingOff = false,
     this.collapse = 1,
     this.isCompletedScreen = false,
@@ -75,7 +75,7 @@ class ListItemEntry extends StatelessWidget {
         isBatchModeActive: isBatchMode,
         isBatchSelected: isSelected,
         isFluidEditing: isEditing,
-        isCompact: isCompact,
+        pillReveal: pillReveal,
         isCheckingOff: isCheckingOff,
         collapse: collapse,
         onCheck: onCheck,

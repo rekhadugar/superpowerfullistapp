@@ -28,6 +28,7 @@
 - Category and store headers use the item name size. Compact view is an up or down arrow on the right of those headers, on the same line as the header text. The title row no longer has that icon, and the header band height is unchanged.
 - Store and tag icons start on the first letter of the item name. The scroll cache uses the narrower tag line.
 - Shopping lists offer a catalog of grocery chains. A matching pill is light grey with the chain's main color as the text. A section titled with that store uses the main color.
+- Compact view eases the pills and the list height together.
 
 ## Active
 

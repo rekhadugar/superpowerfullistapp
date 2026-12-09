@@ -49,6 +49,7 @@ class ListProvider extends ChangeNotifier {
   void dispose() {
     _itemsSubscription?.cancel();
     _stopCheckoffTicker();
+    _stopCompactTicker();
     super.dispose();
   }
 
@@ -670,8 +671,19 @@ class ListProvider extends ChangeNotifier {
   bool _isMultiSelectMode = false;
   bool get isMultiSelectMode => _isMultiSelectMode;
 
-  bool _isCompactView = false;
-  bool get isCompactView => _isCompactView;
+  static const Duration compactMotion = Duration(milliseconds: 320);
+
+  bool _compactTarget = false;
+  double _compactReveal = 1;
+  double _compactFrom = 1;
+  Timer? _compactTimer;
+  DateTime? _compactClock;
+
+  /// True once compact view is the chosen end state.
+  bool get isCompactView => _compactTarget;
+
+  /// 1 while pills are open, 0 when they are compact. It eases between the two.
+  double get compactReveal => _compactReveal;
 
   final CheckoffCue checkoffCue = CheckoffCue();
   final Map<String, void Function()> _commitCheckoff = {};
@@ -734,6 +746,12 @@ class ListProvider extends ChangeNotifier {
     _checkoffClock = null;
   }
 
+  void _stopCompactTicker() {
+    _compactTimer?.cancel();
+    _compactTimer = null;
+    _compactClock = null;
+  }
+
   Map<String, double> _checkoffHeightFactors() {
     final id = checkoffCue.collapsingId;
     if (id == null || checkoffCue.collapseScale == 1) return const {};
@@ -741,7 +759,27 @@ class ListProvider extends ChangeNotifier {
   }
 
   void toggleCompactView() {
-    _isCompactView = !_isCompactView;
+    _compactTarget = !_compactTarget;
+    _compactFrom = _compactReveal;
+    _compactClock = DateTime.now();
+    _compactTimer ??= Timer.periodic(const Duration(milliseconds: 16), (_) => _advanceCompact());
+    _recalculateYOffsets();
+    _recalculateCheckedYOffsets();
+    notifyListeners();
+  }
+
+  void _advanceCompact() {
+    final started = _compactClock;
+    if (started == null) return;
+    final elapsed = DateTime.now().difference(started).inMilliseconds;
+    final t = (elapsed / compactMotion.inMilliseconds).clamp(0.0, 1.0);
+    final eased = Curves.easeOutCubic.transform(t);
+    final destination = _compactTarget ? 0.0 : 1.0;
+    _compactReveal = _compactFrom + (destination - _compactFrom) * eased;
+    if (t >= 1) {
+      _compactReveal = destination;
+      _stopCompactTicker();
+    }
     _recalculateYOffsets();
     _recalculateCheckedYOffsets();
     notifyListeners();
@@ -1382,7 +1420,7 @@ class ListProvider extends ChangeNotifier {
         checkedDisplayList,
         textScaleFactor: _textScaleFactor,
         sortMode: _currentSortMode,
-        isCompact: _isCompactView,
+        pillReveal: _compactReveal,
         heightFactors: _checkoffHeightFactors(),
     );
     checkedCumulativeYOffsets.addAll(calculatedOffsets);
@@ -1482,7 +1520,7 @@ class ListProvider extends ChangeNotifier {
         displayList,
         textScaleFactor: _textScaleFactor,
         sortMode: _currentSortMode,
-        isCompact: _isCompactView,
+        pillReveal: _compactReveal,
         heightFactors: _checkoffHeightFactors(),
     );
     cumulativeYOffsets.addAll(calculatedOffsets);

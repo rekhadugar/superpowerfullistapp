@@ -92,6 +92,31 @@ void main() {
     expect(half[1], full[1] * 0.5);
   });
 
+  test('a pill row eases halfway between the open height and the compact height', () {
+    final geometry = FluidGeometry(1);
+    double height(double reveal) => geometry.listItemHeight(
+          nWrap: 0,
+          showContextBadge: true,
+          showTagRows: false,
+          nTagRows: 0,
+          pillReveal: reveal,
+        );
+
+    final open = height(1);
+    final compact = height(0);
+    expect(open, greaterThan(compact));
+    expect(height(0.5), closeTo((open + compact) / 2, 0.001));
+
+    double bare(double reveal) => geometry.listItemHeight(
+          nWrap: 0,
+          showContextBadge: false,
+          showTagRows: false,
+          nTagRows: 0,
+          pillReveal: reveal,
+        );
+    expect(bare(0), bare(1));
+  });
+
   test('the title width is the row after the checkbox and the gap beside it', () {
     const viewport = 400.0;
     final geometry = FluidGeometry(1);

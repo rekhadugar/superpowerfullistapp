@@ -149,21 +149,28 @@ class FluidGeometry {
   /// Space above the name, the name row, and the short gap before the shop or category pill.
   double itemNameBandHeight(int nWrap) => cardTopPadding + titleRowHeight(nWrap) + titleBadgeGap;
 
-  /// Painted card height. The context row and the gap before it are included only when a pill is shown.
+  /// Top inset while pills ease between the compact row and the open row.
+  /// [reveal] is 1 when the pills are open and 0 when they are compact.
+  double revealedNameTop(double reveal) =>
+      nameRowVerticalPadding + (cardTopPadding - nameRowVerticalPadding) * reveal;
+
+  /// Bottom inset for that same ease. It grows as the pills close.
+  double revealedNameBottom(double reveal) => nameRowVerticalPadding * (1 - reveal);
+
+  /// Painted card height. [pillReveal] is 1 when pills are open and 0 when compact.
+  /// A row with nothing under the name stays one height.
   double listItemHeight({
     required int nWrap,
     required bool showContextBadge,
     required bool showTagRows,
     required int nTagRows,
-    required bool isCompact,
+    double pillReveal = 1,
   }) {
-    final context = !isCompact && showContextBadge;
-    final tags = !isCompact && showTagRows;
-    final hasPills = context || tags;
-    var height = (hasPills ? cardTopPadding : nameRowVerticalPadding) + titleRowHeight(nWrap);
-    height += hasPills ? titleBadgeGap : nameRowVerticalPadding;
-    if (context) height += attributeRowHeight;
-    if (tags) height += nTagRows * attributeRowHeight;
+    final reveal = (showContextBadge || showTagRows) ? pillReveal.clamp(0.0, 1.0) : 0.0;
+    var height = revealedNameTop(reveal) + titleRowHeight(nWrap) + revealedNameBottom(reveal);
+    height += titleBadgeGap * reveal;
+    if (showContextBadge) height += attributeRowHeight * reveal;
+    if (showTagRows) height += nTagRows * attributeRowHeight * reveal;
     return height + AppConstants.cardMargin;
   }
 

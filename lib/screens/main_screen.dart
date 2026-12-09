@@ -557,7 +557,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                               isBatchMode: listProvider.isBatchModeActive,
                               isSelected: listProvider.selectedItemIds.contains(item.id),
                               isEditing: listProvider.editItemId == item.id,
-                              isCompact: listProvider.isCompactView,
+                              pillReveal: listProvider.compactReveal,
                               isCheckingOff: listProvider.isCheckingOff(item.id),
                               collapse: listProvider.checkoffCue.heightFactor(item.id),
                               onCheck: () {
