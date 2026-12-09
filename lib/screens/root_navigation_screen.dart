@@ -22,16 +22,57 @@ class RootNavigationScreen extends StatefulWidget {
   State<RootNavigationScreen> createState() => _RootNavigationScreenState();
 }
 
-class _RootNavigationScreenState extends State<RootNavigationScreen> {
+class _RootNavigationScreenState extends State<RootNavigationScreen> with TickerProviderStateMixin {
+  static const Duration _pickerSlide = Duration(milliseconds: 320);
+
   int _currentIndex = 0;
   bool _pickerOpen = false;
   bool _isScrollVisible = true;
+  late final AnimationController _pickerMotion;
+  late final CurvedAnimation _pickerCurve;
+  late final List<Widget> _screens;
 
-  final List<Widget> _screens = [
-    const MainScreen(),
-    const ShoppingModeScreen(),
-    const ProfileScreen(), // FIXED: Replaced GlobalSettingsScreen
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _pickerMotion = AnimationController(vsync: this, duration: _pickerSlide)
+      ..addStatusListener((status) {
+        if (status == AnimationStatus.dismissed && _pickerOpen && mounted) {
+          setState(() => _pickerOpen = false);
+        }
+      });
+    _pickerCurve = CurvedAnimation(
+      parent: _pickerMotion,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    _screens = [
+      MainScreen(onBackToSelection: _showSelection),
+      const ShoppingModeScreen(),
+      const ProfileScreen(),
+    ];
+  }
+
+  @override
+  void dispose() {
+    _pickerCurve.dispose();
+    _pickerMotion.dispose();
+    super.dispose();
+  }
+
+  void _showSelection() {
+    setState(() => _pickerOpen = true);
+    _pickerMotion.forward();
+  }
+
+  void _hideSelection() {
+    _pickerMotion.reverse();
+  }
+
+  void _snapToList() {
+    _pickerOpen = false;
+    _pickerMotion.value = 0;
+  }
 
   bool _handleScroll(ScrollNotification notification) {
     if (notification is UserScrollNotification) {
@@ -52,20 +93,30 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> {
       child: GestureDetector(
         onTap: () {
           if (index == 0) {
+            final onListsTab = _currentIndex == 0;
             final next = ListsTabDestination.afterListsTap(
-              onListsTab: _currentIndex == 0,
+              onListsTab: onListsTab,
               pickerOpen: _pickerOpen,
             );
-            setState(() {
-              _currentIndex = 0;
-              _pickerOpen = next.pickerOpen;
-            });
+            if (!onListsTab) {
+              setState(() {
+                _currentIndex = 0;
+                _snapToList();
+              });
+              return;
+            }
+            setState(() => _currentIndex = 0);
+            if (next.pickerOpen) {
+              _showSelection();
+            } else {
+              _hideSelection();
+            }
             return;
           }
 
           setState(() {
             _currentIndex = index;
-            _pickerOpen = false;
+            _snapToList();
           });
 
           if (index == 1) {
@@ -122,16 +173,41 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> {
             onNotification: _handleScroll,
             child: IndexedStack(
               index: _currentIndex,
-              children: _screens,
+              children: [
+                AnimatedBuilder(
+                  animation: _pickerCurve,
+                  builder: (context, child) {
+                    return IgnorePointer(
+                      ignoring: _pickerCurve.value > 0,
+                      child: FractionalTranslation(
+                        translation: ListPickerSlide.listOffset(_pickerCurve.value),
+                        child: child,
+                      ),
+                    );
+                  },
+                  child: _screens[0],
+                ),
+                _screens[1],
+                _screens[2],
+              ],
             ),
           ),
           if (_currentIndex == 0 && _pickerOpen)
             Positioned.fill(
-              child: ListSelectionScreen(
-                onOpenList: (id) {
-                  context.read<MacroListProvider>().setActiveList(id);
-                  setState(() => _pickerOpen = false);
+              child: AnimatedBuilder(
+                animation: _pickerCurve,
+                builder: (context, child) {
+                  return FractionalTranslation(
+                    translation: ListPickerSlide.selectionOffset(_pickerCurve.value),
+                    child: child,
+                  );
                 },
+                child: ListSelectionScreen(
+                  onOpenList: (id) {
+                    context.read<MacroListProvider>().setActiveList(id);
+                    _hideSelection();
+                  },
+                ),
               ),
             ),
           AnimatedPositioned(

@@ -5,6 +5,7 @@ import '../engine/edit_choice_engine.dart';
 import '../providers/settings_provider.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/edit_sheet_controls.dart';
 
 class AxisSelectorScreen extends StatefulWidget {
@@ -60,10 +61,7 @@ class _AxisSelectorScreenState extends State<AxisSelectorScreen> {
         backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
         scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: theme.textTheme.titleMedium?.color),
-          onPressed: () => Navigator.pop(context),
-        ),
+        leading: AppBackButton(onPressed: () => Navigator.pop(context)),
         title: Text(axisName, style: theme.textTheme.titleLarge),
       ),
       body: ListView(

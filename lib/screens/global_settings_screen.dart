@@ -6,6 +6,7 @@ import '../providers/theme_provider.dart';
 import '../theme/app_theme.dart';
 import 'settings_screen.dart';
 import '../services/auth_service.dart';
+import '../widgets/app_back_button.dart';
 
 class GlobalSettingsScreen extends StatelessWidget {
   const GlobalSettingsScreen({super.key});
@@ -33,12 +34,7 @@ class GlobalSettingsScreen extends StatelessWidget {
         backgroundColor: theme.cardColor,
         elevation: 0,
         // The back button shows when Settings was opened from the list selection page.
-        leading: Navigator.canPop(context)
-            ? IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded, color: theme.textTheme.titleMedium?.color),
-          onPressed: () => Navigator.pop(context),
-        )
-            : null,
+        leading: Navigator.canPop(context) ? AppBackButton(onPressed: () => Navigator.pop(context)) : null,
         title: Text('Settings', style: theme.textTheme.titleLarge),
       ),
       body: ListView(

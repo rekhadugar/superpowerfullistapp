@@ -10,6 +10,7 @@ import '../providers/list_provider.dart';
 import '../providers/shopping_provider.dart';
 import '../theme/app_constants.dart';
 import '../widgets/action_toast.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/batch_action_bar.dart';
 import '../widgets/fluid_edit_sheet.dart';
 import '../widgets/list_item_entry.dart';
@@ -97,10 +98,7 @@ class _CompletedItemsScreenState extends State<CompletedItemsScreen> {
         appBar: AppBar(
           backgroundColor: theme.cardColor,
           elevation: 0,
-          leading: IconButton(
-            icon: Icon(Icons.arrow_back_ios_new_rounded, color: theme.textTheme.titleMedium?.color),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
+          leading: AppBackButton(onPressed: () => Navigator.of(context).pop()),
           title: Text(
             'Recent Items',
             style: theme.textTheme.titleLarge,

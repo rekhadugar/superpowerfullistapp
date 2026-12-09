@@ -11,6 +11,7 @@ import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/list_selection_card.dart';
 import 'store_aisle_path_screen.dart';
 
@@ -285,8 +286,7 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded, color: theme.textTheme.titleMedium?.color),
+        leading: AppBackButton(
           onPressed: () {
             _triggerSyncOnExit(context);
             Navigator.pop(context);

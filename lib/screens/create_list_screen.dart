@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_back_button.dart';
 
 class CreateListScreen extends StatefulWidget {
   final bool isFirstLaunch;
@@ -112,7 +113,8 @@ class _CreateListScreenState extends State<CreateListScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        automaticallyImplyLeading: !widget.isFirstLaunch,
+        automaticallyImplyLeading: false,
+        leading: widget.isFirstLaunch ? null : AppBackButton(onPressed: () => Navigator.pop(context)),
         title: Text('New List', style: theme.textTheme.titleLarge),
         actions: [
           TextButton(

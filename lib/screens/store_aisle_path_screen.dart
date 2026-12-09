@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/settings_provider.dart';
+import '../widgets/app_back_button.dart';
 import '../theme/app_theme.dart';
 
 /// The walk order of [axis2Label] values for one [axis1Label] value.
@@ -32,10 +33,7 @@ class StoreAislePathScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: theme.cardColor,
         elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded, color: theme.textTheme.titleMedium?.color),
-          onPressed: () => Navigator.pop(context),
-        ),
+        leading: AppBackButton(onPressed: () => Navigator.pop(context)),
         title: Text(storeName, style: theme.textTheme.titleLarge),
         actions: [
           if (hasCustom)

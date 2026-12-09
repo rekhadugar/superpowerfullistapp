@@ -16,6 +16,7 @@ import '../services/auth_service.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../widgets/action_toast.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/batch_action_bar.dart';
 import '../widgets/fluid_edit_sheet.dart';
 import '../widgets/list_item_entry.dart';
@@ -30,7 +31,9 @@ import '../services/dictionary_service.dart';
 import '../data/mock_global_dictionary.dart'; // Brings the SmartItem class back into scope
 
 class MainScreen extends StatefulWidget {
-  const MainScreen({super.key});
+  final VoidCallback? onBackToSelection;
+
+  const MainScreen({super.key, this.onBackToSelection});
 
   @override
   State<MainScreen> createState() => _MainScreenState();
@@ -352,7 +355,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               surfaceTintColor: Colors.transparent,
               automaticallyImplyLeading: false,
               leadingWidth: _isQuickAdding ? 0 : titleSideSlot,
-              leading: SizedBox(width: _isQuickAdding ? 0 : titleSideSlot),
+              leading: _isQuickAdding
+                  ? const SizedBox.shrink()
+                  : widget.onBackToSelection == null
+                      ? SizedBox(width: titleSideSlot)
+                      : AppBackButton(
+                          onPressed: widget.onBackToSelection!,
+                          slotWidth: titleSideSlot,
+                        ),
               titleSpacing: 0,
               title: AnimatedContainer(
                 duration: const Duration(milliseconds: 250),

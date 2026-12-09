@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../widgets/app_back_button.dart';
 
 class SelectionSearchScreen extends StatefulWidget {
   final String title;
@@ -86,6 +87,8 @@ class _SelectionSearchScreenState extends State<SelectionSearchScreen> {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leading: AppBackButton(onPressed: () => Navigator.pop(context)),
         title: Text(widget.title, style: theme.textTheme.titleLarge),
         backgroundColor: theme.cardColor,
         elevation: 0,

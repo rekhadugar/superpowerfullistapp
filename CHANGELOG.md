@@ -47,3 +47,4 @@
 - Store and tag icons start on the first letter of the item name. Tag wrap uses that narrower line, and the scroll cache follows it.
 - Shopping lists include a catalog of grocery chains. A chain's pill is light grey, and the text uses the chain's main color. A section titled with that store uses the main color.
 - Compact view eases the pills shut and open. The list height follows that same ease.
+- The Lists tab slides the open list off to the right and brings the selection page in from the left. A left chevron on the list title opens that page. Every back control uses that same chevron.
