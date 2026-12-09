@@ -14,16 +14,15 @@ import '../providers/settings_provider.dart';
 import '../services/auth_service.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_drawer.dart';
+import '../widgets/action_toast.dart';
 import '../widgets/batch_action_bar.dart';
-import '../widgets/edit_item_bottom_sheet.dart';
 import '../widgets/fluid_edit_sheet.dart';
-import '../widgets/list_item_card.dart';
+import '../widgets/list_item_entry.dart';
 import '../widgets/main_options_sheet.dart';
+import '../widgets/quick_add_suggestions.dart';
 import '../widgets/section_header.dart';
-import '../widgets/share_list_sheet.dart';
 import '../widgets/shared_avatars.dart';
-import '../widgets/swipe_action_wrapper.dart';
+import '../widgets/sticky_phantom_header.dart';
 import 'completed_items_screen.dart';
 import 'create_list_screen.dart';
 import '../services/dictionary_service.dart';
@@ -190,40 +189,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     }
   }
 
-  void _showActionToast(BuildContext context, String message, VoidCallback? onUndo) {
-    final theme = Theme.of(context);
-    ScaffoldMessenger.of(context).clearSnackBars();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        padding: EdgeInsets.zero,
-        behavior: SnackBarBehavior.fixed,
-        backgroundColor: theme.colorScheme.inverseSurface,
-        elevation: 0,
-        content: SizedBox(
-          height: AppConstants.baseCardHeight * 1.5,
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: AppConstants.horizontalPadding),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(child: Text(message, style: TextStyle(color: theme.colorScheme.onInverseSurface, fontWeight: FontWeight.bold))),
-                if (onUndo != null)
-                  TextButton(
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                      onUndo();
-                    },
-                    child: const Text('Undo', style: TextStyle(color: AppColors.primaryAction, fontWeight: FontWeight.bold)),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        duration: const Duration(seconds: 3),
-      ),
-    );
-  }
-
   void _startQuickAdd() {
     setState(() {
       _isQuickAdding = true;
@@ -272,119 +237,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     } else {
       _closeQuickAdd();
     }
-  }
-
-  // FIXED: Injects ListProvider directly to query the real backend dictionary
-  Widget _buildSmartSuggestions(ThemeData theme, FluidGeometry geometry, ListProvider listProvider) {
-    final query = _quickAddQuery.trim();
-
-    return Material(
-      elevation: 12.0,
-      shadowColor: Colors.black.withValues(alpha: 0.2),
-      borderRadius: BorderRadius.circular(16.0),
-      color: theme.cardColor,
-      clipBehavior: Clip.antiAlias,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.45,
-        ),
-        child: ListView(
-          padding: EdgeInsets.zero,
-          shrinkWrap: true,
-          children: [
-            // 1. The Dynamic "Create New" Row (Always visible)
-            InkWell(
-              onTap: () => _commitQuickAdd(query, 'Everything Else', 'Any', 'pcs'),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: geometry.horizontalPadding, vertical: 12.0),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(6.0),
-                      decoration: BoxDecoration(
-                          color: AppColors.primaryAction.withValues(alpha: 0.1),
-                          shape: BoxShape.circle
-                      ),
-                      child: Icon(Icons.add_rounded, color: AppColors.primaryAction, size: geometry.iconSize * 0.9),
-                    ),
-                    SizedBox(width: geometry.interElementGap),
-                    Expanded(
-                      child: Text(
-                        'Add "$query"',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.primaryAction
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // FIXED: Now uses the live async array populated by the debouncer
-            if (_liveSuggestions.isNotEmpty)
-              Divider(height: 1, color: theme.dividerColor.withValues(alpha: 0.5)),
-
-            // 2. Smart Dictionary Suggestions
-            ..._liveSuggestions.map((item) {
-              return InkWell(
-                onTap: () => _commitQuickAdd(item.title, item.category, item.store, item.unit),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: geometry.horizontalPadding, vertical: 12.0),
-                  child: Row(
-                    children: [
-                      Icon(Icons.history_rounded, color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.5), size: geometry.iconSize * 0.9),
-                      SizedBox(width: geometry.interElementGap),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                                item.title,
-                                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)
-                            ),
-                            const SizedBox(height: 6.0),
-                            Row(
-                              children: [
-                                _buildMiniBadge(theme, item.category, Icons.category_outlined),
-                                const SizedBox(width: 8.0),
-                                _buildMiniBadge(theme, item.store, Icons.storefront_outlined),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(Icons.north_west_rounded, color: theme.dividerColor, size: geometry.iconSize * 0.7),
-                    ],
-                  ),
-                ),
-              );
-            }),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMiniBadge(ThemeData theme, String text, IconData icon) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 2.0),
-      decoration: BoxDecoration(
-        color: theme.dividerColor.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(4.0),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 10, color: theme.textTheme.bodyMedium?.color),
-          const SizedBox(width: 4),
-          Text(text, style: theme.textTheme.bodySmall?.copyWith(fontSize: 10, fontWeight: FontWeight.w600)),
-        ],
-      ),
-    );
   }
 
   @override
@@ -693,92 +545,52 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                           }
 
                           if (item is ListItem) {
-                            Widget coreCard = ListItemCard(
-                              title: item.title,
-                              nWrap: item.nWrap,
-                              nTagRows: item.nTagRows,
-                              attributeRows: item.attributeRows,
-                              type: item.type,
-                              category: item.category,
+                            final canDrag = listProvider.currentSortMode != SortMode.az && listProvider.currentSortMode != SortMode.za;
+                            return ListItemEntry(
+                              key: ValueKey('drag_${item.id}'),
+                              item: item,
+                              dragIndex: index,
+                              canDrag: canDrag,
+                              swipeKey: 'swipe_${item.id}',
                               sortMode: listProvider.currentSortMode,
-                              quantity: item.quantity,
-                              unit: item.unit,
                               isHighlighted: listProvider.flashItemId == item.id,
-                              isDragging: false,
-                              isBatchModeActive: listProvider.isBatchModeActive,
-                              isBatchSelected: listProvider.selectedItemIds.contains(item.id),
-                              isFluidEditing: listProvider.editItemId == item.id,
-                              isCompact: listProvider.isCompactView, // FIXED: Passing the compact state
-
+                              isBatchMode: listProvider.isBatchModeActive,
+                              isSelected: listProvider.selectedItemIds.contains(item.id),
+                              isEditing: listProvider.editItemId == item.id,
+                              isCompact: listProvider.isCompactView,
                               onCheck: () {
                                 final id = listProvider.toggleCompletion(item.id);
-                                _showActionToast(context, '${item.title} checked off', () => listProvider.restoreItems([id]));
+                                ActionToast.show(context, '${item.title} checked off', () => listProvider.restoreItems([id]));
                               },
-                              onTap: () {
+                              onOpen: () {
                                 if (listProvider.openSwipeItemId.value != null) {
                                   listProvider.openSwipeItemId.value = null;
+                                } else if (listProvider.isBatchModeActive) {
+                                  context.read<ListProvider>().toggleSelection(item.id);
+                                } else if (listProvider.editItemId == item.id) {
+                                  context.read<ListProvider>().setFullEditRequest(false);
+                                  context.read<ListProvider>().setEditItem(null);
                                 } else {
-                                  if (listProvider.isBatchModeActive) {
-                                    context.read<ListProvider>().toggleSelection(item.id);
-                                  } else {
-                                    if (listProvider.editItemId == item.id) {
-                                      context.read<ListProvider>().setFullEditRequest(false);
-                                      context.read<ListProvider>().setEditItem(null);
-                                    } else {
-                                      context.read<ListProvider>().setFullEditRequest(false);
-                                      context.read<ListProvider>().setEditItem(item.id);
-                                    }
-                                  }
+                                  context.read<ListProvider>().setFullEditRequest(false);
+                                  context.read<ListProvider>().setEditItem(item.id);
                                 }
                               },
                               onToggleSelection: () => context.read<ListProvider>().toggleSelection(item.id),
-                            );
-
-                            final card = SwipeActionWrapper(
-                                key: ValueKey('swipe_${item.id}'),
-                                itemId: item.id,
-                                requireConfirm: true,
-                                isBatchModeActive: listProvider.isBatchModeActive,
-                                onCheckout: () {
-                                  final id = listProvider.toggleCompletion(item.id);
-                                  _showActionToast(context, '${item.title} checked off', () => listProvider.restoreItems([id]));
-                                },
-                                onEdit: () {
-                                  listProvider.clearAllInteractions();
-                                  listProvider.setEditItem(item.id);
-                                  listProvider.setFullEditRequest(true);
-                                },
-                                onDelete: () {
-                                  final id = listProvider.deleteItem(item.id);
-                                  _showActionToast(context, '${item.title} deleted', () => listProvider.restoreItems([id]));
-                                },
-                                child: coreCard,
-                            );
-                            final canDrag = listProvider.currentSortMode != SortMode.az && listProvider.currentSortMode != SortMode.za;
-                            if (!canDrag) {
-                              return KeyedSubtree(key: ValueKey('drag_${item.id}'), child: card);
-                            }
-                            return ReorderableDelayedDragStartListener(
-                              key: ValueKey('drag_${item.id}'),
-                              index: index,
-                              child: card,
+                              onEdit: () {
+                                listProvider.clearAllInteractions();
+                                listProvider.setEditItem(item.id);
+                                listProvider.setFullEditRequest(true);
+                              },
+                              onDelete: () {
+                                final id = listProvider.deleteItem(item.id);
+                                ActionToast.show(context, '${item.title} deleted', () => listProvider.restoreItems([id]));
+                              },
                             );
                           }
                           return const SizedBox.shrink();
                         },
                       ),
-                      ValueListenableBuilder<PhantomHeaderData>(
-                        valueListenable: _phantomHeaderState,
-                        builder: (context, data, child) {
-                          if (data.title == null) return const SizedBox.shrink();
-                          return Positioned(
-                            top: 0, left: 0, right: 0,
-                            child: RepaintBoundary(
-                              child: Transform.translate(offset: Offset(0, data.yOffset), child: SectionHeader(title: data.title!)),
-                            ),
-                          );
-                        },
-                      ),
+                      StickyPhantomHeader(state: _phantomHeaderState),
                     ],
                   ),
                 ),
@@ -797,7 +609,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                       top: 8.0,
                       left: geometry.horizontalPadding,
                       right: geometry.horizontalPadding,
-                      child: _buildSmartSuggestions(theme, geometry, listProvider),
+                      child: QuickAddSuggestions(
+                        query: _quickAddQuery.trim(),
+                        suggestions: _liveSuggestions,
+                        geometry: geometry,
+                        onCreate: () => _commitQuickAdd(_quickAddQuery.trim(), 'Everything Else', 'Any', 'pcs'),
+                        onSuggestion: (item) => _commitQuickAdd(item.title, item.category, item.store, item.unit),
+                      ),
                     ),
                 ],
 

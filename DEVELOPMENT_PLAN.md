@@ -13,7 +13,7 @@
 
 ## Active
 
-- Split the large screens after `ShoppingProvider`. Spelling correction comes after that split.
+- The edit sheet fields and chips are separate widgets. Spelling correction is next.
 - Search on a list and "view checked items" are still stubs in `lib/widgets/main_options_sheet.dart`.
 
 ## Upcoming

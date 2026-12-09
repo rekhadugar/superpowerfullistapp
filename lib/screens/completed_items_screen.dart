@@ -8,12 +8,12 @@ import '../models/list_item.dart';
 import '../providers/list_provider.dart';
 import '../providers/shopping_provider.dart';
 import '../theme/app_constants.dart';
-import '../theme/app_theme.dart';
+import '../widgets/action_toast.dart';
 import '../widgets/batch_action_bar.dart';
 import '../widgets/fluid_edit_sheet.dart';
-import '../widgets/list_item_card.dart';
+import '../widgets/list_item_entry.dart';
 import '../widgets/section_header.dart';
-import '../widgets/swipe_action_wrapper.dart';
+import '../widgets/sticky_phantom_header.dart';
 
 class CompletedItemsScreen extends StatefulWidget {
   final bool isShoppingMode; // NEW: Context flag
@@ -71,41 +71,6 @@ class _CompletedItemsScreenState extends State<CompletedItemsScreen> {
   }
 
   // FIXED: Now accepts a dynamic onUndo callback to prevent unmounted context crashes
-  void _showActionToast(BuildContext context, String message, VoidCallback? onUndo) {
-    final theme = Theme.of(context);
-    ScaffoldMessenger.of(context).clearSnackBars();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        padding: EdgeInsets.zero,
-        behavior: SnackBarBehavior.fixed,
-        backgroundColor: theme.colorScheme.inverseSurface,
-        elevation: 0,
-        content: SizedBox(
-          height: 70.0,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(child: Text(message, style: TextStyle(color: theme.colorScheme.onInverseSurface, fontWeight: FontWeight.bold))),
-
-                if (onUndo != null)
-                  TextButton(
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                      onUndo();
-                    },
-                    child: const Text('Undo', style: TextStyle(color: AppColors.primaryAction, fontWeight: FontWeight.bold)),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        duration: const Duration(seconds: 3),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final listProvider = context.watch<ListProvider>();
@@ -186,98 +151,58 @@ class _CompletedItemsScreenState extends State<CompletedItemsScreen> {
                       }
 
                       if (item is ListItem) {
-                        Widget coreCard = ListItemCard(
-                          title: item.title,
-                          nWrap: item.nWrap,
-                          nTagRows: item.nTagRows,
-                          attributeRows: item.attributeRows,
-                          type: item.type,
-                          category: item.category,
+                        final shopping = widget.isShoppingMode;
+                        return ListItemEntry(
+                          key: ValueKey('swipe_completed_${item.id}'),
+                          item: item,
+                          swipeKey: 'swipe_completed_${item.id}',
+                          isCompletedScreen: true,
                           sortMode: listProvider.currentSortMode,
-                          quantity: item.quantity,
-                          unit: item.unit,
                           isHighlighted: listProvider.flashItemId == item.id,
-                          isDragging: false,
-                          isBatchModeActive: listProvider.isBatchModeActive,
-                          isBatchSelected: listProvider.selectedItemIds.contains(item.id),
-                          isFluidEditing: listProvider.editItemId == item.id,
-
-                          onCheck: () { // (And do the exact same for onCheckout below it)
-                            if (widget.isShoppingMode) {
+                          isBatchMode: listProvider.isBatchModeActive,
+                          isSelected: listProvider.selectedItemIds.contains(item.id),
+                          isEditing: listProvider.editItemId == item.id,
+                          onCheck: () {
+                            if (shopping) {
                               trip!.restoreShoppingItems([item.id]);
-                              _showActionToast(context, '${item.title} restored', () => trip.toggleShoppingItemsCompletion([item.id]));
+                              ActionToast.show(context, '${item.title} restored', () => trip.toggleShoppingItemsCompletion([item.id]));
                             } else {
                               final id = listProvider.toggleCompletion(item.id);
-                              _showActionToast(context, '${item.title} restored', () => listProvider.toggleCompletion(id)); // Undo restore
+                              ActionToast.show(context, '${item.title} restored', () => listProvider.toggleCompletion(id));
                             }
                           },
-                          onTap: () {
+                          onOpen: () {
                             if (listProvider.openSwipeItemId.value != null) {
                               listProvider.openSwipeItemId.value = null;
+                            } else if (listProvider.isBatchModeActive) {
+                              context.read<ListProvider>().toggleSelection(item.id);
+                            } else if (listProvider.editItemId == item.id) {
+                              context.read<ListProvider>().setEditItem(null);
                             } else {
-                              if (listProvider.isBatchModeActive) {
-                                context.read<ListProvider>().toggleSelection(item.id);
-                              } else {
-                                if (listProvider.editItemId == item.id) {
-                                  context.read<ListProvider>().setEditItem(null);
-                                } else {
-                                  context.read<ListProvider>().setEditItem(item.id);
-                                }
-                              }
+                              context.read<ListProvider>().setEditItem(item.id);
                             }
                           },
                           onToggleSelection: () => context.read<ListProvider>().toggleSelection(item.id),
-                        );
-
-                        return SwipeActionWrapper(
-                          key: ValueKey('swipe_completed_${item.id}'),
-                          itemId: item.id,
-                          requireConfirm: true,
-                          isBatchModeActive: listProvider.isBatchModeActive,
-                          isCompletedScreen: true,
-
-                          onCheckout: () {
-                            if (widget.isShoppingMode) {
-                              trip!.restoreShoppingItems([item.id]);
-                              _showActionToast(context, '${item.title} restored', () => trip.toggleShoppingItemsCompletion([item.id]));
-                            } else {
-                              final id = listProvider.toggleCompletion(item.id);
-                              _showActionToast(context, '${item.title} restored', () => listProvider.toggleCompletion(id)); // Undo restore
-                            }
-                          },
                           onEdit: () {
                             listProvider.clearAllInteractions();
                             listProvider.setEditItem(item.id);
                             listProvider.setFullEditRequest(true);
                           },
                           onDelete: () {
-                            if (widget.isShoppingMode) {
+                            if (shopping) {
                               trip!.deleteShoppingItemPermanently(item.id);
-                              // FIXED: Now we can restore items permanently deleted from the completed screen!
-                              _showActionToast(context, '${item.title} permanently deleted', () => trip.restoreDeletedShoppingItems([item.id]));
+                              ActionToast.show(context, '${item.title} permanently deleted', () => trip.restoreDeletedShoppingItems([item.id]));
                             } else {
                               final id = listProvider.deleteItem(item.id);
-                              _showActionToast(context, '${item.title} permanently deleted', () => listProvider.restoreItems([id]));
+                              ActionToast.show(context, '${item.title} permanently deleted', () => listProvider.restoreItems([id]));
                             }
                           },
-                          child: coreCard,
                         );
                       }
                       return const SizedBox.shrink();
                     },
                   ),
-                  ValueListenableBuilder<PhantomHeaderData>(
-                    valueListenable: _phantomHeaderState,
-                    builder: (context, data, child) {
-                      if (data.title == null) return const SizedBox.shrink();
-                      return Positioned(
-                        top: 0, left: 0, right: 0,
-                        child: RepaintBoundary(
-                          child: Transform.translate(offset: Offset(0, data.yOffset), child: SectionHeader(title: data.title!)),
-                        ),
-                      );
-                    },
-                  ),
+                  StickyPhantomHeader(state: _phantomHeaderState),
                 ],
               ),
             ),

@@ -13,7 +13,7 @@ Listicle is a Flutter app for shared lists. Shopping lists can be merged into on
 | `lib/screens/` and `lib/widgets/` | Rendering and gestures |
 | `lib/theme/` | `AppConstants` geometry and `AppTheme` styling |
 
-Widgets receive data through constructor parameters. They do not read providers when the caller can pass the value. Screens and providers own navigation and writes.
+Widgets receive data through constructor parameters. They do not read providers when the caller can pass the value. Screens and providers own navigation and writes. `ListItemEntry` is a row in the open list and the completed list. `ShoppingItemTile` is a row on a trip. `ShoppingStorePicker` chooses the store. `StickyPhantomHeader` is the pinned section title. `ActionToast` is the undo bar for the list, a trip, and completed items. Its height and padding live on `AppConstants`. `SettingsScreen` lists types. `TypeDetailScreen` edits one type's lists and groups. `EditChoiceEngine` chooses edit-sheet units, tags, and which chips fit. `EditChoiceChip` paints those chips from the same `AppConstants` widths.
 
 ## List model
 

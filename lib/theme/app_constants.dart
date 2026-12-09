@@ -44,6 +44,28 @@ class AppConstants {
   static const double listBottomClearance = 100.0; // Standard clearance for bottom nav
   static const double batchModeBottomClearance = 300.0; // Extended clearance when batch menu is open
   static const double snackbarBottomMargin = 16.0;
+  static const double actionToastHeight = baseCardHeight * 1.5;
+  static const double actionToastHorizontalPadding = horizontalPadding;
+
+  // Edit-sheet chips. Two rows, then room is left for the add chip.
+  // Horizontal chrome is the full chip, so each side is half of that.
+  static const double editChipSpacing = 8.0;
+  static const double editChipHorizontalChrome = 32.0;
+  static const double editChipHorizontalPadding = editChipHorizontalChrome / 2;
+  static const double editChipVerticalPadding = 10.0;
+  static const double editChipRadius = 20.0;
+  static const double editChipActionExtra = 2.0;
+  static const int editChipMaxRows = 2;
+  static const double editSuggestionChipRadius = 12.0;
+  static const double editSuggestionChipFontSize = 12.0;
+  static const double editSuggestionChipHorizontalPadding = 10.0;
+  static const double editSuggestionChipVerticalPadding = 6.0;
+  static const double editSheetMinBodyHeight = 340.0;
+  static const double editSheetMaxHeightFraction = 0.90;
+  static const double editSheetTopRadius = 24.0;
+  static const double editFieldHeight = 64.0;
+  static const double editFieldRadius = 12.0;
+  static const double editFieldHorizontalPadding = 16.0;
 }
 
 class AppPhysics {

@@ -13,3 +13,7 @@
 - Quick add suggestions show each item name once. Repeated USDA rows such as Milk collapse to a single choice.
 - List and Shop Mode measure title and tag rows through `ItemLayoutEngine`, using `AppConstants` and `FluidGeometry`.
 - A shopping trip is owned by `ShoppingProvider`, separate from the open list.
+- Undo toasts and quick-add suggestions are shared widgets. The toast height and padding come from `AppConstants`.
+- The type editor is `TypeDetailScreen`. Edit-sheet units, tags, and chip rows come from `EditChoiceEngine`.
+- List rows, trip rows, the store picker, and the pinned section title are their own widgets.
+- Edit-sheet fields and chips are `EditFloatingField`, `EditChoiceChip`, and `EditSuggestionChip`. Their sizes live on `AppConstants`, including the chip width the row measurer uses.

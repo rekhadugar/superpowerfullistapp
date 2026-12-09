@@ -7,10 +7,12 @@ import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/shopping_provider.dart';
+import '../engine/edit_choice_engine.dart';
 import '../models/list_item.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../screens/axis_selector_screen.dart';
+import 'edit_sheet_controls.dart';
 
 class FluidEditSheet extends StatefulWidget {
   const FluidEditSheet({super.key});
@@ -38,8 +40,6 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
   bool _isFullScreen = false;
   double _dragHeightDelta = 0.0;
   String? _flashingChipLabel;
-
-  final List<String> _hardcodedUnits = ['pcs', 'lbs', 'oz', 'gal', 'pk', 'box', 'bag'];
 
   @override
   void initState() {
@@ -262,97 +262,33 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
 
   List<String> _getPopularList(ListProvider provider, List<ListItem> shoppingItems, String propertyType, List<String> baseSettings) {
     final dict = provider.searchSmartDictionary('');
-    final results = List<String>.from(baseSettings);
-
-    // Scan global dictionary
-    for (var item in dict) {
-      String val = propertyType == 'store' ? item.store : item.category;
-      if (val.isNotEmpty && val != 'Any' && val != 'Everything Else' && !results.contains(val)) {
-        results.add(val);
-      }
-    }
-
-    // Scan real-time memory
+    final dictValues = dict.map((item) => propertyType == 'store' ? item.store : item.category);
     final activeItems = [...provider.displayList, ...provider.checkedDisplayList, ...shoppingItems];
-    for (var item in activeItems) {
-      if (item is ListItem) {
-        String val = propertyType == 'store' ? item.type : item.category;
-        if (val.isNotEmpty && val != 'Any' && val != 'Everything Else' && !results.contains(val)) {
-          results.add(val);
-        }
-      }
-    }
-
-    return results;
+    final itemValues = activeItems.whereType<ListItem>().map((item) => propertyType == 'store' ? item.type : item.category);
+    return EditChoiceEngine.appendUnique(
+      EditChoiceEngine.appendUnique(baseSettings, dictValues, excluded: EditChoiceEngine.placeholders),
+      itemValues,
+      excluded: EditChoiceEngine.placeholders,
+    );
   }
 
   List<String> _getPopularTags(ListProvider provider) {
-    final Set<String> tags = {};
-    tags.addAll(['urgent', 'vegan', 'organic', 'low sodium', 'bulk']);
-
     final dict = provider.searchSmartDictionary('');
-    for (var item in dict) {
-      tags.addAll(item.tags);
-    }
-
-    for (var item in provider.displayList) {
-      if (item is ListItem) tags.addAll(item.attributeRows);
-    }
-
-    return tags.toList().take(15).toList();
+    return EditChoiceEngine.popularTags(
+      dictionaryTags: dict.expand((item) => item.tags),
+      itemTags: provider.displayList.whereType<ListItem>().expand((item) => item.attributeRows),
+    );
   }
 
   List<String> _getFittingItems(List<String> items, double maxWidth, ThemeData theme) {
-    final style = theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold) ?? const TextStyle(fontSize: 14, fontWeight: FontWeight.bold);
-    final List<String> fitting = [];
-
-    double currentX = 0;
-    int currentRow = 1;
-    const double spacing = 8.0;
-
-    final TextPainter tp = TextPainter(textDirection: TextDirection.ltr);
-
-    double measureWidth(String text, {bool isAction = false}) {
-      tp.text = TextSpan(text: text, style: style);
-      tp.layout();
-      return tp.width + 32.0 + (isAction ? 2.0 : 0.0);
-    }
-
-    final double addWidth = measureWidth('+ Add', isAction: true);
-
-    for (int i = 0; i < items.length; i++) {
-      final String item = items[i];
-      final double itemWidth = measureWidth(item);
-
-      if (currentX + itemWidth > maxWidth) {
-        currentRow++;
-        currentX = 0;
-      }
-
-      if (currentRow == 2) {
-        if (currentX + itemWidth + spacing + addWidth > maxWidth) {
-          break;
-        }
-      } else if (currentRow > 2) {
-        break;
-      }
-
-      fitting.add(item);
-      currentX += itemWidth + spacing;
-    }
-
-    return fitting;
+    final style = theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold) ??
+        const TextStyle(fontSize: 14, fontWeight: FontWeight.bold);
+    return EditChoiceEngine.chipsThatFit(labels: items, maxWidth: maxWidth, style: style);
   }
 
   List<String> _getPopularUnits(ListProvider provider) {
     final dict = provider.searchSmartDictionary('');
-    final List<String> dynamicUnits = [];
-    for (var item in dict) {
-      if (item.unit.isNotEmpty && !_hardcodedUnits.contains(item.unit) && !dynamicUnits.contains(item.unit)) {
-        dynamicUnits.add(item.unit);
-      }
-    }
-    return [..._hardcodedUnits, ...dynamicUnits];
+    return EditChoiceEngine.units(dict.map((item) => item.unit));
   }
 
   void _addTag(String tag) {
@@ -364,120 +300,6 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
       });
       _tagFocus.requestFocus();
     }
-  }
-
-  Widget _buildCustomFloatingInput({
-    required TextEditingController controller,
-    required FocusNode focusNode,
-    required String label,
-    required ThemeData theme,
-    TextInputType? keyboardType,
-  }) {
-    return GestureDetector(
-      onTap: () => focusNode.requestFocus(),
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedBuilder(
-        animation: Listenable.merge([controller, focusNode]),
-        builder: (context, child) {
-          final isActive = controller.text.isNotEmpty || focusNode.hasFocus;
-
-          return Container(
-            height: 64.0,
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            decoration: BoxDecoration(
-              color: theme.cardColor,
-              borderRadius: BorderRadius.circular(12.0),
-            ),
-            child: Stack(
-              alignment: Alignment.centerLeft,
-              children: [
-                AnimatedPositioned(
-                  duration: const Duration(milliseconds: 200),
-                  curve: Curves.easeOutCubic,
-                  top: isActive ? 8.0 : 22.0,
-                  left: 0.0,
-                  child: Text(
-                    label,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontSize: isActive ? 11.0 : 16.0,
-                      fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-                      color: theme.hintColor.withValues(alpha: isActive ? 0.8 : 0.4),
-                    ),
-                  ),
-                ),
-
-                // FIXED: Removed Opacity wrapper. The text field naturally hides its text when empty,
-                // but remains physically present to perfectly catch all taps and focus requests.
-                Positioned(
-                  left: 0, right: 0,
-                  bottom: 4.0,
-                  child: TextField(
-                    controller: controller,
-                    focusNode: focusNode,
-                    keyboardType: keyboardType,
-                    textAlign: TextAlign.left,
-                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      contentPadding: EdgeInsets.zero,
-                      border: InputBorder.none,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildChip({required String label, required bool isSelected, required ThemeData theme, required VoidCallback onTap, bool isAction = false}) {
-    final bool isFlashing = _flashingChipLabel == label;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
-        decoration: BoxDecoration(
-          color: isFlashing
-              ? AppColors.successAction.withValues(alpha: 0.8)
-              : isSelected ? AppColors.primaryAction : (isAction ? Colors.transparent : theme.cardColor),
-          border: isAction ? Border.all(color: AppColors.primaryAction.withValues(alpha: 0.5)) : null,
-          borderRadius: BorderRadius.circular(20.0),
-        ),
-        child: Text(
-          label,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: (isSelected || isFlashing) ? Colors.white : (isAction ? AppColors.primaryAction : theme.textTheme.bodyMedium?.color),
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMiniTagChip({required String label, required ThemeData theme, required VoidCallback onTap}) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 6.0),
-        decoration: BoxDecoration(
-          color: theme.scaffoldBackgroundColor,
-          border: Border.all(color: AppColors.primaryAction.withValues(alpha: 0.2)),
-          borderRadius: BorderRadius.circular(12.0),
-        ),
-        child: Text(
-          label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: AppColors.primaryAction,
-            fontWeight: FontWeight.bold,
-            fontSize: 12,
-          ),
-        ),
-      ),
-    );
   }
 
   @override
@@ -495,8 +317,8 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
       WidgetsBinding.instance.addPostFrameCallback((_) => setState(() => _isFullScreen = true));
     }
 
-    final double minHeight = 340.0 + safeBottom;
-    final double maxHeight = screenHeight * 0.90;
+    final double minHeight = AppConstants.editSheetMinBodyHeight + safeBottom;
+    final double maxHeight = screenHeight * AppConstants.editSheetMaxHeightFraction;
 
     final double baseHeight = _isFullScreen ? maxHeight : minHeight;
     final double targetHeight = (baseHeight + _dragHeightDelta).clamp(0.0, maxHeight);
@@ -579,7 +401,7 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
               child: Container(
                 decoration: BoxDecoration(
                   color: theme.scaffoldBackgroundColor,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24.0)),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(AppConstants.editSheetTopRadius)),
                   boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.15), blurRadius: 20, offset: const Offset(0, -5))],
                 ),
                 child: Stack(
@@ -659,11 +481,10 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
                                   Row(
                                     children: [
                                       Expanded(
-                                        child: _buildCustomFloatingInput(
+                                        child: EditFloatingField(
                                           controller: _quantityController,
                                           focusNode: _quantityFocus,
                                           label: 'Quantity',
-                                          theme: theme,
                                           keyboardType: TextInputType.number,
                                         ),
                                       ),
@@ -671,11 +492,10 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
                                       const SizedBox(width: 12.0),
 
                                       Expanded(
-                                        child: _buildCustomFloatingInput(
+                                        child: EditFloatingField(
                                           controller: _unitController,
                                           focusNode: _unitFocus,
                                           label: 'Unit',
-                                          theme: theme,
                                         ),
                                       ),
 
@@ -774,9 +594,8 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
                                               child: Row(
                                                 children: suggestedTags.map((tag) => Padding(
                                                   padding: const EdgeInsets.only(right: 6.0),
-                                                  child: _buildMiniTagChip(
+                                                  child: EditSuggestionChip(
                                                     label: tag,
-                                                    theme: theme,
                                                     onTap: () => _addTag(tag),
                                                   ),
                                                 )).toList(),
@@ -793,11 +612,12 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
                                   Text(axis1Label, style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold, color: theme.hintColor)),
                                   const SizedBox(height: 8.0),
                                   Wrap(
-                                    spacing: 8.0, runSpacing: 8.0,
+                                    spacing: AppConstants.editChipSpacing, runSpacing: AppConstants.editChipSpacing,
                                     children: [
-                                      ...displayStores.map((store) => _buildChip(
+                                      ...displayStores.map((store) => EditChoiceChip(
                                         label: store,
                                         isSelected: _draftItem!.type == store,
+                                        isFlashing: _flashingChipLabel == store,
                                         onTap: () {
                                           if (_draftItem!.type == store) {
                                             setState(() => _draftItem = _draftItem!.copyWith(type: 'Any'));
@@ -805,9 +625,14 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
                                             setState(() => _draftItem = _draftItem!.copyWith(type: store));
                                           }
                                         },
-                                        theme: theme,
                                       )),
-                                      _buildChip(label: '+ Add', isSelected: false, isAction: true, theme: theme, onTap: () => _openAxisSelector(true, typeId)),
+                                      EditChoiceChip(
+                                        label: EditChoiceEngine.addChipLabel,
+                                        isSelected: false,
+                                        isAction: true,
+                                        isFlashing: _flashingChipLabel == EditChoiceEngine.addChipLabel,
+                                        onTap: () => _openAxisSelector(true, typeId),
+                                      ),
                                     ],
                                   ),
 
@@ -816,11 +641,12 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
                                   Text(axis2Label, style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold, color: theme.hintColor)),
                                   const SizedBox(height: 8.0),
                                   Wrap(
-                                    spacing: 8.0, runSpacing: 8.0,
+                                    spacing: AppConstants.editChipSpacing, runSpacing: AppConstants.editChipSpacing,
                                     children: [
-                                      ...displayCategories.map((cat) => _buildChip(
+                                      ...displayCategories.map((cat) => EditChoiceChip(
                                         label: cat,
                                         isSelected: _draftItem!.category == cat,
+                                        isFlashing: _flashingChipLabel == cat,
                                         onTap: () {
                                           if (_draftItem!.category == cat) {
                                             setState(() => _draftItem = _draftItem!.copyWith(category: 'Everything Else'));
@@ -828,9 +654,14 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
                                             setState(() => _draftItem = _draftItem!.copyWith(category: cat));
                                           }
                                         },
-                                        theme: theme,
                                       )),
-                                      _buildChip(label: '+ Add', isSelected: false, isAction: true, theme: theme, onTap: () => _openAxisSelector(false, typeId)),
+                                      EditChoiceChip(
+                                        label: EditChoiceEngine.addChipLabel,
+                                        isSelected: false,
+                                        isAction: true,
+                                        isFlashing: _flashingChipLabel == EditChoiceEngine.addChipLabel,
+                                        onTap: () => _openAxisSelector(false, typeId),
+                                      ),
                                     ],
                                   ),
 
@@ -862,14 +693,13 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
                               child: Row(
                                 children: allUnits.map((u) => Padding(
                                   padding: const EdgeInsets.only(right: 8.0),
-                                  child: _buildMiniTagChip(
+                                  child: EditSuggestionChip(
                                       label: u,
-                                      theme: theme,
                                       onTap: () {
                                         _unitController.text = u;
                                         setState(() => _draftItem = _draftItem!.copyWith(unit: u));
                                         _unitFocus.unfocus();
-                                      }
+                                      },
                                   ),
                                 )).toList(),
                               ),

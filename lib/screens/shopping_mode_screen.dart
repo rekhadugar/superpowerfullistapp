@@ -5,16 +5,15 @@ import 'package:provider/provider.dart';
 
 import '../engine/aisle_path.dart';
 import '../engine/shopping_mode_engine.dart';
-import '../engine/sort_mode_engine.dart';
-import '../models/list_item.dart';
 import '../providers/list_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/shopping_provider.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
+import '../widgets/action_toast.dart';
 import '../widgets/fluid_edit_sheet.dart';
-import '../widgets/list_item_card.dart';
-import '../widgets/swipe_action_wrapper.dart';
+import '../widgets/shopping_item_tile.dart';
+import '../widgets/shopping_store_picker.dart';
 import 'completed_items_screen.dart';
 
 class ShoppingModeScreen extends StatefulWidget {
@@ -25,117 +24,6 @@ class ShoppingModeScreen extends StatefulWidget {
 }
 
 class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
-
-  void _showActionToast(BuildContext context, String message, VoidCallback? onUndo) {
-    final theme = Theme.of(context);
-    ScaffoldMessenger.of(context).clearSnackBars();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        padding: EdgeInsets.zero,
-        behavior: SnackBarBehavior.fixed,
-        backgroundColor: theme.colorScheme.inverseSurface,
-        elevation: 0,
-        content: SizedBox(
-          height: 70.0,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(child: Text(message, style: TextStyle(color: theme.colorScheme.onInverseSurface, fontWeight: FontWeight.bold))),
-
-                if (onUndo != null)
-                  TextButton(
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                      onUndo();
-                    },
-                    child: const Text('Undo', style: TextStyle(color: AppColors.primaryAction, fontWeight: FontWeight.bold)),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        duration: const Duration(seconds: 3),
-      ),
-    );
-  }
-
-  Widget _buildItemCard(ListItem item, String activeStore, ShoppingProvider trip, ListProvider lists, {bool isHidden = false}) {
-    final isBatchMode = lists.selectedItemIds.isNotEmpty;
-
-    return SwipeActionWrapper(
-      itemId: item.id,
-      requireConfirm: true,
-      isBatchModeActive: isBatchMode,
-      menuColor: isHidden ? AppColors.primaryAction : Colors.orange,
-      menuIcon: isHidden ? Icons.visibility : Icons.visibility_off,
-      menuLabel: isHidden ? 'Tap To Unhide' : 'Tap To Hide',
-      onCheckout: () {
-        trip.toggleShoppingItemsCompletion([item.id]);
-        _showActionToast(
-            context,
-            '${item.title} checked off',
-                () => trip.restoreShoppingItems([item.id])
-        );
-      },
-      onEdit: () {
-        lists.clearAllInteractions();
-        lists.setEditItem(item.id);
-        lists.setFullEditRequest(true);
-      },
-      onDelete: () {
-        if (isHidden) {
-          trip.unbanishShoppingItems([item.id]);
-          _showActionToast(
-              context,
-              '${item.title} restored to $activeStore',
-                  () => trip.banishShoppingItems([item.id])
-          );
-        } else {
-          trip.banishShoppingItems([item.id]);
-          _showActionToast(
-              context,
-              '${item.title} hidden from $activeStore',
-                  () => trip.unbanishShoppingItems([item.id])
-          );
-        }
-      },
-      child: ListItemCard(
-        title: item.title,
-        quantity: item.quantity,
-        unit: item.unit,
-        nWrap: item.nWrap,
-        nTagRows: item.nTagRows > 0 ? item.nTagRows : 1,
-        attributeRows: item.attributeRows,
-        type: item.type,
-        category: item.category,
-        sortMode: SortMode.categories,
-        isHighlighted: false,
-        isBatchModeActive: isBatchMode,
-        isBatchSelected: lists.selectedItemIds.contains(item.id),
-        isFluidEditing: lists.editItemId == item.id,
-        onTap: () {
-          if (isBatchMode) {
-            lists.toggleSelection(item.id);
-          } else {
-            lists.clearAllInteractions();
-            lists.setEditItem(item.id);
-            lists.setFullEditRequest(true);
-          }
-        },
-        onCheck: () {
-          trip.toggleShoppingItemsCompletion([item.id]);
-          _showActionToast(
-              context,
-              '${item.title} checked off',
-                  () => trip.restoreShoppingItems([item.id])
-          );
-        },
-        onToggleSelection: () => lists.toggleSelection(item.id),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -154,33 +42,9 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
     }
 
     if (trip.activeShoppingStore == null) {
-      final availableShops = ShoppingModeEngine.getAvailableShops(trip.shoppingModeItems);
-      return Scaffold(
-        backgroundColor: theme.scaffoldBackgroundColor,
-        appBar: AppBar(title: const Text('Shopping Mode'), backgroundColor: theme.cardColor, elevation: 0),
-        body: availableShops.isEmpty
-            ? const Center(child: Text('No active shopping items found.'))
-            : ListView(
-          padding: const EdgeInsets.all(24.0),
-          children: [
-            const Text('Where are you shopping?', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 24),
-            ...availableShops.map((shop) => Padding(
-              padding: const EdgeInsets.only(bottom: 12.0),
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: theme.cardColor,
-                  foregroundColor: theme.textTheme.bodyMedium?.color,
-                  padding: const EdgeInsets.symmetric(vertical: 20),
-                  elevation: 2,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                ),
-                onPressed: () => trip.setShoppingStore(shop),
-                child: Text(shop, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              ),
-            )),
-          ],
-        ),
+      return ShoppingStorePicker(
+        shops: ShoppingModeEngine.getAvailableShops(trip.shoppingModeItems),
+        onStore: trip.setShoppingStore,
       );
     }
 
@@ -237,7 +101,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                   if (value == 'delete') {
                     final ids = listProvider.selectedItemIds.toList();
                     trip.deleteShoppingItems(ids);
-                    _showActionToast(context, '${ids.length} items deleted', () => trip.restoreDeletedShoppingItems(ids));
+                    ActionToast.show(context, '${ids.length} items deleted', () => trip.restoreDeletedShoppingItems(ids));
                   }
                 },
                 itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
@@ -297,7 +161,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                           ),
                           SliverList(
                             delegate: SliverChildListDelegate([
-                              ...mainItems.map((item) => _buildItemCard(item, trip.activeShoppingStore!, trip, listProvider)),
+                              ...mainItems.map((item) => ShoppingItemTile(item: item, activeStore: trip.activeShoppingStore!, trip: trip, lists: listProvider)),
                               if (alsoAvailable.isNotEmpty)
                                 Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
@@ -309,7 +173,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                                       clipBehavior: Clip.antiAlias,
                                       child: ExpansionTile(
                                         title: Text('Also available here (${alsoAvailable.length})', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-                                        children: alsoAvailable.map((item) => _buildItemCard(item, trip.activeShoppingStore!, trip, listProvider)).toList(),
+                                        children: alsoAvailable.map((item) => ShoppingItemTile(item: item, activeStore: trip.activeShoppingStore!, trip: trip, lists: listProvider)).toList(),
                                       ),
                                     ),
                                   ),
@@ -342,7 +206,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                                         padding: const EdgeInsets.only(top: 16.0, bottom: 4.0, left: 8.0),
                                         child: Align(alignment: Alignment.centerLeft, child: Text(category.toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.0))),
                                       ),
-                                      ...items.map((item) => _buildItemCard(item, trip.activeShoppingStore!, trip, listProvider))
+                                      ...items.map((item) => ShoppingItemTile(item: item, activeStore: trip.activeShoppingStore!, trip: trip, lists: listProvider))
                                     ];
                                   }).toList(),
                                 ),
@@ -363,7 +227,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                                   iconColor: Colors.grey,
                                   collapsedIconColor: Colors.grey,
                                   title: Text('Hidden from this store (${result.excludedItems.length})', style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
-                                  children: result.excludedItems.map((item) => Opacity(opacity: 0.5, child: _buildItemCard(item, trip.activeShoppingStore!, trip, listProvider, isHidden: true))).toList(),
+                                  children: result.excludedItems.map((item) => Opacity(opacity: 0.5, child: ShoppingItemTile(item: item, activeStore: trip.activeShoppingStore!, trip: trip, lists: listProvider, isHidden: true))).toList(),
                                 ),
                               ),
                             ),
@@ -421,7 +285,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                                   onPressed: () {
                                     final hiddenIds = selectedItems.where((i) => i.excludedLocations.map((e)=>e.toLowerCase()).contains(storeLower)).map((i) => i.id).toList();
                                     trip.unbanishShoppingItems(hiddenIds);
-                                    _showActionToast(context, '${hiddenIds.length} items restored', () => trip.banishShoppingItems(hiddenIds));
+                                    ActionToast.show(context, '${hiddenIds.length} items restored', () => trip.banishShoppingItems(hiddenIds));
                                   },
                                 ),
                               if (hasActive)
@@ -431,7 +295,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                                   onPressed: () {
                                     final activeIds = selectedItems.where((i) => !i.excludedLocations.map((e)=>e.toLowerCase()).contains(storeLower)).map((i) => i.id).toList();
                                     trip.banishShoppingItems(activeIds);
-                                    _showActionToast(context, '${activeIds.length} items hidden', () => trip.unbanishShoppingItems(activeIds));
+                                    ActionToast.show(context, '${activeIds.length} items hidden', () => trip.unbanishShoppingItems(activeIds));
                                   },
                                 ),
                               if (hasActive)
@@ -441,7 +305,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                                   onPressed: () {
                                     final activeIds = selectedItems.where((i) => !i.excludedLocations.map((e)=>e.toLowerCase()).contains(storeLower)).map((i) => i.id).toList();
                                     trip.toggleShoppingItemsCompletion(activeIds);
-                                    _showActionToast(context, '${activeIds.length} items checked off', () => trip.restoreShoppingItems(activeIds));
+                                    ActionToast.show(context, '${activeIds.length} items checked off', () => trip.restoreShoppingItems(activeIds));
                                   },
                                 ),
                             ],
