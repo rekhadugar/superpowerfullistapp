@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
+import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import 'root_navigation_screen.dart';
 
@@ -80,16 +81,30 @@ class _SignInScreenState extends State<SignInScreen> {
               if (_isLoading)
                 const Center(child: CircularProgressIndicator())
               else ...[
-                ElevatedButton.icon(
-                  icon: const Icon(Icons.g_mobiledata_rounded, size: 32),
-                  label: Text('Continue with Google', style: theme.textTheme.titleMedium?.copyWith(color: Colors.white)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryAction,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16.0),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
+                Material(
+                  color: Colors.transparent,
+                  child: Ink(
+                    decoration: BoxDecoration(
+                      gradient: AppSurfaces.accent,
+                      borderRadius: BorderRadius.circular(AppConstants.surfaceRadius),
+                      boxShadow: AppSurfaces.accentLift,
+                    ),
+                    child: InkWell(
+                      onTap: _handleGoogleSignIn,
+                      borderRadius: BorderRadius.circular(AppConstants.surfaceRadius),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16.0),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.g_mobiledata_rounded, size: 32, color: Colors.white),
+                            const SizedBox(width: 8),
+                            Text('Continue with Google', style: theme.textTheme.titleMedium?.copyWith(color: Colors.white)),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                  onPressed: _handleGoogleSignIn,
                 ),
                 const SizedBox(height: 16),
                 TextButton(

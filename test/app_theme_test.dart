@@ -24,4 +24,11 @@ void main() {
       AppTheme.darkTheme.textTheme.titleMedium?.fontWeight,
     );
   });
+
+  test('light cards are white and sit on a two-stop canvas', () {
+    expect(AppTheme.lightTheme.cardColor, const Color(0xFFFFFFFF));
+    expect(AppSurfaces.canvas(Brightness.light).colors, hasLength(2));
+    expect(AppSurfaces.card(Brightness.light), isNotEmpty);
+    expect(AppSurfaces.accent.colors.first, isNot(AppSurfaces.accent.colors.last));
+  });
 }

@@ -105,11 +105,11 @@ void main() {
     );
     expect(
       geometry.tagAvailableWidth(viewport),
-      viewport - (AppConstants.horizontalPadding * 2),
+      viewport - (AppConstants.horizontalPadding * 2) - geometry.pillIconNameOffset,
     );
     expect(
-      geometry.pillIconCenterOffset,
-      AppConstants.badgeHorizontalPadding + (AppConstants.badgeIconSize / 2) - (AppConstants.checkSlotWidth / 2),
+      geometry.pillIconNameOffset,
+      AppConstants.checkSlotWidth + AppConstants.checkTitleGap - AppConstants.badgeHorizontalPadding,
     );
     expect(geometry.checkHitTargetWidth, AppConstants.checkSlotWidth * 1.15);
     expect(geometry.checkHitTargetHeight(0), geometry.titleRowHeight(0) * 1.15);

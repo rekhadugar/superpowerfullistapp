@@ -115,10 +115,7 @@ class _ShareListSheetState extends State<ShareListSheet> {
 
     return Container(
       padding: EdgeInsets.only(left: 24, right: 24, top: 24, bottom: 24 + bottomInset),
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      decoration: AppSurfaces.sheet(theme.brightness),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

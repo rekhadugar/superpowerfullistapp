@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
+import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../engine/sort_mode_engine.dart';
 import '../screens/completed_items_screen.dart';
@@ -26,7 +27,7 @@ class MainOptionsSheet extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
         decoration: BoxDecoration(
           color: isSelected ? AppColors.primaryAction : theme.cardColor,
-          borderRadius: BorderRadius.circular(12.0),
+          borderRadius: BorderRadius.circular(AppConstants.editChipRadius),
           border: Border.all(
             color: isSelected ? AppColors.primaryAction : theme.dividerColor,
             width: 1.0,
@@ -54,10 +55,7 @@ class MainOptionsSheet extends StatelessWidget {
     final appType = settings.getTypeById(typeId);
 
     return Container(
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24.0)),
-      ),
+      decoration: AppSurfaces.sheet(theme.brightness),
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).padding.bottom + 16.0,
         top: 16.0,

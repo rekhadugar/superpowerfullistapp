@@ -37,7 +37,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
     if (trip.isLoadingShoppingMode) {
       return Scaffold(
         backgroundColor: theme.scaffoldBackgroundColor,
-        appBar: AppBar(title: const Text('Shopping Mode'), backgroundColor: theme.cardColor, elevation: 0),
+        appBar: AppBar(title: const Text('Shopping Mode'), backgroundColor: theme.scaffoldBackgroundColor, elevation: 0),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
@@ -72,7 +72,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
           // FIXED: Contextual AppBar for Shopping Mode
           appBar: isBatchMode
               ? AppBar(
-            backgroundColor: theme.cardColor,
+            backgroundColor: theme.scaffoldBackgroundColor,
             elevation: 0,
             leading: IconButton(
               icon: Icon(Icons.close, color: theme.textTheme.titleMedium?.color),
@@ -122,7 +122,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
             ],
           )
               : AppBar(
-            backgroundColor: theme.cardColor,
+            backgroundColor: theme.scaffoldBackgroundColor,
             elevation: 0,
             leading: IconButton(
                 icon: Icon(Icons.close, color: theme.textTheme.titleMedium?.color),
@@ -159,7 +159,12 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                         slivers: [
                           SliverPersistentHeader(
                             pinned: true,
-                            delegate: _CategoryHeaderDelegate(category, headerHeight),
+                            delegate: _CategoryHeaderDelegate(
+                              category,
+                              headerHeight,
+                              compact: listProvider.isCompactView,
+                              onCompactToggle: listProvider.toggleCompactView,
+                            ),
                           ),
                           SliverList(
                             delegate: SliverChildListDelegate([
@@ -330,12 +335,23 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
 class _CategoryHeaderDelegate extends SliverPersistentHeaderDelegate {
   final String title;
   final double height;
+  final bool compact;
+  final VoidCallback onCompactToggle;
 
-  _CategoryHeaderDelegate(this.title, this.height);
+  _CategoryHeaderDelegate(
+    this.title,
+    this.height, {
+    required this.compact,
+    required this.onCompactToggle,
+  });
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
-    return SectionHeader(title: title);
+    return SectionHeader(
+      title: title,
+      compact: compact,
+      onCompactToggle: onCompactToggle,
+    );
   }
 
   @override
@@ -343,5 +359,6 @@ class _CategoryHeaderDelegate extends SliverPersistentHeaderDelegate {
   @override
   double get minExtent => height;
   @override
-  bool shouldRebuild(covariant _CategoryHeaderDelegate oldDelegate) => oldDelegate.title != title || oldDelegate.height != height;
+  bool shouldRebuild(covariant _CategoryHeaderDelegate oldDelegate) =>
+      oldDelegate.title != title || oldDelegate.height != height || oldDelegate.compact != compact;
 }

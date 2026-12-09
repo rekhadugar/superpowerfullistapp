@@ -23,6 +23,11 @@
 - The edit sheet shows store and category as one scrolling pill row. The header opens a page to pick or add one, and the current choice is highlighted.
 - A reverse swipe closes the row once more than a fifth of the open color is showing. On the delete side, the blue and red count together, and 15% of that strip closes even after the finger crosses onto the green side.
 - The Lists tab toggles a selection page. On a list, the first tap opens it and the next tap returns. Coming from Shop or Profile opens the last list. Cards are grouped by type and show the name, the active count, the total, who the list is shared with, and the last change to the list itself. New List and the temporary Settings entry are on the page. The Everything card does nothing. The side drawer is gone. The list screen's leading icon toggles compact view. Each list card opens the existing share sheet.
+- The first visual pass is a cool paper canvas, white floating cards with a colored mark, a floating capsule bar, a shadowed title plate, and a soft blue add button. List row heights and the three tab actions are unchanged.
+- Sheets, the edit panel, profile groups, and the sign-in button share that white surface and soft shadow. App bars sit on the paper background. Organize Lists uses the same floating cards.
+- Category and store headers use the item name size. Compact view is an up or down arrow on the right of those headers, on the same line as the header text. The title row no longer has that icon, and the header band height is unchanged.
+- Store and tag icons start on the first letter of the item name. The scroll cache uses the narrower tag line.
+- Shopping lists offer a catalog of grocery chains. A matching pill is light grey with the chain's main color as the text. A section titled with that store uses the main color.
 
 ## Active
 
@@ -30,6 +35,7 @@
 
 ## Upcoming
 
+- Continue the premium look on list rows and the remaining settings screens. Keep it minimal: soft depth, no extra chrome, and no change to scroll height.
 - Build the Everything list. It gathers shopping items from every list. The card on the selection page is only a placeholder until then.
 - Finish the main settings page. The temporary Settings entry on the list selection page can leave once that page is the real home for those controls.
 - Assess the USDA food dictionary and parse it so search is simpler and duplicate names are removed at the source, instead of collapsed only when suggestions are shown.

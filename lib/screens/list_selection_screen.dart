@@ -34,10 +34,11 @@ class ListSelectionScreen extends StatelessWidget {
     final bottomInset = MediaQuery.of(context).padding.bottom + AppConstants.listBottomClearance;
 
     final groups = <Widget>[
-      const SectionHeader(title: 'Everything'),
+      const SectionHeader(title: 'Everything', backgroundColor: Colors.transparent),
       const ListSelectionCard(
         title: 'Everything',
         detail: 'Shopping items from every list',
+        leading: ListMark(icon: Icons.layers_rounded),
       ),
     ];
 
@@ -46,19 +47,25 @@ class ListSelectionScreen extends StatelessWidget {
         ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
       if (typeLists.isEmpty) continue;
 
-      groups.add(SectionHeader(title: type.name));
+      groups.add(SectionHeader(title: type.name, backgroundColor: Colors.transparent));
       for (final list in typeLists) {
-        groups.add(_listCard(context, list, activeId == list.id, currentUserId));
+        groups.add(_listCard(
+          context,
+          list,
+          activeId == list.id,
+          currentUserId,
+          type.icon,
+        ));
       }
     }
 
-    return ColoredBox(
-      color: theme.scaffoldBackgroundColor,
+    return DecoratedBox(
+      decoration: BoxDecoration(gradient: AppSurfaces.canvas(theme.brightness)),
       child: Column(
         children: [
           AppBar(
             automaticallyImplyLeading: false,
-            backgroundColor: theme.scaffoldBackgroundColor,
+            backgroundColor: Colors.transparent,
             elevation: 0,
             scrolledUnderElevation: 0,
             surfaceTintColor: Colors.transparent,
@@ -91,7 +98,7 @@ class ListSelectionScreen extends StatelessWidget {
     );
   }
 
-  Widget _listCard(BuildContext context, MacroList list, bool selected, String currentUserId) {
+  Widget _listCard(BuildContext context, MacroList list, bool selected, String currentUserId, IconData icon) {
     final counts = listCardCounts(active: list.activeItemCount, total: list.totalItemCount);
     return ListSelectionCard(
       title: list.name,
@@ -99,6 +106,7 @@ class ListSelectionScreen extends StatelessWidget {
       caption: listUpdatedLabel(list.updatedAt ?? list.createdAt, DateTime.now()),
       selected: selected,
       onTap: () => onOpenList(list.id),
+      leading: ListMark(icon: icon),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

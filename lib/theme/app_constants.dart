@@ -81,6 +81,13 @@ class AppConstants {
   static const double editSheetTopRadius = 24.0;
   static const double editFieldHeight = 64.0;
   static const double editFieldRadius = 12.0;
+  // Selection cards float. Edit fields keep the tighter radius above.
+  static const double surfaceRadius = 18.0;
+  // The bottom bar floats above the screen edge. Its three actions stay the same.
+  static const double navBarHeight = 64.0;
+  static const double navBarRadius = 22.0;
+  static const double navBarFloatGap = 10.0;
+  static const double listMarkSize = 36.0;
   static const double editFieldHorizontalPadding = 16.0;
 }
 
@@ -179,9 +186,8 @@ class FluidGeometry {
   double get attributeIconSize => AppConstants.attributeIconSize * scale;
   double get iconSize => 24.0 * scale;
 
-  /// The pill icon sits this far to the right of the circle's center. Shifting the pill left by this amount lines the two icons up.
-  double get pillIconCenterOffset =>
-      badgeHorizontalPadding + (badgeIconSize / 2) - (checkSlotWidth / 2);
+  /// How far a pill must move right so its icon starts on the item name's first letter.
+  double get pillIconNameOffset => checkSlotWidth + checkTitleGap - badgeHorizontalPadding;
 
   double titleAvailableWidth(double viewportWidth) {
     return viewportWidth -
@@ -191,7 +197,7 @@ class FluidGeometry {
   }
 
   double tagAvailableWidth(double viewportWidth) {
-    return viewportWidth - (horizontalPadding * 2);
+    return viewportWidth - (horizontalPadding * 2) - pillIconNameOffset;
   }
 }
 

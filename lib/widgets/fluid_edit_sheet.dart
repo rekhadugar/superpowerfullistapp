@@ -8,6 +8,7 @@ import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/shopping_provider.dart';
 import '../engine/completion_history.dart';
+import '../engine/store_brands.dart';
 import '../engine/edit_choice_engine.dart';
 import '../models/list_item.dart';
 import '../theme/app_constants.dart';
@@ -423,7 +424,8 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
     } catch (_) {}
 
     final rawCategories = _getPopularList(provider, shoppingItems, 'category', axis2Base);
-    final rawStores = _getPopularList(provider, shoppingItems, 'store', axis1Base);
+    final storeBase = typeId == 'sys_shopping' ? StoreBrands.merge(axis1Base) : axis1Base;
+    final rawStores = _getPopularList(provider, shoppingItems, 'store', storeBase);
     final freshItem = _axisOrderItemId != _draftItem!.id;
     final displayStores = EditChoiceEngine.axisRow(
       previous: freshItem ? const [] : _storeOrder,
@@ -485,11 +487,7 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
               onVerticalDragUpdate: _handleVerticalDragUpdate,
               onVerticalDragEnd: (details) => _handleVerticalDragEnd(details, minHeight, maxHeight, screenHeight),
               child: Container(
-                decoration: BoxDecoration(
-                  color: theme.scaffoldBackgroundColor,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(AppConstants.editSheetTopRadius)),
-                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.15), blurRadius: 20, offset: const Offset(0, -5))],
-                ),
+                decoration: AppSurfaces.sheet(theme.brightness),
                 child: Stack(
                   children: [
                     Column(

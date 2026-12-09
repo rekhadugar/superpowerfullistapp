@@ -346,21 +346,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               ],
             )
                 : AppBar(
-              automaticallyImplyLeading: !_isQuickAdding,
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              surfaceTintColor: Colors.transparent,
+              automaticallyImplyLeading: false,
               leadingWidth: _isQuickAdding ? 0 : titleSideSlot,
-              leading: _isQuickAdding
-                  ? const SizedBox.shrink()
-                  : IconButton(
-                tooltip: listProvider.isCompactView ? 'Standard view' : 'Compact view',
-                icon: Icon(
-                  Icons.compress_rounded,
-                  size: geometry.iconSize,
-                  color: listProvider.isCompactView ? AppColors.primaryAction : theme.textTheme.titleMedium?.color,
-                ),
-                padding: EdgeInsets.zero,
-                constraints: BoxConstraints.tightFor(width: titleSideSlot, height: kToolbarHeight),
-                onPressed: () => listProvider.toggleCompactView(),
-              ),
+              leading: SizedBox(width: _isQuickAdding ? 0 : titleSideSlot),
               titleSpacing: 0,
               title: AnimatedContainer(
                 duration: const Duration(milliseconds: 250),
@@ -369,6 +361,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                 decoration: BoxDecoration(
                   color: theme.cardColor,
                   borderRadius: BorderRadius.circular(geometry.listTitleBarRadius),
+                  boxShadow: AppSurfaces.plate(theme.brightness),
                 ),
                 child: _isQuickAdding
                     ? Row(
@@ -423,10 +416,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   ),
                 ),
               ),
-              backgroundColor: theme.scaffoldBackgroundColor,
-              elevation: 0,
-              scrolledUnderElevation: 0.0,
-              surfaceTintColor: Colors.transparent,
               centerTitle: false,
               actions: [
                 if (!_isQuickAdding)
@@ -545,7 +534,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                           final item = displayList[index];
 
                           if (item is String) {
-                            return Container(key: ValueKey('header_$item'), child: SectionHeader(title: item));
+                            return Container(
+                              key: ValueKey('header_$item'),
+                              child: SectionHeader(
+                                title: item,
+                                compact: listProvider.isCompactView,
+                                onCompactToggle: listProvider.toggleCompactView,
+                              ),
+                            );
                           }
 
                           if (item is ListItem) {
@@ -597,7 +593,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                           return const SizedBox.shrink();
                         },
                       ),
-                      StickyPhantomHeader(state: _phantomHeaderState),
+                      StickyPhantomHeader(
+                        state: _phantomHeaderState,
+                        compact: listProvider.isCompactView,
+                        onCompactToggle: listProvider.toggleCompactView,
+                      ),
                     ],
                   ),
                 ),
@@ -635,11 +635,23 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   bottom: (listProvider.isBatchModeActive || listProvider.editItemId != null || _isQuickAdding)
                       ? -100.0
                       : safeBottomPadding + AppConstants.listBottomClearance + geometry.horizontalPadding,
-                  child: FloatingActionButton(
-                    onPressed: _startQuickAdd,
-                    backgroundColor: AppColors.primaryAction,
-                    elevation: 4,
-                    child: Icon(Icons.add, color: Colors.white, size: geometry.iconSize * 1.15),
+                  child: Container(
+                    width: 56,
+                    height: 56,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: AppSurfaces.accent,
+                      boxShadow: AppSurfaces.accentLift,
+                    ),
+                    child: Material(
+                      color: Colors.transparent,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: _startQuickAdd,
+                        child: Icon(Icons.add, color: Colors.white, size: geometry.iconSize * 1.15),
+                      ),
+                    ),
                   ),
                 ),
               ],

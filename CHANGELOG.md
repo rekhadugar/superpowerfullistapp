@@ -38,3 +38,11 @@
 - The Lists tab opens a page of list cards. Tap it again to return to the last list. Each card shows the name, the active count, the total, who the list is shared with, and the last change to the list itself. New List and Settings are on that page. The Everything card does nothing yet.
 - The side drawer is gone. The list screen's leading icon toggles compact view.
 - Each list on the selection page has a share button. It opens the same share sheet as the list menu.
+- The canvas is a cool paper gradient. List cards, the title plate, the bottom bar, and the add button carry a quiet shadow. The add button uses a light blue gradient.
+- The Lists page uses a colored circle in front of each name, and the bottom bar floats as a rounded capsule. The open list, its row heights, and the three tab actions are unchanged.
+- Sheets, the edit panel, profile groups, and the sign-in button use the same white surface, round corner, and soft shadow. App bars sit on the paper background. Profile content clears the floating bar.
+- Organize Lists uses the same floating cards and colored marks as the Lists page. The Custom Type button uses the soft blue gradient.
+- A type's lists keep their drag order. Each name has the colored mark, and the add button matches the main list.
+- Category and store headers use the item name size. The compact control sits on the right of those headers as an up arrow for the standard list and a down arrow for the compact list. It is no longer on the title row. The header band height is unchanged. The arrow shares the header text's line.
+- Store and tag icons start on the first letter of the item name. Tag wrap uses that narrower line, and the scroll cache follows it.
+- Shopping lists include a catalog of grocery chains. A chain's pill is light grey, and the text uses the chain's main color. A section titled with that store uses the main color.

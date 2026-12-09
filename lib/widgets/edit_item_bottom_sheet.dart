@@ -188,10 +188,7 @@ class _EditItemBottomSheetState extends State<EditItemBottomSheet> {
     final tagsDict = listProvider.activeTagDictionary;
 
     return Container(
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24.0)),
-      ),
+      decoration: AppSurfaces.sheet(theme.brightness),
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom + 24.0,
         top: 16.0,

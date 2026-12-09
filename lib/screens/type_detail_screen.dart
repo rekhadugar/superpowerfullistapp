@@ -11,6 +11,7 @@ import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/list_selection_card.dart';
 import 'store_aisle_path_screen.dart';
 
 class TypeDetailScreen extends StatefulWidget {
@@ -280,8 +281,10 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
         ],
       )
           : AppBar(
-        backgroundColor: theme.cardColor,
+        backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new_rounded, color: theme.textTheme.titleMedium?.color),
           onPressed: () {
@@ -331,7 +334,7 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
                   title: Text(list.name, style: theme.textTheme.titleMedium),
                   leading: isBatchMode
                       ? Checkbox(value: isSelected, activeColor: AppColors.primaryAction, onChanged: (_) => _toggleSelection(list.id))
-                      : const Icon(Icons.list, color: Colors.grey),
+                      : ListMark(icon: widget.listType.icon),
                   trailing: const Icon(Icons.drag_handle_rounded, color: Colors.grey),
                   onLongPress: () {
                     if (!isBatchMode) _toggleSelection(list.id);
@@ -394,10 +397,20 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
         ),
       ),
 
-      floatingActionButton: isBatchMode ? const SizedBox.shrink() : FloatingActionButton(
-        backgroundColor: AppColors.primaryAction,
-        child: const Icon(Icons.add, color: Colors.white),
-        onPressed: () {
+      floatingActionButton: isBatchMode ? const SizedBox.shrink() : Container(
+        width: 56,
+        height: 56,
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: AppSurfaces.accent,
+          boxShadow: AppSurfaces.accentLift,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () {
           if (_tabController.index == 0) {
             final uid = AuthService.currentUserId!;
             final currentUser = FirebaseAuth.instance.currentUser;
@@ -415,7 +428,10 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
           } else {
             _showEditGroupSheet(context, isAxis1: _tabController.index == 1);
           }
-        },
+            },
+            child: const Icon(Icons.add, color: Colors.white, size: 28),
+          ),
+        ),
       ),
     );
   }

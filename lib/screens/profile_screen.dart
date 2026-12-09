@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../services/dictionary_uploader.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -168,15 +169,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         automaticallyImplyLeading: false,
-        title: Text(
-          'Settings',
-          style: theme.textTheme.titleMedium,
-        ),
-        centerTitle: true,
+        title: Text('Settings', style: theme.textTheme.titleLarge),
+        centerTitle: false,
       ),
       body: ListView(
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.only(left: 16, right: 16, top: 8, bottom: 48),
+        padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 8,
+          bottom: MediaQuery.of(context).padding.bottom +
+              AppConstants.navBarHeight +
+              AppConstants.navBarFloatGap +
+              24,
+        ),
         children: [
           _buildSectionHeader(theme, 'PROFILE SETTINGS'),
           _buildCardGroup(
@@ -307,14 +313,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Container(
       decoration: BoxDecoration(
         color: theme.cardColor,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(AppConstants.surfaceRadius),
+        boxShadow: AppSurfaces.card(theme.brightness),
       ),
       child: Column(
         children: children,
@@ -332,7 +332,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return InkWell(
       onTap: () => _showComingSoon('Account Management'),
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(AppConstants.surfaceRadius)),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Row(

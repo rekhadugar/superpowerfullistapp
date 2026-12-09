@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
+import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
+import '../widgets/list_selection_card.dart';
 import 'type_detail_screen.dart';
 
 // ==========================================
@@ -73,8 +75,10 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: theme.cardColor,
+        backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new_rounded, color: theme.textTheme.titleMedium?.color),
           onPressed: () => Navigator.pop(context),
@@ -84,14 +88,14 @@ class SettingsScreen extends StatelessWidget {
       body: visibleTypes.isEmpty
           ? const Center(child: Text('You have no active lists.'))
           : ListView.builder(
+        padding: const EdgeInsets.only(top: 8, bottom: 100),
         itemCount: visibleTypes.length,
         itemBuilder: (context, index) {
           final type = visibleTypes[index];
-          return ListTile(
-            leading: Icon(IconData(type.iconCodePoint, fontFamily: 'MaterialIcons'), color: AppColors.primaryAction),
-            title: Text(type.name, style: theme.textTheme.titleMedium),
-            subtitle: Text('Manage ${type.axis1Label} & ${type.axis2Label}'),
-
+          return ListSelectionCard(
+            title: type.name,
+            detail: 'Manage ${type.axis1Label} & ${type.axis2Label}',
+            leading: ListMark(icon: type.icon),
             trailing: type.isSystem
                 ? const Icon(Icons.chevron_right_rounded, color: Colors.grey)
                 : IconButton(
@@ -127,11 +131,31 @@ class SettingsScreen extends StatelessWidget {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppColors.primaryAction,
-        icon: const Icon(Icons.add, color: Colors.white),
-        label: Text('Custom Type', style: theme.textTheme.titleMedium?.copyWith(color: Colors.white)),
-        onPressed: () => _showCreateCustomTypeSheet(context),
+      floatingActionButton: Material(
+        color: Colors.transparent,
+        elevation: 0,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: AppSurfaces.accent,
+            borderRadius: BorderRadius.circular(AppConstants.surfaceRadius),
+            boxShadow: AppSurfaces.accentLift,
+          ),
+          child: InkWell(
+            onTap: () => _showCreateCustomTypeSheet(context),
+            borderRadius: BorderRadius.circular(AppConstants.surfaceRadius),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.add, color: Colors.white),
+                  const SizedBox(width: 8),
+                  Text('Custom Type', style: theme.textTheme.titleMedium?.copyWith(color: Colors.white)),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

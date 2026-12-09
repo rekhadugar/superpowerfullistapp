@@ -8,6 +8,7 @@ import '../engine/lists_tab_destination.dart';
 import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
 import '../providers/shopping_provider.dart';
+import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import 'list_selection_screen.dart';
 import 'main_screen.dart';
@@ -75,19 +76,26 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> {
         behavior: HitTestBehavior.opaque,
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, color: isSelected ? AppColors.primaryAction : unselectedColor, size: 26),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: isSelected ? AppColors.primaryAction : unselectedColor,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(
+              color: isSelected ? AppColors.primaryAction.withValues(alpha: 0.10) : Colors.transparent,
+              borderRadius: BorderRadius.circular(AppConstants.navBarRadius),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, color: isSelected ? AppColors.primaryAction : unselectedColor, size: 26),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: isSelected ? AppColors.primaryAction : unselectedColor,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -97,7 +105,8 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> {
   @override
   Widget build(BuildContext context) {
     final safeBottom = MediaQuery.of(context).padding.bottom;
-    const double barHeight = 70.0;
+    final theme = Theme.of(context);
+    const barHeight = AppConstants.navBarHeight;
 
     final isEditing = context.watch<ListProvider>().editItemId != null;
     final isBatchMode = context.watch<ListProvider>().isBatchModeActive; // NEW: Track selection state
@@ -128,29 +137,29 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> {
           AnimatedPositioned(
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeOutCubic,
-            left: 0,
-            right: 0,
-            bottom: showBottomNav ? 0 : -(barHeight + safeBottom + 20),
-            height: barHeight + safeBottom,
-            child: Container(
-              padding: EdgeInsets.only(bottom: safeBottom),
+            left: AppConstants.horizontalPadding,
+            right: AppConstants.horizontalPadding,
+            bottom: showBottomNav
+                ? safeBottom + AppConstants.navBarFloatGap
+                : -(barHeight + safeBottom + AppConstants.navBarFloatGap + 20),
+            height: barHeight,
+            child: DecoratedBox(
               decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                boxShadow: [
-                  BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, -2)
-                  ),
-                ],
+                color: theme.cardColor,
+                borderRadius: BorderRadius.circular(AppConstants.navBarRadius),
+                boxShadow: AppSurfaces.bar(theme.brightness),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _buildNavItem(Icons.format_list_bulleted_rounded, 'Lists', 0, Theme.of(context)),
-                  _buildNavItem(Icons.storefront_rounded, 'Shop Mode', 1, Theme.of(context)),
-                  _buildNavItem(Icons.person_outline_rounded, 'Profile', 2, Theme.of(context)),
-                ],
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(AppConstants.navBarRadius),
+                clipBehavior: Clip.antiAlias,
+                child: Row(
+                  children: [
+                    _buildNavItem(Icons.format_list_bulleted_rounded, 'Lists', 0, theme),
+                    _buildNavItem(Icons.storefront_rounded, 'Shop Mode', 1, theme),
+                    _buildNavItem(Icons.person_outline_rounded, 'Profile', 2, theme),
+                  ],
+                ),
               ),
             ),
           ),

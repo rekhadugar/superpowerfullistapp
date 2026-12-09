@@ -8,6 +8,10 @@ class AppListType {
   final int iconCodePoint; // Saves the material icon for SharedPreferences
   final bool isSystem;     // True for core types (prevents deletion)
 
+  // The stored point is not a const icon. Callers use this instead of building one.
+  // ignore: non_const_argument_for_const_parameter
+  IconData get icon => IconData(iconCodePoint, fontFamily: 'MaterialIcons');
+
   const AppListType({
     required this.id,
     required this.name,

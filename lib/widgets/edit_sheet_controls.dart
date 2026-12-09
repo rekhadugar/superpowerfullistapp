@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../engine/store_brands.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 
@@ -96,6 +97,25 @@ class EditChoiceChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final brand = StoreBrands.match(label);
+    final Color fill;
+    final Color ink;
+    if (isFlashing) {
+      fill = AppColors.successAction.withValues(alpha: 0.8);
+      ink = Colors.white;
+    } else if (brand != null) {
+      fill = theme.dividerColor.withValues(alpha: 0.3);
+      ink = brand.primary;
+    } else if (isSelected) {
+      fill = AppColors.primaryAction;
+      ink = Colors.white;
+    } else if (isAction) {
+      fill = Colors.transparent;
+      ink = AppColors.primaryAction;
+    } else {
+      fill = theme.cardColor;
+      ink = theme.textTheme.bodyMedium?.color ?? theme.colorScheme.onSurface;
+    }
 
     return GestureDetector(
       onTap: onTap,
@@ -106,19 +126,15 @@ class EditChoiceChip extends StatelessWidget {
           vertical: AppConstants.editChipVerticalPadding,
         ),
         decoration: BoxDecoration(
-          color: isFlashing
-              ? AppColors.successAction.withValues(alpha: 0.8)
-              : isSelected
-                  ? AppColors.primaryAction
-                  : (isAction ? Colors.transparent : theme.cardColor),
-          border: isAction ? Border.all(color: AppColors.primaryAction.withValues(alpha: 0.5)) : null,
+          color: fill,
+          border: isAction
+              ? Border.all(color: AppColors.primaryAction.withValues(alpha: 0.5))
+              : (brand != null && isSelected ? Border.all(color: ink, width: 2) : null),
           borderRadius: BorderRadius.circular(AppConstants.editChipRadius),
         ),
         child: Text(
           label,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: (isSelected || isFlashing) ? Colors.white : (isAction ? AppColors.primaryAction : theme.textTheme.bodyMedium?.color),
-          ),
+          style: theme.textTheme.labelSmall?.copyWith(color: ink),
         ),
       ),
     );

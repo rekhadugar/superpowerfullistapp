@@ -9,6 +9,7 @@ import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../engine/item_layout_engine.dart';
 import '../engine/sort_mode_engine.dart';
+import '../engine/store_brands.dart';
 
 class ListItemCard extends StatefulWidget {
   final String title;
@@ -175,7 +176,8 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
   }
 
   // FIXED: Badge generation now consumes the FluidGeometry lens directly
-  Widget _buildBadge(ThemeData theme, String text, IconData icon, FluidGeometry geometry) {
+  Widget _buildBadge(ThemeData theme, String text, IconData icon, FluidGeometry geometry, {StoreBrand? brand}) {
+    final ink = brand?.primary ?? theme.textTheme.labelSmall?.color;
     return Container(
       height: geometry.badgeHeight,
       padding: EdgeInsets.symmetric(horizontal: geometry.badgeHorizontalPadding),
@@ -186,12 +188,12 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: geometry.badgeIconSize, color: theme.textTheme.labelSmall?.color),
+          Icon(icon, size: geometry.badgeIconSize, color: ink),
           SizedBox(width: geometry.badgeIconGap),
-          Flexible( // Prevents massive text scaling from breaking the row
+          Flexible(
             child: Text(
               text,
-              style: theme.textTheme.labelSmall,
+              style: theme.textTheme.labelSmall?.copyWith(color: ink),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -343,8 +345,8 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
                 ),
                 if (hasPills) SizedBox(height: geometry.titleBadgeGap),
                 if (!widget.isCompact)
-                  Transform.translate(
-                    offset: Offset(-geometry.pillIconCenterOffset, 0),
+                  Padding(
+                    padding: EdgeInsets.only(left: geometry.pillIconNameOffset),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -354,7 +356,13 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _buildBadge(theme, contextBadgeText, contextIcon, geometry),
+                                _buildBadge(
+                                  theme,
+                                  contextBadgeText,
+                                  contextIcon,
+                                  geometry,
+                                  brand: StoreBrands.match(contextBadgeText),
+                                ),
                               ],
                             ),
                           ),

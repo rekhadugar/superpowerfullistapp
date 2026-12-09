@@ -5,8 +5,15 @@ import 'section_header.dart';
 
 class StickyPhantomHeader extends StatelessWidget {
   final ValueNotifier<PhantomHeaderData> state;
+  final bool compact;
+  final VoidCallback? onCompactToggle;
 
-  const StickyPhantomHeader({super.key, required this.state});
+  const StickyPhantomHeader({
+    super.key,
+    required this.state,
+    this.compact = false,
+    this.onCompactToggle,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -21,7 +28,11 @@ class StickyPhantomHeader extends StatelessWidget {
           child: RepaintBoundary(
             child: Transform.translate(
               offset: Offset(0, data.yOffset),
-              child: SectionHeader(title: data.title!),
+              child: SectionHeader(
+                title: data.title!,
+                compact: compact,
+                onCompactToggle: onCompactToggle,
+              ),
             ),
           ),
         );
