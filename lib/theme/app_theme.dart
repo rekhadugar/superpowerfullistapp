@@ -2,6 +2,8 @@
 
 import 'package:flutter/material.dart';
 
+import 'app_constants.dart';
+
 class AppColors {
   // Premium Light Theme
   static const Color backgroundLight = Color(0xFFF2F2F7);
@@ -22,56 +24,75 @@ class AppColors {
 }
 
 class AppTheme {
-  static ThemeData get lightTheme {
-    return ThemeData(
-      brightness: Brightness.light,
-      scaffoldBackgroundColor: AppColors.backgroundLight,
-      cardColor: AppColors.surfaceLight,
-      dividerColor: AppColors.borderLight,
-      textTheme: const TextTheme(
-        titleMedium: TextStyle(
-          color: AppColors.textPrimaryLight,
-          fontSize: 16,
-          fontWeight: FontWeight.w500,
-          letterSpacing: -0.3,
-        ),
-        bodyMedium: TextStyle(
-          color: AppColors.textSecondaryLight,
-          fontSize: 14,
-          fontWeight: FontWeight.w400,
-        ),
-        labelSmall: TextStyle(
-          color: AppColors.textSecondaryLight,
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-    );
-  }
+  static ThemeData get lightTheme => _theme(
+        brightness: Brightness.light,
+        background: AppColors.backgroundLight,
+        surface: AppColors.surfaceLight,
+        divider: AppColors.borderLight,
+        primary: AppColors.textPrimaryLight,
+        secondary: AppColors.textSecondaryLight,
+      );
 
-  static ThemeData get darkTheme {
+  static ThemeData get darkTheme => _theme(
+        brightness: Brightness.dark,
+        background: AppColors.backgroundDark,
+        surface: AppColors.surfaceDark,
+        divider: AppColors.borderDark,
+        primary: AppColors.textPrimaryDark,
+        secondary: AppColors.textSecondaryDark,
+      );
+
+  static ThemeData _theme({
+    required Brightness brightness,
+    required Color background,
+    required Color surface,
+    required Color divider,
+    required Color primary,
+    required Color secondary,
+  }) {
+    final screen = TextStyle(
+      color: primary,
+      fontSize: AppConstants.screenTitleFontSize,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.3,
+      height: 1.2,
+    );
+    final row = TextStyle(
+      color: primary,
+      fontSize: AppConstants.titleFontSize,
+      fontWeight: FontWeight.w600,
+      letterSpacing: -0.3,
+      height: AppConstants.titleLineHeight,
+    );
+    final body = TextStyle(
+      color: secondary,
+      fontSize: AppConstants.bodyFontSize,
+      fontWeight: FontWeight.w400,
+      height: 1.35,
+    );
+    final caption = TextStyle(
+      color: secondary,
+      fontSize: AppConstants.captionFontSize,
+      fontWeight: FontWeight.w600,
+      letterSpacing: AppConstants.badgeLetterSpacing,
+      height: AppConstants.badgeLineHeight,
+    );
+
     return ThemeData(
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: AppColors.backgroundDark,
-      cardColor: AppColors.surfaceDark,
-      dividerColor: AppColors.borderDark,
-      textTheme: const TextTheme(
-        titleMedium: TextStyle(
-          color: AppColors.textPrimaryDark,
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-          letterSpacing: -0.3,
-        ),
-        bodyMedium: TextStyle(
-          color: AppColors.textSecondaryDark,
-          fontSize: 14,
-          fontWeight: FontWeight.w400,
-        ),
-        labelSmall: TextStyle(
-          color: AppColors.textSecondaryDark,
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-        ),
+      brightness: brightness,
+      scaffoldBackgroundColor: background,
+      cardColor: surface,
+      dividerColor: divider,
+      textTheme: TextTheme(
+        headlineMedium: screen,
+        titleLarge: screen,
+        titleMedium: row,
+        bodyLarge: body,
+        bodyMedium: body,
+        bodySmall: caption,
+        labelLarge: row,
+        labelMedium: caption,
+        labelSmall: caption,
       ),
     );
   }

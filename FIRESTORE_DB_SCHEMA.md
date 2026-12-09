@@ -75,6 +75,17 @@ Houses the actual list items. By decoupling items from the user profile, all `ed
   "isCompleted": "boolean",
   "isDeleted": "boolean",
   "completedAt": "timestamp (nullable)",
+  "completionLog": [
+    {
+      "at": "timestamp",
+      "title": "string",
+      "category": "string",
+      "type": "string",
+      "attributeRows": ["string"],
+      "unit": "string",
+      "quantity": "number"
+    }
+  ],
   "quantity": "number (integer)",
   "unit": "string",
   "nWrap": "number (integer)",

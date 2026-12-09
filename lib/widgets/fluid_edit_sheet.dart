@@ -7,6 +7,7 @@ import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/shopping_provider.dart';
+import '../engine/completion_history.dart';
 import '../engine/edit_choice_engine.dart';
 import '../models/list_item.dart';
 import '../theme/app_constants.dart';
@@ -141,8 +142,8 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
     int index = provider.displayList.indexWhere((i) => i is ListItem && i.id == id);
     if (index != -1) return provider.displayList[index] as ListItem;
 
-    index = provider.checkedDisplayList.indexWhere((i) => i is ListItem && i.id == id);
-    if (index != -1) return provider.checkedDisplayList[index] as ListItem;
+    final stored = provider.itemById(id);
+    if (stored != null) return stored;
 
     index = shoppingItems.indexWhere((i) => i.id == id);
     if (index != -1) return shoppingItems[index];
@@ -263,11 +264,14 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
   List<String> _getPopularList(ListProvider provider, List<ListItem> shoppingItems, String propertyType, List<String> baseSettings) {
     final dict = provider.searchSmartDictionary('');
     final dictValues = dict.map((item) => propertyType == 'store' ? item.store : item.category);
-    final activeItems = [...provider.displayList, ...provider.checkedDisplayList, ...shoppingItems];
+    final activeItems = [...provider.displayList, ...shoppingItems];
     final itemValues = activeItems.whereType<ListItem>().map((item) => propertyType == 'store' ? item.type : item.category);
+    final historyValues = provider.checkedDisplayList
+        .whereType<CheckedHistoryEntry>()
+        .map((entry) => propertyType == 'store' ? entry.item.type : entry.item.category);
     return EditChoiceEngine.appendUnique(
       EditChoiceEngine.appendUnique(baseSettings, dictValues, excluded: EditChoiceEngine.placeholders),
-      itemValues,
+      [...itemValues, ...historyValues],
       excluded: EditChoiceEngine.placeholders,
     );
   }
@@ -281,8 +285,7 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
   }
 
   List<String> _getFittingItems(List<String> items, double maxWidth, ThemeData theme) {
-    final style = theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold) ??
-        const TextStyle(fontSize: 14, fontWeight: FontWeight.bold);
+    final style = theme.textTheme.labelSmall ?? const TextStyle(fontSize: AppConstants.captionFontSize, fontWeight: FontWeight.w600);
     return EditChoiceEngine.chipsThatFit(labels: items, maxWidth: maxWidth, style: style);
   }
 
@@ -423,11 +426,11 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
                             children: [
                               TextButton(
                                 onPressed: _discardAndClose,
-                                child: Text('Cancel', style: TextStyle(color: _hasModifications ? AppColors.destructiveAction : theme.hintColor, fontSize: 16, fontWeight: FontWeight.bold)),
+                                child: Text('Cancel', style: theme.textTheme.titleMedium?.copyWith(color: _hasModifications ? AppColors.destructiveAction : theme.hintColor)),
                               ),
                               TextButton(
                                 onPressed: _saveAndClose,
-                                child: const Text('Done', style: TextStyle(color: AppColors.successAction, fontSize: 16, fontWeight: FontWeight.bold)),
+                                child: Text('Done', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.successAction)),
                               ),
                             ],
                           ),
@@ -442,7 +445,7 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
                             textInputAction: TextInputAction.done,
                             onSubmitted: (_) => _saveAndClose(),
                             minLines: 1, maxLines: 3,
-                            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                            style: theme.textTheme.titleMedium,
                             decoration: InputDecoration(
                               hintText: 'Item Name',
                               filled: true, fillColor: theme.cardColor,
@@ -527,7 +530,7 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
 
                                   const SizedBox(height: 24.0),
 
-                                  Text('Tags', style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold, color: theme.hintColor)),
+                                  Text('Tags', style: theme.textTheme.labelSmall?.copyWith(color: theme.hintColor)),
                                   const SizedBox(height: 8.0),
 
                                   GestureDetector(
@@ -551,7 +554,7 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
                                             crossAxisAlignment: WrapCrossAlignment.center,
                                             children: [
                                               ..._draftItem!.attributeRows.map((tag) => Chip(
-                                                label: Text(tag, style: const TextStyle(color: AppColors.primaryAction, fontWeight: FontWeight.bold, fontSize: 12)),
+                                                label: Text(tag, style: theme.textTheme.labelSmall?.copyWith(color: AppColors.primaryAction)),
                                                 backgroundColor: AppColors.primaryAction.withValues(alpha: 0.1),
                                                 deleteIconColor: AppColors.primaryAction,
                                                 deleteIcon: const Icon(Icons.close_rounded, size: 14),
@@ -568,13 +571,11 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
                                                 child: TextField(
                                                   controller: _tagInputController,
                                                   focusNode: _tagFocus,
-                                                  style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 14),
+                                                  style: theme.textTheme.titleMedium,
                                                   decoration: InputDecoration(
                                                       hintText: showTagHint ? 'Type a new tag' : '',
-                                                      hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                                                      hintStyle: theme.textTheme.titleMedium?.copyWith(
                                                         color: theme.hintColor.withValues(alpha: 0.4),
-                                                        fontWeight: FontWeight.normal,
-                                                        fontSize: 14,
                                                       ),
                                                       border: InputBorder.none,
                                                       isDense: true,
@@ -609,7 +610,7 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
 
                                   const SizedBox(height: 24.0),
 
-                                  Text(axis1Label, style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold, color: theme.hintColor)),
+                                  Text(axis1Label, style: theme.textTheme.labelSmall?.copyWith(color: theme.hintColor)),
                                   const SizedBox(height: 8.0),
                                   Wrap(
                                     spacing: AppConstants.editChipSpacing, runSpacing: AppConstants.editChipSpacing,
@@ -638,7 +639,7 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
 
                                   const SizedBox(height: 24.0),
 
-                                  Text(axis2Label, style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold, color: theme.hintColor)),
+                                  Text(axis2Label, style: theme.textTheme.labelSmall?.copyWith(color: theme.hintColor)),
                                   const SizedBox(height: 8.0),
                                   Wrap(
                                     spacing: AppConstants.editChipSpacing, runSpacing: AppConstants.editChipSpacing,

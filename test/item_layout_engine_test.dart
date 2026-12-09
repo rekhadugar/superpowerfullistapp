@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:listicle_v2/engine/item_layout_engine.dart';
+import 'package:listicle_v2/engine/sticky_header_engine.dart';
+import 'package:listicle_v2/models/list_item.dart';
+import 'package:listicle_v2/theme/app_constants.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -37,5 +40,34 @@ void main() {
     expect(shopping!.nWrap, list!.nWrap);
     expect(shopping.nTagRows, list.nTagRows);
     expect(list.nTagRows, greaterThan(0));
+  });
+
+  test('the name band leaves a short gap before the shop pill', () {
+    final geometry = FluidGeometry(1);
+
+    expect(
+      geometry.itemNameBandHeight(0),
+      AppConstants.cardTopPadding + geometry.iconSize + AppConstants.titleBadgeGap,
+    );
+    expect(AppConstants.titleBadgeGap, 4);
+
+    final offsets = StickyHeaderEngine.calculateSpatialCache([
+      ListItem(id: '1', title: 'Milk'),
+      ListItem(id: '2', title: 'Eggs'),
+    ]);
+    expect(offsets[1], geometry.itemNameBandHeight(0) + geometry.attributeRowHeight);
+  });
+
+  test('the title width is the row after the checkbox and the gap beside it', () {
+    const viewport = 400.0;
+    final geometry = FluidGeometry(1);
+
+    expect(
+      geometry.titleAvailableWidth(viewport),
+      viewport -
+          (AppConstants.horizontalPadding * 2) -
+          AppConstants.checkSlotWidth -
+          AppConstants.checkTitleGap,
+    );
   });
 }

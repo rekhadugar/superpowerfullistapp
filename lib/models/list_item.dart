@@ -1,3 +1,5 @@
+import 'completion_event.dart';
+
 class ListItem {
   final String id;
   final String title;
@@ -13,6 +15,7 @@ class ListItem {
   final bool isCompleted;
   final bool isDeleted;
   final DateTime? completedAt;
+  final List<CompletionEvent> completionLog;
 
   // --- Item Quantity ---
   final int quantity;
@@ -38,6 +41,7 @@ class ListItem {
     this.isCompleted = false,
     this.isDeleted = false,
     this.completedAt,
+    this.completionLog = const [],
     this.quantity = 0,
     this.unit = 'pcs',
     this.nWrap = 0,
@@ -58,6 +62,8 @@ class ListItem {
     bool? isCompleted,
     bool? isDeleted,
     DateTime? completedAt,
+    bool clearCompletedAt = false,
+    List<CompletionEvent>? completionLog,
     int? quantity,
     String? unit,
     int? nWrap,
@@ -76,7 +82,8 @@ class ListItem {
       excludedLocations: excludedLocations ?? this.excludedLocations,
       isCompleted: isCompleted ?? this.isCompleted,
       isDeleted: isDeleted ?? this.isDeleted,
-      completedAt: completedAt ?? this.completedAt,
+      completedAt: clearCompletedAt ? null : (completedAt ?? this.completedAt),
+      completionLog: completionLog ?? this.completionLog,
       quantity: quantity ?? this.quantity,
       unit: unit ?? this.unit,
       nWrap: nWrap ?? this.nWrap,
@@ -99,6 +106,7 @@ class ListItem {
       'isCompleted': isCompleted,
       'isDeleted': isDeleted,
       'completedAt': completedAt?.toIso8601String(),
+      'completionLog': completionLog.map((event) => event.toMap()).toList(),
       'quantity': quantity,
       'unit': unit,
       'nWrap': nWrap,
@@ -121,6 +129,7 @@ class ListItem {
       isCompleted: map['isCompleted'] ?? false,
       isDeleted: map['isDeleted'] ?? false,
       completedAt: map['completedAt'] != null ? DateTime.tryParse(map['completedAt']) : null,
+      completionLog: readCompletionLog(map['id']?.toString() ?? '', map['completionLog']),
       quantity: map['quantity']?.toInt() ?? 0,
       unit: map['unit'] ?? 'pcs',
       nWrap: map['nWrap']?.toInt() ?? 0,

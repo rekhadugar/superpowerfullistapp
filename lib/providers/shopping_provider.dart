@@ -1,8 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
+import '../engine/completion_history.dart';
 import '../engine/item_layout_engine.dart';
 import '../engine/shopping_mode_engine.dart';
+import '../models/completion_event.dart';
 import '../models/list_item.dart';
 import '../models/macro_list.dart';
 import '../services/active_item_count.dart';
@@ -158,10 +160,12 @@ class ShoppingProvider extends ChangeNotifier {
         listDeltas[listId] = (listDeltas[listId] ?? 0) - 1;
       }
 
+      final checkedAt = DateTime.now();
       item = item.copyWith(
         locations: ShoppingModeEngine.withLearnedStore(item.locations, _activeShoppingStore),
         isCompleted: true,
-        completedAt: DateTime.now(),
+        completedAt: checkedAt,
+        completionLog: [...item.completionLog, completionFromItem(item, checkedAt)],
       );
 
       _shoppingModeItems.removeAt(index);
@@ -184,7 +188,12 @@ class ShoppingProvider extends ChangeNotifier {
       final compIndex = _shoppingCompletedItems.indexWhere((item) => item.id == itemId);
       if (compIndex == -1) continue;
 
-      final item = _shoppingCompletedItems[compIndex].copyWith(isCompleted: false, completedAt: null);
+      final checked = _shoppingCompletedItems[compIndex];
+      final eventId = checked.completedAt == null ? null : completionEventId(checked.id, checked.completedAt!);
+      final log = eventId == null
+          ? checked.completionLog
+          : checked.completionLog.where((event) => event.id != eventId).toList();
+      final item = checked.copyWith(isCompleted: false, clearCompletedAt: true, completionLog: log);
       final listId = _itemOriginMap[itemId];
       if (listId != null) {
         listDeltas[listId] = (listDeltas[listId] ?? 0) + 1;

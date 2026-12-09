@@ -1,6 +1,6 @@
 class AppConstants {
   // Strict Math-Driven Heights
-  static const double headerHeight = 44.0;
+  static const double headerHeight = 50.0;
   static const double baseCardHeight = 56.0;
   static const double attributeRowHeight = 25.0; // Increased to 25px for visual breathing room
   static const double nameWrapHeightStep = 20.0;
@@ -14,14 +14,23 @@ class AppConstants {
   static const double leadingBlockWidth = 32.0;
   static const double trailingBlockWidth = 48.0;
   static const double interElementGap = 12.0;
+  // The list checkbox is a 24 circle. The slot is the icon, and the gap is the space before the title.
+  static const double checkSlotWidth = 24.0;
+  static const double checkTitleGap = 8.0;
   static const double attributeIconSize = 14.0;
 
   // --- Sticky Header Constants ---
-  static const double headerFontSize = 18.0;
+  static const double screenTitleFontSize = 20.0;
+  static const double bodyFontSize = 14.0;
+  static const double captionFontSize = 12.0;
+  static const double headerFontSize = titleFontSize;
   static const double headerBottomPadding = 8.0;
+  // Aisle headings sit near the left edge of the row.
+  static const double sectionHeaderHorizontalPadding = 20.0;
 
   // --- Card Internal Layout ---
   static const double cardTopPadding = 18.0;
+  static const double titleBadgeGap = 4.0;
   static const double borderWidth = 1.0;
   static const int maxTitleLines = 6;
   static const double titleFontSize = 16.0;
@@ -33,7 +42,7 @@ class AppConstants {
   static const double badgeBorderRadius = 4.0;
   static const double badgeIconSize = 11.0;
   static const double badgeIconGap = 4.0;
-  static const double badgeFontSize = 11.0;
+  static const double badgeFontSize = captionFontSize;
   static const double badgeLetterSpacing = 0.0;
   static const double badgeLineHeight = 1.1;
   static const double tagWrapSpacing = 8.0;
@@ -57,7 +66,7 @@ class AppConstants {
   static const double editChipActionExtra = 2.0;
   static const int editChipMaxRows = 2;
   static const double editSuggestionChipRadius = 12.0;
-  static const double editSuggestionChipFontSize = 12.0;
+  static const double editSuggestionChipFontSize = captionFontSize;
   static const double editSuggestionChipHorizontalPadding = 10.0;
   static const double editSuggestionChipVerticalPadding = 6.0;
   static const double editSheetMinBodyHeight = 340.0;
@@ -99,15 +108,31 @@ class FluidGeometry {
 
   // Core Heights
   double get headerHeight => AppConstants.headerHeight * scale;
+  double get sectionHeaderHorizontalPadding => AppConstants.sectionHeaderHorizontalPadding * scale;
   double get baseCardHeight => AppConstants.baseCardHeight * scale;
   double get attributeRowHeight => AppConstants.attributeRowHeight * scale;
   double get nameWrapHeightStep => AppConstants.nameWrapHeightStep * scale;
+  double get cardTopPadding => AppConstants.cardTopPadding * scale;
+  double get titleBadgeGap => AppConstants.titleBadgeGap * scale;
+
+  double titleTextHeight(int nWrap) =>
+      (AppConstants.titleFontSize * AppConstants.titleLineHeight * scale) + (nWrap * nameWrapHeightStep);
+
+  double titleRowHeight(int nWrap) {
+    final textHeight = titleTextHeight(nWrap);
+    return textHeight > iconSize ? textHeight : iconSize;
+  }
+
+  /// Space above the name, the name row, and the short gap before the shop or category pill.
+  double itemNameBandHeight(int nWrap) => cardTopPadding + titleRowHeight(nWrap) + titleBadgeGap;
 
   // Layout Blocks & Margins
   double get horizontalPadding => AppConstants.horizontalPadding * scale;
   double get leadingBlockWidth => AppConstants.leadingBlockWidth * scale;
   double get trailingBlockWidth => AppConstants.trailingBlockWidth * scale;
   double get interElementGap => AppConstants.interElementGap * scale;
+  double get checkSlotWidth => AppConstants.checkSlotWidth * scale;
+  double get checkTitleGap => AppConstants.checkTitleGap * scale;
 
   // Badges & Icons
   double get badgeHeight => AppConstants.badgeHeight * scale;
@@ -120,16 +145,15 @@ class FluidGeometry {
   double titleAvailableWidth(double viewportWidth) {
     return viewportWidth -
         (horizontalPadding * 2) -
-        leadingBlockWidth -
-        (interElementGap * 2) -
-        trailingBlockWidth;
+        checkSlotWidth -
+        checkTitleGap;
   }
 
   double tagAvailableWidth(double viewportWidth) {
     return viewportWidth -
         (horizontalPadding * 2) -
-        leadingBlockWidth -
-        interElementGap;
+        checkSlotWidth -
+        checkTitleGap;
   }
 }
 

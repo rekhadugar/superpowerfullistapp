@@ -18,3 +18,8 @@
 - List rows, trip rows, the store picker, and the pinned section title are their own widgets.
 - Edit-sheet fields and chips are `EditFloatingField`, `EditChoiceChip`, and `EditSuggestionChip`. Their sizes live on `AppConstants`, including the chip width the row measurer uses.
 - Quick add and the edit sheet suggest a name when the typed word is a prefix or one or two edits away, and the first letter matches. `mlik` suggests Milk. `ilk` does not.
+- Checking an item off keeps a history line on that same record. Quick add can put the checked item back on the list, and a name that is already on the list scrolls to the existing row.
+- The checkbox in front of a list item is a circle, and the space around it is narrower so more of the name fits on the line.
+- Screen titles, row names, sentences, and captions use the same size and weight on every screen, in light and dark.
+- List section headings match Shop Mode: small blue uppercase labels near the left edge.
+- The space between an item name and its store or category pill is shorter.

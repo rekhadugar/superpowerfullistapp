@@ -12,6 +12,7 @@ import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../widgets/action_toast.dart';
 import '../widgets/fluid_edit_sheet.dart';
+import '../widgets/section_header.dart';
 import '../widgets/shopping_item_tile.dart';
 import '../widgets/shopping_store_picker.dart';
 import 'completed_items_screen.dart';
@@ -62,6 +63,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
       ..sort((a, b) => compareByAislePath(a, b, aislePath));
 
     final isBatchMode = listProvider.selectedItemIds.isNotEmpty;
+    final headerHeight = FluidGeometry(MediaQuery.textScalerOf(context).scale(1.0)).headerHeight;
 
     return Stack(
       children: [
@@ -78,7 +80,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
             ),
             title: Text(
               '${listProvider.selectedItemIds.length} Selected',
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: theme.textTheme.titleLarge,
             ),
             actions: [
               IconButton(
@@ -105,13 +107,13 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                   }
                 },
                 itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-                  const PopupMenuItem<String>(
+                  PopupMenuItem<String>(
                     value: 'delete',
                     child: Row(
                       children: [
-                        Icon(Icons.delete_outline, color: AppColors.destructiveAction, size: 20),
-                        SizedBox(width: 12),
-                        Text('Delete Selected', style: TextStyle(color: AppColors.destructiveAction, fontWeight: FontWeight.bold)),
+                        const Icon(Icons.delete_outline, color: AppColors.destructiveAction, size: 20),
+                        const SizedBox(width: 12),
+                        Text('Delete Selected', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.destructiveAction)),
                       ],
                     ),
                   ),
@@ -129,7 +131,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                   trip.setShoppingStore(null);
                 }
             ),
-            title: Text(trip.activeShoppingStore!, style: const TextStyle(fontWeight: FontWeight.bold)),
+            title: Text(trip.activeShoppingStore!, style: theme.textTheme.titleLarge),
           ),
           body: Stack(
             children: [
@@ -141,9 +143,9 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                       sliver: SliverList(
                         delegate: SliverChildListDelegate([
                           if (result.mainItemsByCategory.isEmpty && result.alsoAvailableByCategory.isEmpty)
-                            const Padding(
-                              padding: EdgeInsets.all(32.0),
-                              child: Center(child: Text('You have collected all items for this store! 🎉', textAlign: TextAlign.center, style: TextStyle(fontSize: 18))),
+                            Padding(
+                              padding: const EdgeInsets.all(32.0),
+                              child: Center(child: Text('You have collected all items for this store! 🎉', textAlign: TextAlign.center, style: theme.textTheme.bodyMedium)),
                             ),
                         ]),
                       ),
@@ -157,7 +159,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                         slivers: [
                           SliverPersistentHeader(
                             pinned: true,
-                            delegate: _CategoryHeaderDelegate(category, theme.scaffoldBackgroundColor),
+                            delegate: _CategoryHeaderDelegate(category, headerHeight),
                           ),
                           SliverList(
                             delegate: SliverChildListDelegate([
@@ -172,7 +174,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade300)),
                                       clipBehavior: Clip.antiAlias,
                                       child: ExpansionTile(
-                                        title: Text('Also available here (${alsoAvailable.length})', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                                        title: Text('Also available here (${alsoAvailable.length})', style: theme.textTheme.titleMedium),
                                         children: alsoAvailable.map((item) => ShoppingItemTile(item: item, activeStore: trip.activeShoppingStore!, trip: trip, lists: listProvider)).toList(),
                                       ),
                                     ),
@@ -197,14 +199,14 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                                 child: ExpansionTile(
                                   iconColor: AppColors.primaryAction,
                                   collapsedIconColor: theme.textTheme.bodyMedium?.color,
-                                  title: const Text('All Other Shopping Items', style: TextStyle(fontWeight: FontWeight.bold)),
-                                  subtitle: const Text('From different aisles or stores', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                                  title: Text('All Other Shopping Items', style: theme.textTheme.titleMedium),
+                                  subtitle: Text('From different aisles or stores', style: theme.textTheme.labelSmall),
                                   children: orphanedCategories.expand((category) {
                                     final items = result.alsoAvailableByCategory[category] ?? [];
                                     return [
                                       Padding(
                                         padding: const EdgeInsets.only(top: 16.0, bottom: 4.0, left: 8.0),
-                                        child: Align(alignment: Alignment.centerLeft, child: Text(category.toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.0))),
+                                        child: Align(alignment: Alignment.centerLeft, child: Text(category.toUpperCase(), style: theme.textTheme.labelSmall)),
                                       ),
                                       ...items.map((item) => ShoppingItemTile(item: item, activeStore: trip.activeShoppingStore!, trip: trip, lists: listProvider))
                                     ];
@@ -226,7 +228,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                                 child: ExpansionTile(
                                   iconColor: Colors.grey,
                                   collapsedIconColor: Colors.grey,
-                                  title: Text('Hidden from this store (${result.excludedItems.length})', style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
+                                  title: Text('Hidden from this store (${result.excludedItems.length})', style: theme.textTheme.titleMedium?.copyWith(color: theme.textTheme.bodyMedium?.color)),
                                   children: result.excludedItems.map((item) => Opacity(opacity: 0.5, child: ShoppingItemTile(item: item, activeStore: trip.activeShoppingStore!, trip: trip, lists: listProvider, isHidden: true))).toList(),
                                 ),
                               ),
@@ -281,7 +283,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                               if (hasHidden)
                                 TextButton.icon(
                                   icon: Icon(Icons.visibility, color: theme.colorScheme.onInverseSurface),
-                                  label: Text('Unhide', style: TextStyle(color: theme.colorScheme.onInverseSurface, fontWeight: FontWeight.bold)),
+                                  label: Text('Unhide', style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.onInverseSurface)),
                                   onPressed: () {
                                     final hiddenIds = selectedItems.where((i) => i.excludedLocations.map((e)=>e.toLowerCase()).contains(storeLower)).map((i) => i.id).toList();
                                     trip.unbanishShoppingItems(hiddenIds);
@@ -291,7 +293,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                               if (hasActive)
                                 TextButton.icon(
                                   icon: Icon(Icons.visibility_off, color: theme.colorScheme.onInverseSurface),
-                                  label: Text('Hide', style: TextStyle(color: theme.colorScheme.onInverseSurface, fontWeight: FontWeight.bold)),
+                                  label: Text('Hide', style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.onInverseSurface)),
                                   onPressed: () {
                                     final activeIds = selectedItems.where((i) => !i.excludedLocations.map((e)=>e.toLowerCase()).contains(storeLower)).map((i) => i.id).toList();
                                     trip.banishShoppingItems(activeIds);
@@ -301,7 +303,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                               if (hasActive)
                                 TextButton.icon(
                                   icon: const Icon(Icons.check_circle_outline, color: AppColors.primaryAction),
-                                  label: const Text('Check', style: TextStyle(color: AppColors.primaryAction, fontWeight: FontWeight.bold)),
+                                  label: Text('Check', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.primaryAction)),
                                   onPressed: () {
                                     final activeIds = selectedItems.where((i) => !i.excludedLocations.map((e)=>e.toLowerCase()).contains(storeLower)).map((i) => i.id).toList();
                                     trip.toggleShoppingItemsCompletion(activeIds);
@@ -327,27 +329,19 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
 
 class _CategoryHeaderDelegate extends SliverPersistentHeaderDelegate {
   final String title;
-  final Color backgroundColor;
+  final double height;
 
-  _CategoryHeaderDelegate(this.title, this.backgroundColor);
+  _CategoryHeaderDelegate(this.title, this.height);
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
-    return Container(
-      color: backgroundColor,
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
-      alignment: Alignment.bottomLeft,
-      child: Text(
-        title.toUpperCase(),
-        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primaryAction.withValues(alpha: 0.8), letterSpacing: 1.2),
-      ),
-    );
+    return SectionHeader(title: title);
   }
 
   @override
-  double get maxExtent => 50.0;
+  double get maxExtent => height;
   @override
-  double get minExtent => 50.0;
+  double get minExtent => height;
   @override
-  bool shouldRebuild(covariant _CategoryHeaderDelegate oldDelegate) => oldDelegate.title != title;
+  bool shouldRebuild(covariant _CategoryHeaderDelegate oldDelegate) => oldDelegate.title != title || oldDelegate.height != height;
 }

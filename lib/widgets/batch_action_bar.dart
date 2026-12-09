@@ -43,24 +43,24 @@ class BatchActionBar extends StatelessWidget {
               children: [
                 Text(
                   isCopy ? 'Copy to List...' : 'Move to List...',
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 8),
                 Text(
                   'Showing your other $currentTypeName lists.',
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 16),
 
                 // 2. Handle edge case where user only has 1 list total
                 if (availableLists.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 32.0),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 32.0),
                     child: Center(
                       child: Text(
                         'No other lists available.\nCreate a new list first!',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 16, color: Colors.grey),
+                        style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     ),
                   )
@@ -121,26 +121,29 @@ class BatchActionBar extends StatelessWidget {
               if (isCompletedScreen) ...[
                 TextButton.icon(
                   icon: Icon(Icons.restore, color: theme.colorScheme.onInverseSurface),
-                  label: Text('Restore', style: TextStyle(color: theme.colorScheme.onInverseSurface, fontWeight: FontWeight.bold)),
+                  label: Text('Restore', style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.onInverseSurface)),
                   onPressed: () {
-                    provider.restoreItems(provider.selectedItemIds.toList());
+                    final ids = provider.selectedItemIds.toList();
+                    for (final id in ids) {
+                      provider.reactivateFromHistory(id);
+                    }
                     provider.clearSelection();
                   },
                 ),
               ] else ...[
                 TextButton.icon(
                   icon: const Icon(Icons.check_circle_outline, color: AppColors.primaryAction),
-                  label: const Text('Check', style: TextStyle(color: AppColors.primaryAction, fontWeight: FontWeight.bold)),
+                  label: Text('Check', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.primaryAction)),
                   onPressed: () => provider.checkSelectedItems(),
                 ),
                 TextButton.icon(
                   icon: Icon(Icons.drive_file_move_outline, color: theme.colorScheme.onInverseSurface),
-                  label: Text('Move', style: TextStyle(color: theme.colorScheme.onInverseSurface, fontWeight: FontWeight.bold)),
+                  label: Text('Move', style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.onInverseSurface)),
                   onPressed: () => _showTargetListSelector(context, false),
                 ),
                 TextButton.icon(
                   icon: Icon(Icons.copy_rounded, color: theme.colorScheme.onInverseSurface),
-                  label: Text('Copy', style: TextStyle(color: theme.colorScheme.onInverseSurface, fontWeight: FontWeight.bold)),
+                  label: Text('Copy', style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.onInverseSurface)),
                   onPressed: () => _showTargetListSelector(context, true),
                 ),
               ],

@@ -26,7 +26,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('$feature is coming in a future update!', style: const TextStyle(fontWeight: FontWeight.bold)),
+        content: Text('$feature is coming in a future update!', style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Colors.white)),
         backgroundColor: AppColors.primaryAction,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -93,7 +93,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 ),
                                 Text(
                                   listName,
-                                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                                  style: theme.textTheme.titleMedium,
                                 ),
                               ],
                             ),
@@ -169,7 +169,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         automaticallyImplyLeading: false,
         title: Text(
           'Settings',
-          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+          style: theme.textTheme.titleMedium,
         ),
         centerTitle: true,
       ),
@@ -275,7 +275,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 Text(
                   'Listicle',
-                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: theme.hintColor),
+                  style: theme.textTheme.titleMedium?.copyWith(color: theme.hintColor),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -295,10 +295,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       padding: const EdgeInsets.only(left: 16, bottom: 8),
       child: Text(
         title,
-        style: theme.textTheme.labelMedium?.copyWith(
-          fontWeight: FontWeight.bold,
+        style: theme.textTheme.labelSmall?.copyWith(
           color: theme.hintColor.withValues(alpha: 0.8),
-          letterSpacing: 0.5,
         ),
       ),
     );
@@ -345,7 +343,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: photoUrl == null
                   ? Text(
                 initial,
-                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.primaryAction),
+                style: theme.textTheme.titleLarge?.copyWith(color: AppColors.primaryAction),
               )
                   : null,
             ),
@@ -356,7 +354,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 children: [
                   Text(
                     displayName,
-                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                    style: theme.textTheme.titleMedium,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -391,8 +389,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Expanded(
               child: Text(
                 title,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.w500,
+                style: theme.textTheme.titleMedium?.copyWith(
                   color: itemColor,
                 ),
               ),
@@ -421,9 +418,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Expanded(
             child: Text(
               title,
-              style: theme.textTheme.bodyLarge?.copyWith(
-                fontWeight: FontWeight.w500,
-              ),
+              style: theme.textTheme.titleMedium,
             ),
           ),
           Switch(

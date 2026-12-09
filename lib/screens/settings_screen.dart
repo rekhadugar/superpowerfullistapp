@@ -20,13 +20,15 @@ class SettingsScreen extends StatelessWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => Padding(
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        return Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, top: 24, left: 24, right: 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('New Custom Type', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            Text('New Custom Type', style: theme.textTheme.titleLarge),
             const SizedBox(height: 16),
             TextField(controller: nameCtrl, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Type Name (e.g., Wine Collection)', border: OutlineInputBorder())),
             const SizedBox(height: 16),
@@ -44,13 +46,14 @@ class SettingsScreen extends StatelessWidget {
                     Navigator.pop(ctx);
                   }
                 },
-                child: const Text('Create Type', style: TextStyle(color: Colors.white)),
+                child: Text('Create Type', style: theme.textTheme.titleMedium?.copyWith(color: Colors.white)),
               ),
             ),
             const SizedBox(height: 24),
           ],
         ),
-      ),
+      );
+      },
     );
   }
 
@@ -76,7 +79,7 @@ class SettingsScreen extends StatelessWidget {
           icon: Icon(Icons.arrow_back_ios_new_rounded, color: theme.textTheme.titleMedium?.color),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text('Organize Lists', style: theme.textTheme.titleMedium?.copyWith(fontSize: 20, fontWeight: FontWeight.w700)),
+        title: Text('Organize Lists', style: theme.textTheme.titleLarge),
       ),
       body: visibleTypes.isEmpty
           ? const Center(child: Text('You have no active lists.'))
@@ -86,7 +89,7 @@ class SettingsScreen extends StatelessWidget {
           final type = visibleTypes[index];
           return ListTile(
             leading: Icon(IconData(type.iconCodePoint, fontFamily: 'MaterialIcons'), color: AppColors.primaryAction),
-            title: Text(type.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+            title: Text(type.name, style: theme.textTheme.titleMedium),
             subtitle: Text('Manage ${type.axis1Label} & ${type.axis2Label}'),
 
             trailing: type.isSystem
@@ -97,7 +100,7 @@ class SettingsScreen extends StatelessWidget {
                 showDialog(
                   context: context,
                   builder: (ctx) => AlertDialog(
-                    title: const Text('Delete Custom Type?'),
+                    title: Text('Delete Custom Type?', style: Theme.of(ctx).textTheme.titleLarge),
                     content: Text('This will permanently delete the "${type.name}" taxonomy. ALL lists and items using this type will be wiped from your device. This cannot be undone.'),
                     actions: [
                       TextButton(
@@ -111,7 +114,7 @@ class SettingsScreen extends StatelessWidget {
                           await context.read<MacroListProvider>().deleteAllListsOfType(type.id);
                           context.read<SettingsProvider>().deleteCustomType(type.id);
                         },
-                        child: const Text('Delete Everything', style: TextStyle(color: Colors.white)),
+                        child: Text('Delete Everything', style: Theme.of(ctx).textTheme.titleMedium?.copyWith(color: Colors.white)),
                       ),
                     ],
                   ),
@@ -127,7 +130,7 @@ class SettingsScreen extends StatelessWidget {
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: AppColors.primaryAction,
         icon: const Icon(Icons.add, color: Colors.white),
-        label: const Text('Custom Type', style: TextStyle(color: Colors.white)),
+        label: Text('Custom Type', style: theme.textTheme.titleMedium?.copyWith(color: Colors.white)),
         onPressed: () => _showCreateCustomTypeSheet(context),
       ),
     );

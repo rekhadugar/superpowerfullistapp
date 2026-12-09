@@ -340,7 +340,7 @@ class _SwipeActionWrapperState extends State<SwipeActionWrapper> with TickerProv
                                 child: Text(
                                   // DYNAMIC LABEL
                                     widget.isCompletedScreen ? 'Restore' : 'Check Out',
-                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16.0)
+                                    style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Colors.white)
                                 ),
                               ),
                             ],
@@ -436,12 +436,7 @@ class _SwipeActionWrapperState extends State<SwipeActionWrapper> with TickerProv
                                         child: Center(
                                           child: Text(
                                             widget.menuLabel, // FIXED: Dynamic Label
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 14.0,
-                                              letterSpacing: 0.5,
-                                            ),
+                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                           ),

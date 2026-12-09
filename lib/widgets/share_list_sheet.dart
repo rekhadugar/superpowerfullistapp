@@ -128,7 +128,7 @@ class _ShareListSheetState extends State<ShareListSheet> {
             children: [
               Text(
                 'Share List',
-                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                style: theme.textTheme.titleLarge,
               ),
               IconButton(
                 icon: const Icon(Icons.close),
@@ -139,7 +139,7 @@ class _ShareListSheetState extends State<ShareListSheet> {
           const SizedBox(height: 8),
           Text(
             'Invite someone to edit "${widget.targetList.name}" with you.',
-            style: theme.textTheme.bodyMedium?.copyWith(color: Colors.grey.shade600),
+            style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 24),
 
@@ -170,9 +170,9 @@ class _ShareListSheetState extends State<ShareListSheet> {
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: Colors.orange.shade200),
               ),
-              child: const Text(
+              child: Text(
                 'User not found. They might not have an account yet!',
-                style: TextStyle(color: Colors.deepOrange),
+                style: theme.textTheme.bodyMedium?.copyWith(color: Colors.deepOrange),
               ),
             ),
             const SizedBox(height: 16),
@@ -195,7 +195,7 @@ class _ShareListSheetState extends State<ShareListSheet> {
                 backgroundColor: AppColors.primaryAction,
                 foregroundColor: Colors.white,
               ),
-              child: const Text('Send Invite', style: TextStyle(fontWeight: FontWeight.bold)),
+              child: Text('Send Invite', style: theme.textTheme.titleMedium?.copyWith(color: Colors.white)),
             ),
         ],
       ),

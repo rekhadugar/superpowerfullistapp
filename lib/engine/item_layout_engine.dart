@@ -36,6 +36,7 @@ class ItemLayoutEngine {
         style: const TextStyle(
           fontSize: AppConstants.titleFontSize,
           height: AppConstants.titleLineHeight,
+          fontWeight: FontWeight.w600,
         ),
       ),
       textDirection: TextDirection.ltr,

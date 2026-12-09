@@ -11,6 +11,10 @@
 - List and Shop Mode measure title and tag rows through `ItemLayoutEngine`, using `AppConstants` and `FluidGeometry`.
 - A shopping trip lives in `ShoppingProvider`. The open list refreshes only when a trip edit belongs to that list.
 - Quick add and the edit sheet suggest a misspelled name through `SuggestionRanker`.
+- A checked item stays one record. Its check-offs stay on the completed screen, and quick add can put that same record back on the open list.
+- Screen titles, row names, sentences, and captions share one size and weight from `AppTheme`, in light and dark.
+- List section headings use the same blue caption style and left inset as a shop aisle heading.
+- An item name sits closer to its store or category pill. The scroll cache uses that shorter name band.
 
 ## Active
 

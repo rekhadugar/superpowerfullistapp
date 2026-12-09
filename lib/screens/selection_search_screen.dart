@@ -86,14 +86,14 @@ class _SelectionSearchScreenState extends State<SelectionSearchScreen> {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Text(widget.title),
+        title: Text(widget.title, style: theme.textTheme.titleLarge),
         backgroundColor: theme.cardColor,
         elevation: 0,
         actions: [
           if (widget.isMultiSelect)
             TextButton(
               onPressed: () => Navigator.pop(context, _localSelections),
-              child: const Text('Done', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              child: Text('Done', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.primaryAction)),
             )
         ],
       ),
@@ -140,7 +140,7 @@ class _SelectionSearchScreenState extends State<SelectionSearchScreen> {
                       ),
                       child: const Icon(Icons.add, color: AppColors.primaryAction, size: 20),
                     ),
-                    title: Text('Create "$_searchQuery"', style: const TextStyle(color: AppColors.primaryAction, fontWeight: FontWeight.bold)),
+                    title: Text('Create "$_searchQuery"', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.primaryAction)),
                     onTap: _createNew,
                   );
                 }

@@ -46,9 +46,7 @@ class EditFloatingField extends StatelessWidget {
                   left: 0.0,
                   child: Text(
                     label,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontSize: isActive ? 11.0 : 16.0,
-                      fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+                    style: (isActive ? theme.textTheme.labelSmall : theme.textTheme.titleMedium)?.copyWith(
                       color: theme.hintColor.withValues(alpha: isActive ? 0.8 : 0.4),
                     ),
                   ),
@@ -62,7 +60,7 @@ class EditFloatingField extends StatelessWidget {
                     focusNode: focusNode,
                     keyboardType: keyboardType,
                     textAlign: TextAlign.left,
-                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                    style: theme.textTheme.titleMedium,
                     decoration: const InputDecoration(
                       isDense: true,
                       contentPadding: EdgeInsets.zero,
@@ -118,9 +116,8 @@ class EditChoiceChip extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: theme.textTheme.bodyMedium?.copyWith(
+          style: theme.textTheme.labelSmall?.copyWith(
             color: (isSelected || isFlashing) ? Colors.white : (isAction ? AppColors.primaryAction : theme.textTheme.bodyMedium?.color),
-            fontWeight: FontWeight.bold,
           ),
         ),
       ),
@@ -152,11 +149,7 @@ class EditSuggestionChip extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: AppColors.primaryAction,
-            fontWeight: FontWeight.bold,
-            fontSize: AppConstants.editSuggestionChipFontSize,
-          ),
+          style: theme.textTheme.labelSmall?.copyWith(color: AppColors.primaryAction),
         ),
       ),
     );

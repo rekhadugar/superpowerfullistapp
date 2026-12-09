@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../engine/completion_history.dart';
 import '../engine/sticky_header_engine.dart';
 import '../models/list_item.dart';
 import '../providers/list_provider.dart';
@@ -102,7 +103,7 @@ class _CompletedItemsScreenState extends State<CompletedItemsScreen> {
           ),
           title: Text(
             'Completed Items',
-            style: theme.textTheme.titleMedium?.copyWith(fontSize: 20, fontWeight: FontWeight.w700),
+            style: theme.textTheme.titleLarge,
           ),
         ),
         body: Stack(
@@ -148,6 +149,52 @@ class _CompletedItemsScreenState extends State<CompletedItemsScreen> {
 
                       if (item is String) {
                         return Container(key: ValueKey('header_$item'), child: SectionHeader(title: item));
+                      }
+
+                      if (item is CheckedHistoryEntry) {
+                        final entry = item;
+                        final row = entry.item;
+                        return ListItemEntry(
+                          key: ValueKey('swipe_completed_${entry.event.id}'),
+                          item: row,
+                          swipeKey: 'swipe_completed_${entry.event.id}',
+                          isCompletedScreen: true,
+                          sortMode: listProvider.currentSortMode,
+                          isHighlighted: listProvider.flashItemId == row.id,
+                          isBatchMode: listProvider.isBatchModeActive,
+                          isSelected: listProvider.selectedItemIds.contains(row.id),
+                          isEditing: listProvider.editItemId == row.id,
+                          onCheck: () {
+                            listProvider.reactivateFromHistory(row.id);
+                            ActionToast.show(context, '${row.title} added back', () => listProvider.completeWithoutHistory(row.id));
+                          },
+                          onOpen: () {
+                            if (listProvider.openSwipeItemId.value != null) {
+                              listProvider.openSwipeItemId.value = null;
+                            } else if (listProvider.isBatchModeActive) {
+                              context.read<ListProvider>().toggleSelection(row.id);
+                            } else if (listProvider.editItemId == row.id) {
+                              context.read<ListProvider>().setEditItem(null);
+                            } else {
+                              context.read<ListProvider>().setEditItem(row.id);
+                            }
+                          },
+                          onToggleSelection: () => context.read<ListProvider>().toggleSelection(row.id),
+                          onEdit: () {
+                            listProvider.clearAllInteractions();
+                            listProvider.setEditItem(row.id);
+                            listProvider.setFullEditRequest(true);
+                          },
+                          onDelete: () {
+                            final removal = listProvider.deleteHistoryLine(entry.event.id);
+                            if (removal == null) return;
+                            ActionToast.show(
+                              context,
+                              '${row.title} removed from history',
+                              () => listProvider.undoDeleteHistoryLine(removal),
+                            );
+                          },
+                        );
                       }
 
                       if (item is ListItem) {

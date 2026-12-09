@@ -13,13 +13,13 @@ class ShoppingStorePicker extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(title: const Text('Shopping Mode'), backgroundColor: theme.cardColor, elevation: 0),
+      appBar: AppBar(title: Text('Shopping Mode', style: theme.textTheme.titleLarge), backgroundColor: theme.cardColor, elevation: 0),
       body: shops.isEmpty
-          ? const Center(child: Text('No active shopping items found.'))
+          ? Center(child: Text('No active shopping items found.', style: theme.textTheme.bodyMedium))
           : ListView(
               padding: const EdgeInsets.all(24.0),
               children: [
-                const Text('Where are you shopping?', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                Text('Where are you shopping?', style: theme.textTheme.titleLarge),
                 const SizedBox(height: 24),
                 ...shops.map((shop) => Padding(
                       padding: const EdgeInsets.only(bottom: 12.0),
@@ -32,7 +32,7 @@ class ShoppingStorePicker extends StatelessWidget {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                         ),
                         onPressed: () => onStore(shop),
-                        child: Text(shop, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        child: Text(shop, style: theme.textTheme.titleMedium),
                       ),
                     )),
               ],

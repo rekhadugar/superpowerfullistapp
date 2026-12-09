@@ -66,17 +66,13 @@ class _SignInScreenState extends State<SignInScreen> {
               Text(
                 'Welcome to Listicle',
                 textAlign: TextAlign.center,
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: theme.textTheme.titleLarge,
               ),
               const SizedBox(height: 12),
               Text(
                 'Your perfectly synced, fluid lists.',
                 textAlign: TextAlign.center,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: Colors.grey.shade600,
-                ),
+                style: theme.textTheme.bodyMedium,
               ),
 
               const Spacer(),
@@ -86,7 +82,7 @@ class _SignInScreenState extends State<SignInScreen> {
               else ...[
                 ElevatedButton.icon(
                   icon: const Icon(Icons.g_mobiledata_rounded, size: 32),
-                  label: const Text('Continue with Google', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  label: Text('Continue with Google', style: theme.textTheme.titleMedium?.copyWith(color: Colors.white)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primaryAction,
                     foregroundColor: Colors.white,
@@ -101,9 +97,9 @@ class _SignInScreenState extends State<SignInScreen> {
                   style: TextButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16.0),
                   ),
-                  child: const Text(
+                  child: Text(
                     'Continue as Guest',
-                    style: TextStyle(fontSize: 16, color: Colors.grey, fontWeight: FontWeight.bold),
+                    style: theme.textTheme.titleMedium?.copyWith(color: theme.textTheme.bodyMedium?.color),
                   ),
                 ),
               ],

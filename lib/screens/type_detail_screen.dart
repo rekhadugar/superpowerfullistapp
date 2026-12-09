@@ -2,8 +2,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../engine/completion_history.dart';
 import '../models/app_list_type.dart';
-import '../models/list_item.dart';
 import '../models/macro_list.dart';
 import '../models/settings_models.dart';
 import '../providers/list_provider.dart';
@@ -54,9 +54,9 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
           existingA2.add(item.category);
         }
         for (var item in listProvider.checkedDisplayList) {
-          if (item is ListItem) {
-            existingA1.add(item.type);
-            existingA2.add(item.category);
+          if (item is CheckedHistoryEntry) {
+            existingA1.add(item.item.type);
+            existingA2.add(item.item.category);
           }
         }
 
@@ -139,7 +139,7 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Edit List', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            Text('Edit List', style: Theme.of(ctx).textTheme.titleLarge),
             const SizedBox(height: 16),
             TextField(controller: nameCtrl, autofocus: true, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'List Name', border: OutlineInputBorder())),
             const SizedBox(height: 24),
@@ -156,7 +156,7 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
                         Navigator.pop(ctx);
                       }
                     },
-                    child: const Text('Save', style: TextStyle(color: Colors.white)),
+                    child: Text('Save', style: Theme.of(ctx).textTheme.titleMedium?.copyWith(color: Colors.white)),
                   ),
                 ),
               ],
@@ -202,7 +202,7 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(isEditing ? 'Edit $label' : 'New $label', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            Text(isEditing ? 'Edit $label' : 'New $label', style: Theme.of(ctx).textTheme.titleLarge),
             const SizedBox(height: 16),
             TextField(controller: nameCtrl, autofocus: true, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Name', border: OutlineInputBorder())),
             const SizedBox(height: 16),
@@ -225,7 +225,7 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
                         Navigator.pop(ctx);
                       }
                     },
-                    child: Text(isEditing ? 'Save' : 'Create', style: const TextStyle(color: Colors.white)),
+                    child: Text(isEditing ? 'Save' : 'Create', style: Theme.of(ctx).textTheme.titleMedium?.copyWith(color: Colors.white)),
                   ),
                 ),
               ],
@@ -271,7 +271,7 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
           icon: const Icon(Icons.close, color: Colors.white),
           onPressed: () => setState(() => _selectedIds.clear()),
         ),
-        title: Text('${_selectedIds.length} Selected', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+        title: Text('${_selectedIds.length} Selected', style: theme.textTheme.titleLarge?.copyWith(color: Colors.white)),
         actions: [
           IconButton(
             icon: const Icon(Icons.delete_outline, color: Colors.white),
@@ -289,7 +289,7 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
             Navigator.pop(context);
           },
         ),
-        title: Text(widget.listType.name, style: theme.textTheme.titleMedium?.copyWith(fontSize: 20, fontWeight: FontWeight.w700)),
+        title: Text(widget.listType.name, style: theme.textTheme.titleLarge),
         bottom: TabBar(
           controller: _tabController,
           labelColor: AppColors.primaryAction,
@@ -328,7 +328,7 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
                   tileColor: theme.cardColor,
                   selected: isSelected,
                   selectedTileColor: AppColors.primaryAction.withValues(alpha: 0.1),
-                  title: Text(list.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  title: Text(list.name, style: theme.textTheme.titleMedium),
                   leading: isBatchMode
                       ? Checkbox(value: isSelected, activeColor: AppColors.primaryAction, onChanged: (_) => _toggleSelection(list.id))
                       : const Icon(Icons.list, color: Colors.grey),
@@ -430,7 +430,7 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
       tileColor: theme.cardColor,
       selected: isSelected,
       selectedTileColor: AppColors.primaryAction.withValues(alpha: 0.1),
-      title: Text(group.name, style: TextStyle(fontWeight: group.isLocked ? FontWeight.bold : FontWeight.normal)),
+      title: Text(group.name, style: theme.textTheme.titleMedium),
       subtitle: group.subtitle.isNotEmpty ? Text(group.subtitle) : null,
       leading: group.isLocked
           ? const Icon(Icons.lock_outline, color: Colors.grey)

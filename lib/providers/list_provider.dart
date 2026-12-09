@@ -6,12 +6,17 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/mock_global_dictionary.dart';
+import '../engine/completion_history.dart';
 import '../engine/item_layout_engine.dart';
+import '../engine/item_reuse.dart';
+import '../engine/item_variant.dart';
 import '../engine/pending_items.dart';
+import '../engine/quick_add_merge.dart';
 import '../engine/reorder_engine.dart';
 import '../engine/sort_mode_engine.dart';
 import '../engine/sticky_header_engine.dart';
 import '../engine/suggestion_ranker.dart';
+import '../models/completion_event.dart';
 import '../models/list_item.dart';
 import '../services/active_item_count.dart';
 import '../services/auth_service.dart';
@@ -149,6 +154,10 @@ class ListProvider extends ChangeNotifier {
       final repaired = normalizeItemOrders(merged);
       _items = repaired ?? merged;
       if (repaired != null) _persistOrderRepairs(incoming, repaired);
+      final backfilled = itemsWithBackfilledLog(_items);
+      final changedLogs = completionLogsChanged(_items, backfilled);
+      _items = backfilled;
+      if (changedLogs.isNotEmpty) _persistCompletionLogs(changedLogs);
 
       // FIXED: Force the geometry engine to allocate vertical space for tags
       // on all incoming network items before building the UI.
@@ -427,36 +436,32 @@ class ListProvider extends ChangeNotifier {
     final safeType = type.trim().isEmpty ? "Any" : type.trim();
     final safeCategory = category.trim().isEmpty ? "Everything Else" : category.trim();
     final sortedNewTags = List<String>.from(attributes)..sort();
-    final newTagString = sortedNewTags.join(",");
 
-    final exactMatchIndex = _items.indexWhere((item) {
-      if (item.isDeleted || item.isCompleted) return false;
-      if (item.title.trim().toLowerCase() != title.trim().toLowerCase()) return false;
-      if (item.category != safeCategory) return false;
-      if (item.type != safeType) return false;
-      final itemTags = List<String>.from(item.attributeRows)..sort();
-      return itemTags.join(",") == newTagString;
-    });
-
-    // FIXED: Synced with the shared collection path
     final listRef = FirebaseFirestore.instance
         .collection('lists')
         .doc(_currentListId)
         .collection('items');
 
-    if (exactMatchIndex != -1) {
-      final existingItem = _items[exactMatchIndex];
-      final quantity = (existingItem.quantity + newQty).clamp(0, 99);
-      _items[exactMatchIndex] = existingItem.copyWith(quantity: quantity, unit: newUnit);
-      _buildDisplayList();
-      notifyListeners();
-      listRef.doc(existingItem.id).update({
-        'quantity': quantity,
-        'unit': newUnit,
-      }).catchError((Object error) {
-        debugPrint('addItem quantity update failed: $error');
-      });
-      triggerSequentialFlash(existingItem.id);
+    final decision = decideItemReuse(
+      items: _items,
+      title: title,
+      category: safeCategory,
+      store: safeType,
+      tags: sortedNewTags,
+    );
+    if (decision.kind == ItemReuseKind.flash && decision.item != null) {
+      _flashItem(decision.item!.id);
+      return;
+    }
+    if (decision.kind == ItemReuseKind.reactivate && decision.item != null) {
+      final index = _items.indexWhere((item) => item.id == decision.item!.id);
+      if (index != -1) {
+        _items[index] = _items[index].copyWith(isCompleted: false, clearCompletedAt: true);
+        _buildDisplayList();
+        ActiveItemCount.adjust(_currentListId!, 1);
+        _writeHistory(_items[index]);
+        _flashItem(_items[index].id);
+      }
       return;
     }
 
@@ -509,20 +514,13 @@ class ListProvider extends ChangeNotifier {
 
     final index = _items.indexWhere((item) => item.id == id);
     if (index != -1) {
-      final isNowCompleted = !_items[index].isCompleted;
-
-      ActiveItemCount.adjust(_currentListId!, isNowCompleted ? -1 : 1);
-
-      // FIXED: Synced with the shared collection path
-      FirebaseFirestore.instance
-          .collection('lists')
-          .doc(_currentListId)
-          .collection('items')
-          .doc(id)
-          .update({
-        'isCompleted': isNowCompleted,
-        'completedAt': isNowCompleted ? DateTime.now().toIso8601String() : null,
-      });
+      final wasCompleted = _items[index].isCompleted;
+      _items[index] = wasCompleted ? _reopened(_items[index]) : _checkedOff(_items[index], DateTime.now());
+      ActiveItemCount.adjust(_currentListId!, wasCompleted ? 1 : -1);
+      _writeHistory(_items[index]);
+      _buildDisplayList();
+      _buildCheckedDisplayList();
+      notifyListeners();
     }
     return id;
   }
@@ -682,8 +680,82 @@ class ListProvider extends ChangeNotifier {
   }
 
   String _generateVariantKey(String title, String category, String store, List<String> tags) {
-    final sortedTags = List<String>.from(tags)..sort();
-    return '${title.toLowerCase().trim()}|${category.trim()}|${store.trim()}|${sortedTags.join(",")}';
+    return itemVariantKey(title: title, category: category, store: store, tags: tags);
+  }
+
+  List<SmartItem> personalSuggestionItems() => suggestionItemsFromList(_items);
+
+  ListItem? itemById(String id) {
+    final index = _items.indexWhere((item) => item.id == id);
+    if (index == -1) return null;
+    return _items[index];
+  }
+
+  Map<String, dynamic> _historyFields(ListItem item) {
+    return {
+      'isDeleted': item.isDeleted,
+      'isCompleted': item.isCompleted,
+      'completedAt': item.completedAt?.toIso8601String(),
+      'completionLog': item.completionLog.map((event) => event.toMap()).toList(),
+    };
+  }
+
+  void _writeHistory(ListItem item) {
+    if (_currentListId == null) return;
+    FirebaseFirestore.instance
+        .collection('lists')
+        .doc(_currentListId)
+        .collection('items')
+        .doc(item.id)
+        .update(_historyFields(item))
+        .catchError((Object error) {
+      debugPrint('item history update failed: $error');
+    });
+  }
+
+  void _persistCompletionLogs(List<ListItem> items) {
+    if (_currentListId == null || items.isEmpty) return;
+    final batch = FirebaseFirestore.instance.batch();
+    final listRef = FirebaseFirestore.instance.collection('lists').doc(_currentListId).collection('items');
+    for (final item in items) {
+      batch.update(listRef.doc(item.id), {
+        'completionLog': item.completionLog.map((event) => event.toMap()).toList(),
+      });
+    }
+    batch.commit();
+  }
+
+  void _flashItem(String itemId) {
+    _flashItemId = itemId;
+    notifyListeners();
+    _flashTimer?.cancel();
+    _flashTimer = Timer(const Duration(seconds: 4), () {
+      if (_flashItemId == itemId) {
+        _flashItemId = null;
+        notifyListeners();
+      }
+    });
+  }
+
+  ListItem _checkedOff(ListItem item, DateTime now) {
+    return item.copyWith(
+      isCompleted: true,
+      completedAt: now,
+      completionLog: [...item.completionLog, completionFromItem(item, now)],
+    );
+  }
+
+  ListItem _reopened(ListItem item) {
+    final eventId = item.completedAt == null ? null : completionEventId(item.id, item.completedAt!);
+    final log = eventId == null
+        ? item.completionLog
+        : item.completionLog.where((event) => event.id != eventId).toList();
+    return item.copyWith(
+      isDeleted: false,
+      isCompleted: false,
+      clearCompletedAt: true,
+      completionLog: log,
+    );
   }
 
   bool isActiveVariant(String title, String category, String store, List<String> tags) {
@@ -804,13 +876,8 @@ class ListProvider extends ChangeNotifier {
 
     for (int i = 0; i < _items.length; i++) {
       if (!_items[i].isDeleted && !_items[i].isCompleted) {
-        final now = DateTime.now();
-        _items[i] = _items[i].copyWith(isCompleted: true, completedAt: now);
-
-        batch.update(listRef.doc(_items[i].id), {
-          'isCompleted': true,
-          'completedAt': now.toIso8601String(),
-        });
+        _items[i] = _checkedOff(_items[i], DateTime.now());
+        batch.update(listRef.doc(_items[i].id), _historyFields(_items[i]));
         changedCount++;
       }
     }
@@ -835,20 +902,16 @@ class ListProvider extends ChangeNotifier {
 
     for (String id in checkedIds) {
       final index = _items.indexWhere((item) => item.id == id);
-      if (index != -1) {
-        if (!_items[index].isCompleted && !_items[index].isDeleted) activeChecked++;
-
-        final now = DateTime.now();
-        _items[index] = _items[index].copyWith(isCompleted: true, completedAt: now);
-        batch.update(listRef.doc(id), {
-          'isCompleted': true,
-          'completedAt': now.toIso8601String(),
-        });
-      }
+      if (index == -1 || _items[index].isCompleted || _items[index].isDeleted) continue;
+      activeChecked++;
+      _items[index] = _checkedOff(_items[index], DateTime.now());
+      batch.update(listRef.doc(id), _historyFields(_items[index]));
     }
 
-    if (activeChecked > 0) ActiveItemCount.adjust(_currentListId!, -activeChecked);
-    batch.commit();
+    if (activeChecked > 0) {
+      ActiveItemCount.adjust(_currentListId!, -activeChecked);
+      batch.commit();
+    }
     clearSelection();
     _buildDisplayList();
     _buildCheckedDisplayList();
@@ -896,16 +959,10 @@ class ListProvider extends ChangeNotifier {
       if (index != -1) {
         if (_items[index].isDeleted || _items[index].isCompleted) activeRestored++;
 
-        _items[index] = _items[index].copyWith(
-          isDeleted: false,
-          isCompleted: false,
-          completedAt: null,
-        );
-        batch.update(listRef.doc(id), {
-          'isDeleted': false,
-          'isCompleted': false,
-          'completedAt': null,
-        });
+        _items[index] = _items[index].isCompleted
+            ? _reopened(_items[index])
+            : _items[index].copyWith(isDeleted: false);
+        batch.update(listRef.doc(id), _historyFields(_items[index]));
       }
     }
     if (activeRestored > 0) {
@@ -1025,11 +1082,20 @@ class ListProvider extends ChangeNotifier {
     bool changed = false;
 
     for (int i = 0; i < _items.length; i++) {
-      if (_items[i].isCompleted && !_items[i].isDeleted) {
-        _items[i] = _items[i].copyWith(isDeleted: true);
-        batch.update(listRef.doc(_items[i].id), {'isDeleted': true});
-        changed = true;
+      var updated = _items[i];
+      var itemChanged = false;
+      if (updated.completionLog.isNotEmpty) {
+        updated = updated.copyWith(completionLog: const []);
+        itemChanged = true;
       }
+      if (updated.isCompleted && !updated.isDeleted) {
+        updated = updated.copyWith(isDeleted: true);
+        itemChanged = true;
+      }
+      if (!itemChanged) continue;
+      _items[i] = updated;
+      batch.update(listRef.doc(updated.id), _historyFields(updated));
+      changed = true;
     }
     if (changed) {
       batch.commit();
@@ -1104,45 +1170,93 @@ class ListProvider extends ChangeNotifier {
   }
 
   void _buildCheckedDisplayList() {
-    final checkedItems = _items.where((item) => item.isCompleted && !item.isDeleted).toList();
-
-    checkedItems.sort((a, b) => (b.completedAt ?? DateTime.fromMillisecondsSinceEpoch(0))
-        .compareTo(a.completedAt ?? DateTime.fromMillisecondsSinceEpoch(0)));
-
-    checkedDisplayList.clear();
-    String? currentHeader;
-
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
-    final thisWeekStart = today.subtract(const Duration(days: 7));
-    final thisMonthStart = DateTime(now.year, now.month, 1);
-    final thisYearStart = DateTime(now.year, 1, 1);
-
-    for (var item in checkedItems) {
-      final date = item.completedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-      final itemDate = DateTime(date.year, date.month, date.day);
-
-      String header = "A Long Time Ago";
-      if (itemDate == today) {
-        header = "Today";
-      } else if (itemDate == yesterday) {
-        header = "Yesterday";
-      } else if (itemDate.isAfter(thisWeekStart) || itemDate == thisWeekStart) {
-        header = "This Week";
-      } else if (itemDate.isAfter(thisMonthStart) || itemDate == thisMonthStart) {
-        header = "This Month";
-      } else if (itemDate.isAfter(thisYearStart) || itemDate == thisYearStart) {
-        header = "This Year";
-      }
-
-      if (header != currentHeader) {
-        checkedDisplayList.add(header);
-        currentHeader = header;
-      }
-      checkedDisplayList.add(item);
-    }
+    checkedDisplayList
+      ..clear()
+      ..addAll(buildCheckedHistory(items: _items, now: DateTime.now()));
     _recalculateCheckedYOffsets();
+  }
+
+  void reactivateFromHistory(String itemId) {
+    if (_currentListId == null || AuthService.currentUserId == null) return;
+    final index = _items.indexWhere((item) => item.id == itemId);
+    if (index == -1) return;
+    final item = _items[index];
+    if (!item.isCompleted && !item.isDeleted) {
+      _flashItem(item.id);
+      return;
+    }
+    _items[index] = item.copyWith(isDeleted: false, isCompleted: false, clearCompletedAt: true);
+    ActiveItemCount.adjust(_currentListId!, 1);
+    _writeHistory(_items[index]);
+    _buildDisplayList();
+    notifyListeners();
+    _flashItem(item.id);
+  }
+
+  void completeWithoutHistory(String itemId) {
+    if (_currentListId == null || AuthService.currentUserId == null) return;
+    final index = _items.indexWhere((item) => item.id == itemId);
+    if (index == -1) return;
+    final item = _items[index];
+    if (item.isCompleted && !item.isDeleted) return;
+
+    DateTime? completedAt;
+    for (final event in item.completionLog) {
+      if (completedAt == null || event.completedAt.isAfter(completedAt)) {
+        completedAt = event.completedAt;
+      }
+    }
+    final wasActive = !item.isDeleted && !item.isCompleted;
+    _items[index] = item.copyWith(
+      isDeleted: false,
+      isCompleted: true,
+      completedAt: completedAt ?? DateTime.now(),
+    );
+    if (wasActive) ActiveItemCount.adjust(_currentListId!, -1);
+    _writeHistory(_items[index]);
+    _buildDisplayList();
+    _buildCheckedDisplayList();
+    notifyListeners();
+  }
+
+  HistoryLineRemoval? deleteHistoryLine(String eventId) {
+    if (_currentListId == null || AuthService.currentUserId == null) return null;
+    for (var i = 0; i < _items.length; i++) {
+      final item = _items[i];
+      final eventIndex = item.completionLog.indexWhere((event) => event.id == eventId);
+      if (eventIndex == -1) continue;
+      final event = item.completionLog[eventIndex];
+      final latest = isLatestCompletion(event, item.completionLog);
+      final log = [...item.completionLog]..removeAt(eventIndex);
+      var updated = item.copyWith(completionLog: log);
+      var itemRemoved = false;
+      if (latest && item.isCompleted && !item.isDeleted) {
+        updated = updated.copyWith(isDeleted: true);
+        itemRemoved = true;
+      }
+      _items[i] = updated;
+      _writeHistory(updated);
+      _buildDisplayList();
+      _buildCheckedDisplayList();
+      notifyListeners();
+      return HistoryLineRemoval(event, itemRemoved);
+    }
+    return null;
+  }
+
+  void undoDeleteHistoryLine(HistoryLineRemoval removal) {
+    if (_currentListId == null || AuthService.currentUserId == null) return;
+    final index = _items.indexWhere((item) => item.id == removal.event.itemId);
+    if (index == -1) return;
+    var updated = _items[index].copyWith(completionLog: [..._items[index].completionLog, removal.event]);
+    if (removal.itemRemoved) {
+      updated = updated.copyWith(isDeleted: false);
+    }
+    _items[index] = updated;
+    _writeHistory(updated);
+    _buildDisplayList();
+    _buildCheckedDisplayList();
+    notifyListeners();
   }
 
   void _recalculateCheckedYOffsets() {

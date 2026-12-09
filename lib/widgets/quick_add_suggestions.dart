@@ -57,7 +57,6 @@ class QuickAddSuggestions extends StatelessWidget {
                       child: Text(
                         'Add "$query"',
                         style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
                           color: AppColors.primaryAction,
                         ),
                         maxLines: 1,
@@ -85,7 +84,7 @@ class QuickAddSuggestions extends StatelessWidget {
                           children: [
                             Text(
                               item.title,
-                              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                              style: theme.textTheme.titleMedium,
                             ),
                             const SizedBox(height: 6.0),
                             Row(
@@ -131,7 +130,7 @@ class _MiniBadge extends StatelessWidget {
         children: [
           Icon(icon, size: 10, color: theme.textTheme.bodyMedium?.color),
           const SizedBox(width: 4),
-          Text(text, style: theme.textTheme.bodySmall?.copyWith(fontSize: 10, fontWeight: FontWeight.w600)),
+          Text(text, style: theme.textTheme.labelSmall),
         ],
       ),
     );

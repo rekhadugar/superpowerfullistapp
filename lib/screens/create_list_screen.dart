@@ -56,7 +56,7 @@ class _CreateListScreenState extends State<CreateListScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('New Custom Type', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            Text('New Custom Type', style: Theme.of(ctx).textTheme.titleLarge),
             const SizedBox(height: 16),
             TextField(
                 controller: nameCtrl,
@@ -95,7 +95,7 @@ class _CreateListScreenState extends State<CreateListScreen> {
                     Navigator.pop(ctx);
                   }
                 },
-                child: const Text('Create Type', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                child: Text('Create Type', style: Theme.of(ctx).textTheme.titleMedium?.copyWith(color: Colors.white)),
               ),
             ),
             const SizedBox(height: 24),
@@ -108,15 +108,16 @@ class _CreateListScreenState extends State<CreateListScreen> {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
+    final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: !widget.isFirstLaunch,
-        title: const Text('New List'),
+        title: Text('New List', style: theme.textTheme.titleLarge),
         actions: [
           TextButton(
             onPressed: _saveList,
-            child: const Text('Save', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: Text('Save', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.primaryAction)),
           ),
         ],
       ),
@@ -127,7 +128,7 @@ class _CreateListScreenState extends State<CreateListScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('List Type', style: TextStyle(fontWeight: FontWeight.bold)),
+              Text('List Type', style: theme.textTheme.titleMedium),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 initialValue: _selectedTypeId,
@@ -161,7 +162,7 @@ class _CreateListScreenState extends State<CreateListScreen> {
               ),
 
               const SizedBox(height: 16),
-              const Text('List Name', style: TextStyle(fontWeight: FontWeight.bold)),
+              Text('List Name', style: theme.textTheme.titleMedium),
               const SizedBox(height: 8),
               TextFormField(
                 autofocus: true,

@@ -186,12 +186,7 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
           Flexible( // Prevents massive text scaling from breaking the row
             child: Text(
               text,
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: AppConstants.badgeFontSize,
-                fontWeight: FontWeight.w600,
-                letterSpacing: AppConstants.badgeLetterSpacing,
-                height: AppConstants.badgeLineHeight,
-              ),
+              style: theme.textTheme.labelSmall,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -268,41 +263,40 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: widget.isFeedback ? MainAxisSize.min : MainAxisSize.max,
               children: [
-                SizedBox(
-                  height: (geometry.baseCardHeight + (widget.nWrap * geometry.nameWrapHeightStep)) - AppConstants.borderWidth,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      GestureDetector(
-                        onTap: () => widget.isBatchModeActive ? widget.onToggleSelection() : widget.onCheck(),
-                        behavior: HitTestBehavior.opaque,
-                        child: Container(
-                          width: geometry.leadingBlockWidth,
-                          height: geometry.baseCardHeight,
-                          alignment: Alignment.center,
-                          child: widget.isBatchModeActive
-                          // FIXED: Injected geometry.iconSize
-                              ? Icon(widget.isBatchSelected ? Icons.check_box_rounded : Icons.check_box_outline_blank, size: geometry.iconSize, color: widget.isBatchSelected ? AppColors.primaryAction : theme.dividerColor)
-                              : Icon(Icons.check_box_outline_blank, size: geometry.iconSize, color: theme.dividerColor),
-                        ),
-                      ),
-                      SizedBox(width: geometry.interElementGap),
-                      Expanded(
-                        child: Text(
-                          widget.quantity > 0 ? '${widget.title} - ${widget.quantity} ${widget.unit}' : widget.title,
-                          maxLines: AppConstants.maxTitleLines, overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontSize: AppConstants.titleFontSize,
-                            height: AppConstants.titleLineHeight,
-                            // FIXED: Bumped to w600 (Semi-bold) to pop against the regular badges
-                            fontWeight: FontWeight.w600,
+                Padding(
+                  padding: EdgeInsets.only(top: geometry.cardTopPadding),
+                  child: SizedBox(
+                    height: geometry.titleRowHeight(widget.nWrap),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        GestureDetector(
+                          onTap: () => widget.isBatchModeActive ? widget.onToggleSelection() : widget.onCheck(),
+                          behavior: HitTestBehavior.opaque,
+                          child: Container(
+                            width: geometry.checkSlotWidth,
+                            height: geometry.titleRowHeight(widget.nWrap),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              widget.isBatchModeActive && widget.isBatchSelected ? Icons.check_circle : Icons.circle_outlined,
+                              size: geometry.iconSize,
+                              color: widget.isBatchModeActive && widget.isBatchSelected ? AppColors.primaryAction : theme.dividerColor,
+                            ),
                           ),
                         ),
-                      ),
-
-                    ],
+                        SizedBox(width: geometry.checkTitleGap),
+                        Expanded(
+                          child: Text(
+                            widget.quantity > 0 ? '${widget.title} - ${widget.quantity} ${widget.unit}' : widget.title,
+                            maxLines: AppConstants.maxTitleLines, overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
+                SizedBox(height: geometry.titleBadgeGap),
                 // FIXED: Suppress metadata rendering if Compact View is active
                 if (!widget.isCompact) ...[
                   SizedBox(
@@ -310,7 +304,7 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        SizedBox(width: geometry.leadingBlockWidth + geometry.interElementGap),
+                        SizedBox(width: geometry.checkSlotWidth + geometry.checkTitleGap),
                         _buildBadge(theme, contextBadgeText, contextIcon, geometry),
                       ],
                     ),
@@ -319,7 +313,7 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
                     Container(
                       width: double.infinity,
                       height: widget.nTagRows * geometry.attributeRowHeight,
-                      padding: EdgeInsets.only(left: geometry.leadingBlockWidth + geometry.interElementGap, top: 0.0),
+                      padding: EdgeInsets.only(left: geometry.checkSlotWidth + geometry.checkTitleGap, top: 0.0),
                       child: Wrap(spacing: 8.0, runSpacing: 6.0, children: widget.attributeRows.map((attr) => _buildBadge(theme, attr, Icons.sell_outlined, geometry)).toList()),
                     ),
                 ],

@@ -66,10 +66,8 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> {
               const SizedBox(height: 4),
               Text(
                 label,
-                style: TextStyle(
+                style: theme.textTheme.labelSmall?.copyWith(
                   color: isSelected ? AppColors.primaryAction : unselectedColor,
-                  fontSize: 10,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                 ),
               ),
             ],

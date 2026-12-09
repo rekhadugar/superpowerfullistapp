@@ -91,7 +91,7 @@ class _AxisSelectorScreenState extends State<AxisSelectorScreen> {
         title: TextField(
           controller: _searchController,
           autofocus: true,
-          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+          style: theme.textTheme.titleMedium,
           decoration: InputDecoration(
             hintText: 'Search or add $axisName...',
             border: InputBorder.none,
@@ -168,8 +168,7 @@ class _AxisSelectorScreenState extends State<AxisSelectorScreen> {
               child: Text(
                 title,
                 style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: isNew ? FontWeight.bold : FontWeight.w500,
-                  color: isNew ? AppColors.primaryAction : theme.textTheme.bodyMedium?.color,
+                  color: isNew ? AppColors.primaryAction : theme.textTheme.titleMedium?.color,
                 ),
               ),
             ),
@@ -181,10 +180,8 @@ class _AxisSelectorScreenState extends State<AxisSelectorScreen> {
               ),
               child: Text(
                 isNew ? 'New' : 'Existing',
-                style: theme.textTheme.bodySmall?.copyWith(
+                style: theme.textTheme.labelSmall?.copyWith(
                   color: isNew ? AppColors.primaryAction : theme.hintColor,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 10,
                 ),
               ),
             ),

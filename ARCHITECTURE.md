@@ -11,15 +11,17 @@ Listicle is a Flutter app for shared lists. Shopping lists can be merged into on
 | `lib/services/` | Auth, dictionary, migration |
 | `lib/providers/` | `ListProvider`, `ShoppingProvider`, `MacroListProvider`, `SettingsProvider`, `ThemeProvider` |
 | `lib/screens/` and `lib/widgets/` | Rendering and gestures |
-| `lib/theme/` | `AppConstants` geometry and `AppTheme` styling |
+| `lib/theme/` | `AppConstants` geometry and `AppTheme` styling. Text has four roles: screen title 20, row title 16, body 14, caption 12. Light and dark use the same weights. |
 
-Widgets receive data through constructor parameters. They do not read providers when the caller can pass the value. Screens and providers own navigation and writes. `ListItemEntry` is a row in the open list and the completed list. `ShoppingItemTile` is a row on a trip. `ShoppingStorePicker` chooses the store. `StickyPhantomHeader` is the pinned section title. `ActionToast` is the undo bar for the list, a trip, and completed items. Its height and padding live on `AppConstants`. `SettingsScreen` lists types. `TypeDetailScreen` edits one type's lists and groups. `EditChoiceEngine` chooses edit-sheet units, tags, and which chips fit. `EditChoiceChip` paints those chips from the same `AppConstants` widths. `SuggestionRanker` orders quick add and edit-sheet names: a prefix of the name or of one of its words comes first, then a spelling correction within one edit for 3 to 5 letters and two edits after that. The compared word has to start with the same letter. Quick add scores the collapsed dictionary and keeps 8 rows.
+Widgets receive data through constructor parameters. They do not read providers when the caller can pass the value. Screens and providers own navigation and writes. `ListItemEntry` is a row in the open list and the completed list. `ShoppingItemTile` is a row on a trip. `ShoppingStorePicker` chooses the store. `StickyPhantomHeader` is the pinned section title. `ActionToast` is the undo bar for the list, a trip, and completed items. Its height and padding live on `AppConstants`. `SettingsScreen` lists types. `TypeDetailScreen` edits one type's lists and groups. `EditChoiceEngine` chooses edit-sheet units, tags, and which chips fit. `EditChoiceChip` paints those chips from the same `AppConstants` widths. `SuggestionRanker` orders quick add and edit-sheet names: a prefix of the name or of one of its words comes first, then a spelling correction within one edit for 3 to 5 letters and two edits after that. The compared word has to start with the same letter. Quick add scores this list's items first, including checked ones, then the collapsed dictionary, and keeps 8 rows. A dictionary name already on the list is not shown again.
 
 ## List model
 
 A `MacroList` has a `typeId`. Each `AppListType` has two axes. For shopping those labels are Stores and Categories. Items store the axis values on `type` and `category`.
 
 Item position uses three fractional ranks: `categoryOrder`, `typeOrder`, and `globalCustomOrder`. Section order for the open list comes from `SettingsProvider` group lists. List order is `MacroList.displayOrder`.
+
+Checking an item off appends a `completionLog` entry on that same item and removes it from the open list. The completed screen reads those entries, so each check-off stays visible after the item is put back. Quick add reuses one variant, matched on name, category, store, and tags. An item already on the open list is scrolled into view. A checked match is reactivated in place. A name that does not match creates one record. `decideItemReuse` is that decision.
 
 `ReorderableListView.onReorderItem` passes the insert index after the dragged row is removed. `lib/engine/reorder_engine.dart` is the only place that interprets that index for items and for type-scoped list order.
 
@@ -35,4 +37,4 @@ Lists live in `/lists/{listId}` with an `editors` array and `ownerId`. Items liv
 
 ## Scroll math
 
-Row heights used by the list are constants in `AppConstants`. `ItemLayoutEngine` measures title and tag rows for both the list and Shop Mode, and `ListItemCard` paints badges from the same constants. `StickyHeaderEngine` binary-searches a precomputed Y cache. A layout height change must be copied into that cache in the same change.
+Row heights used by the list are constants in `AppConstants`. The name band is the space above the name, the name row, and `titleBadgeGap` before the shop or category pill. `StickyHeaderEngine` uses that same band. `ItemLayoutEngine` measures title and tag rows for both the list and Shop Mode, and `ListItemCard` paints badges from the same constants. The measured title width is the row after the circular checkbox slot and the gap beside it. `StickyHeaderEngine` binary-searches a precomputed Y cache. A layout height change must be copied into that cache in the same change. The open list, the completed list, and a shop trip paint aisle headings with `SectionHeader`: caption size, primary blue, uppercase, and the left inset on `AppConstants.sectionHeaderHorizontalPadding`. The band height is `AppConstants.headerHeight`.

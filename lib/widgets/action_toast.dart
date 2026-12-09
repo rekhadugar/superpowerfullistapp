@@ -25,7 +25,7 @@ class ActionToast {
                 Expanded(
                   child: Text(
                     message,
-                    style: TextStyle(color: theme.colorScheme.onInverseSurface, fontWeight: FontWeight.bold),
+                    style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onInverseSurface),
                   ),
                 ),
                 if (onUndo != null)
@@ -34,7 +34,7 @@ class ActionToast {
                       messenger.hideCurrentSnackBar();
                       onUndo();
                     },
-                    child: const Text('Undo', style: TextStyle(color: AppColors.primaryAction, fontWeight: FontWeight.bold)),
+                    child: Text('Undo', style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.primaryAction)),
                   ),
               ],
             ),

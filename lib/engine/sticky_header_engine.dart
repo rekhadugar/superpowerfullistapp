@@ -1,7 +1,8 @@
 // Location: lib/engine/sticky_header_engine.dart
 
-import '../theme/app_constants.dart';
 import '../models/list_item.dart';
+import '../theme/app_constants.dart';
+import 'completion_history.dart';
 
 // Moved from MainScreen: A pure data class for the engine's output
 class PhantomHeaderData {
@@ -25,21 +26,19 @@ class StickyHeaderEngine {
 
       if (item is String) {
         currentY += geometry.headerHeight;
-      } else if (item is ListItem) {
-        // 1. Base Height + Title Wraps (Scaled via Geometry)
-        double cardHeight = geometry.baseCardHeight +
-            (item.nWrap * geometry.nameWrapHeightStep);
-
-        // 2. Context Badge Row (Scaled via Geometry)
-        cardHeight += geometry.attributeRowHeight;
-
-        // 3. Dynamic Tag Rows (Scaled via Geometry)
-        cardHeight += (item.nTagRows * geometry.attributeRowHeight);
-
-        // 4. Margins (Strictly 0.0, scaling 0 is 0)
-        cardHeight += AppConstants.cardMargin;
-
-        currentY += cardHeight;
+      } else {
+        final row = item is ListItem
+            ? item
+            : item is CheckedHistoryEntry
+                ? item.item
+                : null;
+        if (row != null) {
+          double cardHeight = geometry.itemNameBandHeight(row.nWrap);
+          cardHeight += geometry.attributeRowHeight;
+          cardHeight += row.nTagRows * geometry.attributeRowHeight;
+          cardHeight += AppConstants.cardMargin;
+          currentY += cardHeight;
+        }
       }
     }
     return offsets;

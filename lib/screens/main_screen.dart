@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../engine/quick_add_merge.dart';
 import '../engine/sort_mode_engine.dart';
 import '../engine/sticky_header_engine.dart';
 import '../models/list_item.dart';
@@ -91,7 +92,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         if (mounted && _quickAddQuery == text) {
           // Shield 3: Instant RAM query
           setState(() {
-            _liveSuggestions = DictionaryService.searchItems(text);
+            _liveSuggestions = mergeQuickAddSuggestions(
+              query: text,
+              personal: context.read<ListProvider>().personalSuggestionItems(),
+              dictionary: DictionaryService.searchItems(text),
+            );
           });
         }
       });
@@ -220,16 +225,22 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   // FIXED: Now also accepts the unit parameter to fully reconstruct items from the dictionary
-  void _commitQuickAdd([String? specificName, String? category, String? store, String? unit]) {
+  void _commitQuickAdd([
+    String? specificName,
+    String? category,
+    String? store,
+    String? unit,
+    List<String>? tags,
+  ]) {
     final text = specificName ?? _quickAddController.text.trim();
     if (text.isNotEmpty) {
       context.read<ListProvider>().addItem(
           text,
-          [],
+          tags ?? const [],
           store ?? 'Any',
           category ?? 'Everything Else',
           0,
-          unit ?? 'pcs' // Utilizes the SmartItem unit if available
+          unit ?? 'pcs'
       );
       _quickAddController.clear();
       setState(() => _quickAddQuery = '');
@@ -296,7 +307,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               ),
               title: Text(
                 '${listProvider.selectedItemIds.length} Selected',
-                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                style: theme.textTheme.titleLarge,
               ),
               actions: [
                 IconButton(
@@ -315,13 +326,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                     }
                   },
                   itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-                    const PopupMenuItem<String>(
+                    PopupMenuItem<String>(
                       value: 'delete',
                       child: Row(
                         children: [
-                          Icon(Icons.delete_outline, color: AppColors.destructiveAction, size: 20),
-                          SizedBox(width: 12),
-                          Text('Delete Selected', style: TextStyle(color: AppColors.destructiveAction, fontWeight: FontWeight.bold)),
+                          const Icon(Icons.delete_outline, color: AppColors.destructiveAction, size: 20),
+                          const SizedBox(width: 12),
+                          Text('Delete Selected', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.destructiveAction)),
                         ],
                       ),
                     ),
@@ -332,7 +343,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                 : AppBar(
               leadingWidth: _isQuickAdding
                   ? geometry.leadingBlockWidth + geometry.horizontalPadding
-                  : geometry.horizontalPadding + geometry.leadingBlockWidth + geometry.interElementGap,
+                  : geometry.horizontalPadding + geometry.checkSlotWidth + geometry.checkTitleGap,
               leading: _isQuickAdding
                   ? IconButton(
                 icon: Icon(Icons.arrow_back_rounded, size: geometry.iconSize, color: theme.textTheme.titleMedium?.color),
@@ -372,10 +383,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                           Center(
                             child: Text(
                               'Add an item...',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: theme.hintColor,
-                                fontWeight: FontWeight.normal,
-                              ),
+                              style: theme.textTheme.titleMedium?.copyWith(color: theme.hintColor),
                             ),
                           ),
                         TextField(
@@ -386,9 +394,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                           textInputAction: TextInputAction.done,
                           onSubmitted: (_) => _commitQuickAdd(),
                           textAlignVertical: TextAlignVertical.center,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: theme.textTheme.titleMedium,
                           decoration: InputDecoration(
                             border: InputBorder.none,
                             isDense: true,
@@ -407,9 +413,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                     padding: EdgeInsets.symmetric(horizontal: geometry.horizontalPadding),
                     child: Text(
                       activeList?.name ?? 'Listicle',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold
-                      ),
+                      style: theme.textTheme.titleLarge,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -614,7 +618,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                         suggestions: _liveSuggestions,
                         geometry: geometry,
                         onCreate: () => _commitQuickAdd(_quickAddQuery.trim(), 'Everything Else', 'Any', 'pcs'),
-                        onSuggestion: (item) => _commitQuickAdd(item.title, item.category, item.store, item.unit),
+                        onSuggestion: (item) => _commitQuickAdd(item.title, item.category, item.store, item.unit, item.tags),
                       ),
                     ),
                 ],

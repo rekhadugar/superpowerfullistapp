@@ -95,8 +95,8 @@ class _AppDrawerState extends State<AppDrawer> {
                           displayName,
                           style: TextStyle(
                             color: theme.textTheme.titleMedium?.color,
-                            fontSize: 16 + (expandRatio * 4),
-                            fontWeight: FontWeight.bold,
+                            fontSize: AppConstants.titleFontSize + (expandRatio * (AppConstants.screenTitleFontSize - AppConstants.titleFontSize)),
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         background: Align(
@@ -164,9 +164,7 @@ class _AppDrawerState extends State<AppDrawer> {
                                   Expanded(
                                     child: Text(
                                       list.name,
-                                      style: TextStyle(
-                                        fontSize: AppConstants.titleFontSize,
-                                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                      style: theme.textTheme.titleMedium?.copyWith(
                                         color: isSelected ? AppColors.primaryAction : theme.textTheme.titleMedium?.color,
                                       ),
                                     ),
@@ -229,7 +227,7 @@ class _AppDrawerState extends State<AppDrawer> {
                         children: [
                           Icon(Icons.settings_outlined, size: geometry.iconSize, color: theme.textTheme.bodyMedium?.color),
                           const SizedBox(height: 4),
-                          Text('Settings', style: TextStyle(fontSize: 10, color: theme.textTheme.bodyMedium?.color)),
+                          Text('Settings', style: theme.textTheme.labelSmall),
                         ],
                       ),
                     ),
@@ -245,7 +243,7 @@ class _AppDrawerState extends State<AppDrawer> {
                         children: [
                           Icon(Icons.add_circle_outline, size: geometry.iconSize, color: AppColors.primaryAction),
                           const SizedBox(height: 4),
-                          const Text('New List', style: TextStyle(fontSize: 10, color: AppColors.primaryAction, fontWeight: FontWeight.bold)),
+                          Text('New List', style: theme.textTheme.labelSmall?.copyWith(color: AppColors.primaryAction)),
                         ],
                       ),
                     ),
@@ -296,11 +294,11 @@ class _MasterListHeaderDelegate extends SliverPersistentHeaderDelegate {
             child: Text(
               title.toUpperCase(),
               style: TextStyle(
-                fontSize: AppConstants.headerFontSize, // Automatically scaled by textScaler
-                fontWeight: FontWeight.bold,
+                fontSize: AppConstants.titleFontSize,
+                fontWeight: FontWeight.w600,
                 color: textColor,
-                letterSpacing: 1.2,
-                height: 1.0,
+                letterSpacing: -0.3,
+                height: AppConstants.titleLineHeight,
               ),
             ),
           ),

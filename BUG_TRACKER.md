@@ -30,6 +30,13 @@ Status values: `open`, `fixed`, `verified`.
 - Fix: `collapseSuggestionsByTitle` keeps one row per title before the suggestion limit. The dictionary build script now dedupes by title as well.
 - Verification: `test/suggestion_collapse_test.dart`. Status: `fixed`.
 
+## BT-006 Checked items were missing from quick add and added again as new rows
+
+- Symptom: After checking an item off, typing its name did not offer that item. Adding it created a second record, and the completed list could no longer show the earlier check once the item was active again.
+- Root cause: Quick add searched only the food dictionary. `addItem` ignored completed rows, so a matching checked item was not reused. The completed screen was the item's current flag, which has to be cleared to put the item back on the list.
+- Fix: Each check-off is appended to the item's `completionLog`. The completed screen reads that log. `decideItemReuse` flashes an active match, reactivates a checked match, or creates a record. Quick add ranks this list's items ahead of the dictionary.
+- Verification: `test/item_reuse_test.dart`, `test/quick_add_merge_test.dart`, `test/completion_history_test.dart`. Not exercised on a phone. Status: `fixed`.
+
 ## BT-003 Z-A sort was discarded after the engine ran
 
 - Symptom: `SortMode.za` exists and is not shown in the options sheet. Any future use would lose its order.

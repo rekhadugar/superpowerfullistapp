@@ -36,12 +36,12 @@ class StoreAislePathScreen extends StatelessWidget {
           icon: Icon(Icons.arrow_back_ios_new_rounded, color: theme.textTheme.titleMedium?.color),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text(storeName, style: theme.textTheme.titleMedium?.copyWith(fontSize: 20, fontWeight: FontWeight.w700)),
+        title: Text(storeName, style: theme.textTheme.titleLarge),
         actions: [
           if (hasCustom)
             TextButton(
               onPressed: () => settings.clearAislePath(typeId, storeName),
-              child: const Text('Use default', style: TextStyle(color: AppColors.primaryAction, fontWeight: FontWeight.w700)),
+              child: Text('Use default', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.primaryAction)),
             ),
         ],
       ),
@@ -68,7 +68,7 @@ class StoreAislePathScreen extends StatelessWidget {
                 return ListTile(
                   key: ValueKey('$storeName-$name'),
                   tileColor: theme.cardColor,
-                  title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  title: Text(name, style: theme.textTheme.titleMedium),
                   trailing: ReorderableDragStartListener(
                     index: index,
                     child: const Icon(Icons.drag_handle_rounded, color: Colors.grey),

@@ -32,10 +32,8 @@ class MainOptionsSheet extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: TextStyle(
-            color: isSelected ? Colors.white : theme.textTheme.titleMedium?.color,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-            fontSize: 14.0,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: isSelected ? Colors.white : theme.textTheme.bodyMedium?.color,
           ),
         ),
       ),
@@ -81,7 +79,7 @@ class MainOptionsSheet extends StatelessWidget {
           // Search & Share Actions
           ListTile(
             leading: Icon(Icons.search_rounded, color: theme.textTheme.titleMedium?.color),
-            title: Text('Search on the list', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            title: Text('Search on the list', style: theme.textTheme.titleMedium),
             onTap: () {
               Navigator.pop(context);
               // TODO: Implement Search
@@ -89,7 +87,7 @@ class MainOptionsSheet extends StatelessWidget {
           ),
           ListTile(
             leading: const Icon(Icons.person_add_alt_1_rounded, color: AppColors.primaryAction),
-            title: Text('Share List', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600, color: AppColors.primaryAction)),
+            title: Text('Share List', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.primaryAction)),
             onTap: () {
               Navigator.pop(context); // Close the options sheet first
               final activeList = context.read<MacroListProvider>().activeList;
@@ -106,10 +104,7 @@ class MainOptionsSheet extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8.0),
             child: Text(
               'Group items by',
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                letterSpacing: 0.5,
-              ),
+              style: theme.textTheme.labelSmall,
             ),
           ),
           SingleChildScrollView(
@@ -132,7 +127,7 @@ class MainOptionsSheet extends StatelessWidget {
           // View & List Actions
           SwitchListTile(
             secondary: Icon(Icons.grid_view_rounded, color: theme.textTheme.titleMedium?.color),
-            title: Text('Compact view', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            title: Text('Compact view', style: theme.textTheme.titleMedium),
             value: provider.isCompactView,
             activeThumbColor: AppColors.primaryAction,
             onChanged: (val) {
@@ -141,7 +136,7 @@ class MainOptionsSheet extends StatelessWidget {
           ),
           ListTile(
             leading: Icon(Icons.checklist_rounded, color: theme.textTheme.titleMedium?.color),
-            title: Text('Check off all items', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            title: Text('Check off all items', style: theme.textTheme.titleMedium),
             onTap: () {
               provider.checkAllActiveItems();
               Navigator.pop(context);
@@ -149,7 +144,7 @@ class MainOptionsSheet extends StatelessWidget {
           ),
           ListTile(
             leading: Icon(Icons.fact_check_outlined, color: theme.textTheme.titleMedium?.color),
-            title: Text('View checked items', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            title: Text('View checked items', style: theme.textTheme.titleMedium),
             onTap: () {
               Navigator.pop(context);
               // TODO: Navigate to Archive Screen
@@ -157,7 +152,7 @@ class MainOptionsSheet extends StatelessWidget {
           ),
           ListTile(
             leading: const Icon(Icons.delete_outline_rounded, color: AppColors.destructiveAction),
-            title: Text('Delete purchased items', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.destructiveAction, fontWeight: FontWeight.w600)),
+            title: Text('Delete purchased items', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.destructiveAction)),
             onTap: () {
               provider.deleteCompletedItems();
               Navigator.pop(context);
