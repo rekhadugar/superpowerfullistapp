@@ -10,15 +10,14 @@
 
 - List and Shop Mode measure title and tag rows through `ItemLayoutEngine`, using `AppConstants` and `FluidGeometry`.
 - A shopping trip lives in `ShoppingProvider`. The open list refreshes only when a trip edit belongs to that list.
+- Quick add and the edit sheet suggest a misspelled name through `SuggestionRanker`.
 
 ## Active
 
-- The edit sheet fields and chips are separate widgets. Spelling correction is next.
 - Search on a list and "view checked items" are still stubs in `lib/widgets/main_options_sheet.dart`.
 
 ## Upcoming
 
-- Add spelling-tolerant suggestions. Quick add currently matches only the start of a name, and the edit sheet matches only an exact substring. Neither corrects a misspelling.
 - Assess the USDA food dictionary and parse it so search is simpler and duplicate names are removed at the source, instead of collapsed only when suggestions are shown.
 - Confirm drag, section order, and store routes on a device. Unit tests pass. The gesture has not been exercised on a phone in this session.
 - Decide whether group order and aisle paths should sync through Firestore so collaborators share one route.

@@ -11,6 +11,7 @@ import '../engine/pending_items.dart';
 import '../engine/reorder_engine.dart';
 import '../engine/sort_mode_engine.dart';
 import '../engine/sticky_header_engine.dart';
+import '../engine/suggestion_ranker.dart';
 import '../models/list_item.dart';
 import '../services/active_item_count.dart';
 import '../services/auth_service.dart';
@@ -761,9 +762,11 @@ class ListProvider extends ChangeNotifier {
     }
 
     final q = query.toLowerCase().trim();
-    return allItems
-        .where((item) => item.title.toLowerCase().contains(q))
-        .toList();
+    return SuggestionRanker.rank(
+      query: q,
+      candidates: allItems,
+      titleOf: (item) => item.title,
+    );
   }
 
   SmartItem? getMostPopularVariant(String title) {

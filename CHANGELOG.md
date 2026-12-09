@@ -17,3 +17,4 @@
 - The type editor is `TypeDetailScreen`. Edit-sheet units, tags, and chip rows come from `EditChoiceEngine`.
 - List rows, trip rows, the store picker, and the pinned section title are their own widgets.
 - Edit-sheet fields and chips are `EditFloatingField`, `EditChoiceChip`, and `EditSuggestionChip`. Their sizes live on `AppConstants`, including the chip width the row measurer uses.
+- Quick add and the edit sheet suggest a name when the typed word is a prefix or one or two edits away, and the first letter matches. `mlik` suggests Milk. `ilk` does not.

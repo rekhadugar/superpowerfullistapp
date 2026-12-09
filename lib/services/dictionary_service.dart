@@ -4,10 +4,12 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:path_provider/path_provider.dart';
 import '../data/mock_global_dictionary.dart';
 import '../engine/suggestion_collapse.dart';
+import '../engine/suggestion_ranker.dart';
 
 class DictionaryService {
   // SHIELD 3: The Local Memory Cache
   static List<SmartItem> _inMemoryDictionary = [];
+  static List<SmartItem> _uniqueTitles = [];
   static bool _isInitialized = false;
 
   /// Call this once when the app starts
@@ -42,6 +44,7 @@ class DictionaryService {
           tags: [],
         );
       }).toList();
+      _uniqueTitles = collapseSuggestionsByTitle(_inMemoryDictionary);
 
       _isInitialized = true;
       print('Dictionary loaded into RAM: ${_inMemoryDictionary.length} items.');
@@ -60,10 +63,10 @@ class DictionaryService {
     // SHIELD 1: Character Threshold
     if (q.length < 3) return [];
 
-    // Collapse before the limit. The USDA import stores one row per source
-    // record, so "Milk, whole" and "Milk, low fat" both arrive as "Milk".
-    return collapseSuggestionsByTitle(
-      _inMemoryDictionary.where((item) => item.title.toLowerCase().startsWith(q)),
+    return SuggestionRanker.rank(
+      query: q,
+      candidates: _uniqueTitles,
+      titleOf: (item) => item.title,
       limit: 8,
     );
   }
