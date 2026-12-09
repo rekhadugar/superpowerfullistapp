@@ -35,3 +35,6 @@
 - Reversing a swipe after more than a fifth of that side's color is showing closes the row. The close peeks at about 15% of the other color, then snaps shut. On the delete side, edit and delete count as one strip, and 15% of that strip closes even if the finger has crossed onto the green side.
 - Tapping the list title opens a full-width add field. The title and the field share a shorter height and barely rounded corners. Barcode and voice icons sit at the field's right edge as placeholders. The back button and the check button are gone.
 - The list title sits centered between the menu and the overflow icon, and the box is a little wider. The add hint starts at the left of the field.
+- The Lists tab opens a page of list cards. Tap it again to return to the last list. Each card shows the name, the active count, the total, who the list is shared with, and the last change to the list itself. New List and Settings are on that page. The Everything card does nothing yet.
+- The side drawer is gone. The list screen's leading icon toggles compact view.
+- Each list on the selection page has a share button. It opens the same share sheet as the list menu.

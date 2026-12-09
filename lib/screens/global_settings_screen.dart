@@ -32,8 +32,7 @@ class GlobalSettingsScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: theme.cardColor,
         elevation: 0,
-        // FIXED: Only render the back button if we navigated here via the Drawer.
-        // If accessed via the Bottom Tab, it gracefully hides to prevent black-screen crashes.
+        // The back button shows when Settings was opened from the list selection page.
         leading: Navigator.canPop(context)
             ? IconButton(
           icon: Icon(Icons.arrow_back_ios_new_rounded, color: theme.textTheme.titleMedium?.color),

@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
 import '../engine/completion_history.dart';
+import '../engine/list_card_facts.dart';
 import '../engine/item_layout_engine.dart';
 import '../engine/shopping_mode_engine.dart';
 import '../models/list_item.dart';
@@ -81,10 +82,12 @@ class ShoppingProvider extends ChangeNotifier {
       final docs = result['docs'] as List<dynamic>;
 
       var actualActiveCount = 0;
+      var actualTotalCount = 0;
 
       for (final doc in docs) {
         final item = ListItem.fromMap(doc.data());
         if (!item.isDeleted) {
+          actualTotalCount++;
           _itemOriginMap[item.id] = listId;
 
           if (item.isCompleted) {
@@ -96,12 +99,13 @@ class ShoppingProvider extends ChangeNotifier {
         }
       }
 
-      if (parentList.activeItemCount == -1) {
-        FirebaseFirestore.instance
-            .collection('lists')
-            .doc(listId)
-            .set({'activeItemCount': actualActiveCount}, SetOptions(merge: true));
-      }
+      ActiveItemCount.seedMissing(
+        listId,
+        active: actualActiveCount,
+        total: actualTotalCount,
+        storedActive: parentList.activeItemCount,
+        storedTotal: parentList.totalItemCount,
+      );
     }
 
     _recalculateWraps();
@@ -167,7 +171,9 @@ class ShoppingProvider extends ChangeNotifier {
 
     _shoppingModeItems.removeAt(index);
     _shoppingCompletedItems.insert(0, item);
-    if (listId != null) ActiveItemCount.adjust(listId, -1);
+    if (listId != null) {
+      ActiveItemCount.adjust(listId, ListCountChange.checkedOff.active, totalDelta: ListCountChange.checkedOff.total);
+    }
     _updateOriginListStorage(itemId, item);
     _lists.clearSelection();
     notifyListeners();
@@ -178,7 +184,7 @@ class ShoppingProvider extends ChangeNotifier {
   }
 
   Future<void> restoreShoppingItems(List<String> itemIds) async {
-    final listDeltas = <String, int>{};
+    final listDeltas = <String, ListCountChange>{};
 
     for (final itemId in itemIds) {
       final compIndex = _shoppingCompletedItems.indexWhere((item) => item.id == itemId);
@@ -188,7 +194,7 @@ class ShoppingProvider extends ChangeNotifier {
       final item = checked.copyWith(isCompleted: false, clearCompletedAt: true, completionLog: const []);
       final listId = _itemOriginMap[itemId];
       if (listId != null) {
-        listDeltas[listId] = (listDeltas[listId] ?? 0) + 1;
+        listDeltas[listId] = (listDeltas[listId] ?? ListCountChange.none) + ListCountChange.reopened;
       }
 
       _shoppingCompletedItems.removeAt(compIndex);
@@ -197,14 +203,14 @@ class ShoppingProvider extends ChangeNotifier {
     }
 
     for (final entry in listDeltas.entries) {
-      ActiveItemCount.adjust(entry.key, entry.value);
+      ActiveItemCount.adjust(entry.key, entry.value.active, totalDelta: entry.value.total);
     }
 
     notifyListeners();
   }
 
   Future<void> deleteShoppingItems(List<String> itemIds) async {
-    final listDeltas = <String, int>{};
+    final listDeltas = <String, ListCountChange>{};
 
     for (final itemId in itemIds) {
       final index = _shoppingModeItems.indexWhere((item) => item.id == itemId);
@@ -212,7 +218,8 @@ class ShoppingProvider extends ChangeNotifier {
         final item = _shoppingModeItems[index].copyWith(isDeleted: true);
         final listId = _itemOriginMap[itemId];
         if (listId != null) {
-          listDeltas[listId] = (listDeltas[listId] ?? 0) - 1;
+          listDeltas[listId] = (listDeltas[listId] ?? ListCountChange.none) +
+              ListCountChange.deleted(wasActive: true, wasDeleted: false);
         }
 
         _shoppingModeItems.removeAt(index);
@@ -223,13 +230,18 @@ class ShoppingProvider extends ChangeNotifier {
       final compIndex = _shoppingCompletedItems.indexWhere((item) => item.id == itemId);
       if (compIndex != -1) {
         final item = _shoppingCompletedItems[compIndex].copyWith(isDeleted: true);
+        final listId = _itemOriginMap[itemId];
+        if (listId != null) {
+          listDeltas[listId] = (listDeltas[listId] ?? ListCountChange.none) +
+              ListCountChange.deleted(wasActive: false, wasDeleted: false);
+        }
         _shoppingCompletedItems.removeAt(compIndex);
         await _updateOriginListStorage(itemId, item);
       }
     }
 
     for (final entry in listDeltas.entries) {
-      ActiveItemCount.adjust(entry.key, entry.value);
+      ActiveItemCount.adjust(entry.key, entry.value.active, totalDelta: entry.value.total);
     }
 
     _lists.clearSelection();
@@ -238,7 +250,7 @@ class ShoppingProvider extends ChangeNotifier {
 
   Future<void> restoreDeletedShoppingItems(List<String> itemIds) async {
     if (AuthService.currentUserId == null) return;
-    final listDeltas = <String, int>{};
+    final listDeltas = <String, ListCountChange>{};
 
     for (final itemId in itemIds) {
       final listId = _itemOriginMap[itemId];
@@ -257,8 +269,9 @@ class ShoppingProvider extends ChangeNotifier {
 
         await docRef.update({'isDeleted': false});
 
+        listDeltas[listId] = (listDeltas[listId] ?? ListCountChange.none) +
+            ListCountChange.broughtBack(wasDeleted: true, wasInactive: !item.isCompleted);
         if (!item.isCompleted) {
-          listDeltas[listId] = (listDeltas[listId] ?? 0) + 1;
           _shoppingModeItems.insert(0, item);
         } else {
           _shoppingCompletedItems.insert(0, item);
@@ -269,7 +282,7 @@ class ShoppingProvider extends ChangeNotifier {
     }
 
     for (final entry in listDeltas.entries) {
-      ActiveItemCount.adjust(entry.key, entry.value);
+      ActiveItemCount.adjust(entry.key, entry.value.active, totalDelta: entry.value.total);
     }
 
     _lists.rebuildOpenList();
@@ -281,6 +294,11 @@ class ShoppingProvider extends ChangeNotifier {
     if (compIndex == -1) return;
 
     final item = _shoppingCompletedItems[compIndex].copyWith(isDeleted: true);
+    final listId = _itemOriginMap[itemId];
+    if (listId != null) {
+      final change = ListCountChange.deleted(wasActive: false, wasDeleted: false);
+      ActiveItemCount.adjust(listId, change.active, totalDelta: change.total);
+    }
     _shoppingCompletedItems.removeAt(compIndex);
     await _updateOriginListStorage(itemId, item);
     notifyListeners();

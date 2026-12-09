@@ -4,9 +4,11 @@ class MacroList {
   final String typeId;
   final double displayOrder;
   final DateTime createdAt;
+  final DateTime? updatedAt;
   final List<String> editors;
   final String ownerId;
   final int activeItemCount;
+  final int totalItemCount;
   final Map<String, String> editorProfiles; // NEW: Denormalized profile cache {uid: displayName}
 
   MacroList({
@@ -15,9 +17,11 @@ class MacroList {
     required this.typeId,
     this.displayOrder = 100.0,
     required this.createdAt,
+    this.updatedAt,
     required this.editors,
     required this.ownerId,
     this.activeItemCount = -1,
+    this.totalItemCount = -1,
     required this.editorProfiles, // NEW
   });
 
@@ -28,9 +32,11 @@ class MacroList {
       'typeId': typeId,
       'displayOrder': displayOrder,
       'createdAt': createdAt.toIso8601String(),
+      'updatedAt': (updatedAt ?? createdAt).toIso8601String(),
       'editors': editors,
       'ownerId': ownerId,
       'activeItemCount': activeItemCount,
+      'totalItemCount': totalItemCount,
       'editorProfiles': editorProfiles, // NEW
     };
   }
@@ -44,9 +50,11 @@ class MacroList {
       createdAt: map['createdAt'] != null
           ? DateTime.parse(map['createdAt'])
           : DateTime.now(),
+      updatedAt: map['updatedAt'] != null ? DateTime.parse(map['updatedAt']) : null,
       editors: List<String>.from(map['editors'] ?? []),
       ownerId: map['ownerId'] ?? '',
       activeItemCount: map['activeItemCount'] ?? -1,
+      totalItemCount: map['totalItemCount'] ?? -1,
       // NEW: Safely parse the map from Firestore
       editorProfiles: Map<String, String>.from(map['editorProfiles'] ?? {}),
     );
@@ -59,6 +67,8 @@ class MacroList {
     List<String>? editors,
     String? ownerId,
     int? activeItemCount,
+    int? totalItemCount,
+    DateTime? updatedAt,
     Map<String, String>? editorProfiles,
   }) {
     return MacroList(
@@ -67,9 +77,11 @@ class MacroList {
       typeId: typeId ?? this.typeId,
       displayOrder: displayOrder ?? this.displayOrder,
       createdAt: createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
       editors: editors ?? this.editors,
       ownerId: ownerId ?? this.ownerId,
       activeItemCount: activeItemCount ?? this.activeItemCount,
+      totalItemCount: totalItemCount ?? this.totalItemCount,
       editorProfiles: editorProfiles ?? this.editorProfiles, // NEW
     );
   }

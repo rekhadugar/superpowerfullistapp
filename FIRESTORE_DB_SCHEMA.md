@@ -50,15 +50,19 @@ The root collection housing all lists across the entire platform. Users query th
   "typeId": "string (e.g., 'sys_shopping')",
   "displayOrder": "number (float)",
   "createdAt": "timestamp",
+  "updatedAt": "timestamp",
   "editors": ["string (uid 1)", "string (uid 2)"], 
   "ownerId": "string (uid)",
-  "activeItemCount": "number (integer)"
+  "activeItemCount": "number (integer)",
+  "totalItemCount": "number (integer)"
 }
 
 ```
 
 * **`editors`:** Drives the read/write security rules and powers the native offline-cache queries.
 * **`ownerId`:** Enforces destructive permissions (only this UID can delete the document and its subcollections).
+* **`updatedAt`:** The last change to the list itself, such as a rename, a share, or a reorder. Adding or checking an item does not move it. A list written before this field uses `createdAt`.
+* **`totalItemCount`:** Items still on the list, including checked ones. `-1` means the count has not been stored yet. `activeItemCount` is the same set with checked items left out.
 
 **Subcollection:** `/lists/{listId}/items/{itemId}`
 Houses the actual list items. By decoupling items from the user profile, all `editors` subscribe to this exact path for real-time `snapshots()`.

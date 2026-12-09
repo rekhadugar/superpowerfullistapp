@@ -31,6 +31,10 @@ Checking an item off appends a `completionLog` entry on that same item and remov
 
 Aisle order is per store. `SettingsProvider.aislePathFor` resolves it. A store without a custom route uses the type's category order. Items inside an aisle are alphabetical. `ShoppingModeEngine.withLearnedStore` records a named store when an item is checked off there. "Any" is not stored as a learned location.
 
+## Lists tab
+
+`ListsTabDestination` decides the Lists tap. On the Lists tab it flips between the open list and `ListSelectionScreen`. From Shop or Profile it opens the last list. A card calls `MacroListProvider.setActiveList` and closes the page. The Everything card has no tap. A card shows the active count, the total of items still on the list, and the last change to the list itself. Item adds and check-offs move the counts and leave that time alone. The root scaffold has no drawer. The list screen's leading icon toggles compact view. Each list card can open the existing share sheet.
+
 ## Collaboration
 
 Lists live in `/lists/{listId}` with an `editors` array and `ownerId`. Items live in `/lists/{listId}/items/{itemId}`. Invitations live under `/users/{uid}/invitations`. Group definitions and store aisle paths are device-local in `SharedPreferences`.

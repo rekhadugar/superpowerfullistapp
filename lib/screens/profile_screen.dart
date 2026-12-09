@@ -128,7 +128,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         .doc(listId)
                                         .update({
                                       'editors': FieldValue.arrayUnion([uid]),
-                                      'editorProfiles.$uid': displayName
+                                      'editorProfiles.$uid': displayName,
+                                      'updatedAt': DateTime.now().toIso8601String(),
                                     });
                                   }
 

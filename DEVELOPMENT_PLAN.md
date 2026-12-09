@@ -22,6 +22,7 @@
 - The circle tap target is 15% larger than the icon. The icon size and the row layout stay the same.
 - The edit sheet shows store and category as one scrolling pill row. The header opens a page to pick or add one, and the current choice is highlighted.
 - A reverse swipe closes the row once more than a fifth of the open color is showing. On the delete side, the blue and red count together, and 15% of that strip closes even after the finger crosses onto the green side.
+- The Lists tab toggles a selection page. On a list, the first tap opens it and the next tap returns. Coming from Shop or Profile opens the last list. Cards are grouped by type and show the name, the active count, the total, who the list is shared with, and the last change to the list itself. New List and the temporary Settings entry are on the page. The Everything card does nothing. The side drawer is gone. The list screen's leading icon toggles compact view. Each list card opens the existing share sheet.
 
 ## Active
 
@@ -29,7 +30,8 @@
 
 ## Upcoming
 
-- Replace the side drawer with a list selection page. The Lists tab toggles it: on a list, the first tap opens the page, and the next tap returns to the last opened list. Coming from Shop or Profile opens that last list. The page keeps the drawer's current lists, grouped by type (Shopping, Movies, Restaurants, and custom types), plus New List. Settings moves with them unless Profile should own it alone. Sharing a list is a later action on this page, not the first slice. An Everything card is a placeholder for shopping items from every list. Each list is a rectangular card with its name, active count, total count, who it is shared with, and when it was last updated. The list screen drops the menu icon. That spot becomes the existing compact-mode toggle.
+- Build the Everything list. It gathers shopping items from every list. The card on the selection page is only a placeholder until then.
+- Finish the main settings page. The temporary Settings entry on the list selection page can leave once that page is the real home for those controls.
 - Assess the USDA food dictionary and parse it so search is simpler and duplicate names are removed at the source, instead of collapsed only when suggestions are shown.
 - Confirm drag, section order, and store routes on a device. Unit tests pass. The gesture has not been exercised on a phone in this session.
 - Decide whether group order and aisle paths should sync through Firestore so collaborators share one route.

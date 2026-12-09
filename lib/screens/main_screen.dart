@@ -350,13 +350,16 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               leadingWidth: _isQuickAdding ? 0 : titleSideSlot,
               leading: _isQuickAdding
                   ? const SizedBox.shrink()
-                  : Builder(
-                builder: (context) => IconButton(
-                  icon: Icon(Icons.menu_rounded, size: geometry.iconSize, color: theme.textTheme.titleMedium?.color),
-                  padding: EdgeInsets.zero,
-                  constraints: BoxConstraints.tightFor(width: titleSideSlot, height: kToolbarHeight),
-                  onPressed: () => context.findRootAncestorStateOfType<ScaffoldState>()?.openDrawer(),
+                  : IconButton(
+                tooltip: listProvider.isCompactView ? 'Standard view' : 'Compact view',
+                icon: Icon(
+                  Icons.compress_rounded,
+                  size: geometry.iconSize,
+                  color: listProvider.isCompactView ? AppColors.primaryAction : theme.textTheme.titleMedium?.color,
                 ),
+                padding: EdgeInsets.zero,
+                constraints: BoxConstraints.tightFor(width: titleSideSlot, height: kToolbarHeight),
+                onPressed: () => listProvider.toggleCompactView(),
               ),
               titleSpacing: 0,
               title: AnimatedContainer(

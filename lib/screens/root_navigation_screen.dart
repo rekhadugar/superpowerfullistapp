@@ -4,11 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 
+import '../engine/lists_tab_destination.dart';
 import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
 import '../providers/shopping_provider.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_drawer.dart';
+import 'list_selection_screen.dart';
 import 'main_screen.dart';
 import 'shopping_mode_screen.dart';
 import 'profile_screen.dart'; // FIXED: Added new import
@@ -22,6 +23,7 @@ class RootNavigationScreen extends StatefulWidget {
 
 class _RootNavigationScreenState extends State<RootNavigationScreen> {
   int _currentIndex = 0;
+  bool _pickerOpen = false;
   bool _isScrollVisible = true;
 
   final List<Widget> _screens = [
@@ -48,7 +50,22 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> {
     return Expanded(
       child: GestureDetector(
         onTap: () {
-          setState(() => _currentIndex = index);
+          if (index == 0) {
+            final next = ListsTabDestination.afterListsTap(
+              onListsTab: _currentIndex == 0,
+              pickerOpen: _pickerOpen,
+            );
+            setState(() {
+              _currentIndex = 0;
+              _pickerOpen = next.pickerOpen;
+            });
+            return;
+          }
+
+          setState(() {
+            _currentIndex = index;
+            _pickerOpen = false;
+          });
 
           if (index == 1) {
             final macroLists = context.read<MacroListProvider>().lists;
@@ -90,7 +107,6 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> {
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      drawer: const AppDrawer(),
       body: Stack(
         children: [
           NotificationListener<ScrollNotification>(
@@ -100,6 +116,15 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> {
               children: _screens,
             ),
           ),
+          if (_currentIndex == 0 && _pickerOpen)
+            Positioned.fill(
+              child: ListSelectionScreen(
+                onOpenList: (id) {
+                  context.read<MacroListProvider>().setActiveList(id);
+                  setState(() => _pickerOpen = false);
+                },
+              ),
+            ),
           AnimatedPositioned(
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeOutCubic,

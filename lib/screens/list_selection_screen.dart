@@ -1,0 +1,121 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../engine/list_card_facts.dart';
+import '../models/macro_list.dart';
+import '../providers/macro_list_provider.dart';
+import '../providers/settings_provider.dart';
+import '../services/auth_service.dart';
+import '../theme/app_constants.dart';
+import '../theme/app_theme.dart';
+import '../widgets/list_selection_card.dart';
+import '../widgets/section_header.dart';
+import '../widgets/share_list_sheet.dart';
+import '../widgets/shared_avatars.dart';
+import 'create_list_screen.dart';
+import 'global_settings_screen.dart';
+
+/// The page the Lists tab opens over the current list.
+class ListSelectionScreen extends StatelessWidget {
+  final ValueChanged<String> onOpenList;
+
+  const ListSelectionScreen({
+    super.key,
+    required this.onOpenList,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final lists = context.watch<MacroListProvider>();
+    final settings = context.watch<SettingsProvider>();
+    final activeId = lists.activeListId;
+    final currentUserId = AuthService.currentUserId ?? '';
+    final bottomInset = MediaQuery.of(context).padding.bottom + AppConstants.listBottomClearance;
+
+    final groups = <Widget>[
+      const SectionHeader(title: 'Everything'),
+      const ListSelectionCard(
+        title: 'Everything',
+        detail: 'Shopping items from every list',
+      ),
+    ];
+
+    for (final type in settings.allTypes) {
+      final typeLists = lists.lists.where((list) => list.typeId == type.id).toList()
+        ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+      if (typeLists.isEmpty) continue;
+
+      groups.add(SectionHeader(title: type.name));
+      for (final list in typeLists) {
+        groups.add(_listCard(context, list, activeId == list.id, currentUserId));
+      }
+    }
+
+    return ColoredBox(
+      color: theme.scaffoldBackgroundColor,
+      child: Column(
+        children: [
+          AppBar(
+            automaticallyImplyLeading: false,
+            backgroundColor: theme.scaffoldBackgroundColor,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            surfaceTintColor: Colors.transparent,
+            title: Text('Lists', style: theme.textTheme.titleLarge),
+            actions: [
+              IconButton(
+                tooltip: 'New list',
+                onPressed: () {
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const CreateListScreen()));
+                },
+                icon: const Icon(Icons.add_circle_outline, color: AppColors.primaryAction),
+              ),
+              IconButton(
+                tooltip: 'Settings',
+                onPressed: () {
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const GlobalSettingsScreen()));
+                },
+                icon: Icon(Icons.settings_outlined, color: theme.textTheme.titleMedium?.color),
+              ),
+            ],
+          ),
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.only(bottom: bottomInset),
+              children: groups,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _listCard(BuildContext context, MacroList list, bool selected, String currentUserId) {
+    final counts = listCardCounts(active: list.activeItemCount, total: list.totalItemCount);
+    return ListSelectionCard(
+      title: list.name,
+      detail: counts.isEmpty ? null : counts,
+      caption: listUpdatedLabel(list.updatedAt ?? list.createdAt, DateTime.now()),
+      selected: selected,
+      onTap: () => onOpenList(list.id),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (list.editors.length > 1)
+            SharedAvatars(
+              profiles: list.editorProfiles,
+              currentUserId: currentUserId,
+            ),
+          IconButton(
+            tooltip: 'Share list',
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            onPressed: () => ShareListSheet.show(context, list),
+            icon: const Icon(Icons.person_add_alt_1_rounded, color: AppColors.primaryAction),
+          ),
+        ],
+      ),
+    );
+  }
+}

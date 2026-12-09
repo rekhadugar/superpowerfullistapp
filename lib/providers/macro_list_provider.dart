@@ -109,12 +109,14 @@ class MacroListProvider extends ChangeNotifier {
       if (list.displayOrder > maxOrder) maxOrder = list.displayOrder;
     }
 
+    final now = DateTime.now();
     final newList = MacroList(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      id: now.millisecondsSinceEpoch.toString(),
       name: name.trim(),
       typeId: typeId,
       displayOrder: maxOrder + 100.0,
-      createdAt: DateTime.now(),
+      createdAt: now,
+      updatedAt: now,
       editors: [uid],
       ownerId: uid,
       editorProfiles: {uid: displayName}, // NEW: Initialize the profile map
@@ -133,7 +135,8 @@ class MacroListProvider extends ChangeNotifier {
     // FIXED: Remove the user from the editors array AND wipe their profile from the cache map
     await FirebaseFirestore.instance.collection('lists').doc(id).update({
       'editors': FieldValue.arrayRemove([uid]),
-      'editorProfiles.$uid': FieldValue.delete() // Dot notation to delete specific map key
+      'editorProfiles.$uid': FieldValue.delete(),
+      'updatedAt': DateTime.now().toIso8601String(),
     });
 
     if (_activeListId == id) {
@@ -154,7 +157,10 @@ class MacroListProvider extends ChangeNotifier {
     await FirebaseFirestore.instance
         .collection('lists')
         .doc(id)
-        .update({'name': newName.trim()});
+        .update({
+      'name': newName.trim(),
+      'updatedAt': DateTime.now().toIso8601String(),
+    });
   }
 
   Future<void> deleteList(String id) async {
@@ -219,7 +225,10 @@ class MacroListProvider extends ChangeNotifier {
         writes++;
         batch.update(
           FirebaseFirestore.instance.collection('lists').doc(list.id),
-          {'displayOrder': order},
+          {
+            'displayOrder': order,
+            'updatedAt': DateTime.now().toIso8601String(),
+          },
         );
       }
     }

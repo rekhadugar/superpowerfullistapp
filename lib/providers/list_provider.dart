@@ -9,6 +9,7 @@ import '../data/mock_global_dictionary.dart';
 import '../engine/checkoff_cue.dart';
 import '../engine/completion_history.dart';
 import '../engine/item_layout_engine.dart';
+import '../engine/list_card_facts.dart';
 import '../engine/item_reuse.dart';
 import '../engine/item_variant.dart';
 import '../engine/pending_items.dart';
@@ -19,6 +20,7 @@ import '../engine/sticky_header_engine.dart';
 import '../engine/suggestion_ranker.dart';
 import '../models/completion_event.dart';
 import '../models/list_item.dart';
+import '../models/macro_list.dart';
 import '../services/active_item_count.dart';
 import '../services/auth_service.dart';
 
@@ -255,9 +257,13 @@ class ListProvider extends ChangeNotifier {
           .collection('items')
           .get();
 
+      var active = 0;
+      var total = 0;
       for (var doc in snapshot.docs) {
         final item = ListItem.fromMap(doc.data());
         if (!item.isDeleted) {
+          total++;
+          if (!item.isCompleted) active++;
           _globalUserItems.add(SmartItem(
             title: item.title,
             category: item.category,
@@ -266,6 +272,15 @@ class ListProvider extends ChangeNotifier {
             tags: item.attributeRows,
           ));
         }
+      }
+      if (list is MacroList) {
+        ActiveItemCount.seedMissing(
+          list.id,
+          active: active,
+          total: total,
+          storedActive: list.activeItemCount,
+          storedTotal: list.totalItemCount,
+        );
       }
     }
     notifyListeners();
@@ -466,7 +481,7 @@ class ListProvider extends ChangeNotifier {
         );
         _buildDisplayList();
         _buildCheckedDisplayList();
-        ActiveItemCount.adjust(_currentListId!, 1);
+        ActiveItemCount.adjust(_currentListId!, ListCountChange.reopened.active, totalDelta: ListCountChange.reopened.total);
         _writeHistory(_items[index]);
         _flashItem(_items[index].id);
       }
@@ -496,7 +511,7 @@ class ListProvider extends ChangeNotifier {
     _items.add(newItem);
     _pendingItemIds.add(newItem.id);
     _buildDisplayList();
-    ActiveItemCount.adjust(_currentListId!, 1);
+    ActiveItemCount.adjust(_currentListId!, ListCountChange.created.active, totalDelta: ListCountChange.created.total);
 
     _flashItemId = newItem.id;
     notifyListeners();
@@ -540,9 +555,12 @@ class ListProvider extends ChangeNotifier {
 
     final index = _items.indexWhere((item) => item.id == id);
     if (index != -1) {
-      if (!_items[index].isDeleted && !_items[index].isCompleted) {
-        ActiveItemCount.adjust(_currentListId!, -1);
-      }
+      final item = _items[index];
+      final change = ListCountChange.deleted(
+        wasActive: !item.isDeleted && !item.isCompleted,
+        wasDeleted: item.isDeleted,
+      );
+      ActiveItemCount.adjust(_currentListId!, change.active, totalDelta: change.total);
 
       // FIXED: Synced with the shared collection path
       FirebaseFirestore.instance
@@ -588,6 +606,11 @@ class ListProvider extends ChangeNotifier {
 
       if (exactMatchIndex != -1) {
         final existingItem = _items[exactMatchIndex];
+        final change = ListCountChange.deleted(
+          wasActive: !oldItem.isDeleted && !oldItem.isCompleted,
+          wasDeleted: oldItem.isDeleted,
+        );
+        ActiveItemCount.adjust(_currentListId!, change.active, totalDelta: change.total);
         batch.update(listRef.doc(existingItem.id), {
           'quantity': (existingItem.quantity + newQty).clamp(0, 99),
           'unit': newUnit,
@@ -978,19 +1001,23 @@ class ListProvider extends ChangeNotifier {
     final batch = FirebaseFirestore.instance.batch();
     final listRef = FirebaseFirestore.instance.collection('lists').doc(_currentListId).collection('items');
 
-    int activeDeleted = 0;
+    var removed = ListCountChange.none;
 
     for (String id in deletedIds) {
       final index = _items.indexWhere((item) => item.id == id);
       if (index != -1) {
-        if (!_items[index].isCompleted && !_items[index].isDeleted) activeDeleted++;
+        final item = _items[index];
+        removed += ListCountChange.deleted(
+          wasActive: !item.isCompleted && !item.isDeleted,
+          wasDeleted: item.isDeleted,
+        );
 
         _items[index] = _items[index].copyWith(isDeleted: true);
         batch.update(listRef.doc(id), {'isDeleted': true});
       }
     }
 
-    if (activeDeleted > 0) ActiveItemCount.adjust(_currentListId!, -activeDeleted);
+    ActiveItemCount.adjust(_currentListId!, removed.active, totalDelta: removed.total);
     batch.commit();
     clearSelection();
     _buildDisplayList();
@@ -1004,12 +1031,16 @@ class ListProvider extends ChangeNotifier {
 
     final batch = FirebaseFirestore.instance.batch();
     final listRef = FirebaseFirestore.instance.collection('lists').doc(_currentListId).collection('items');
-    int activeRestored = 0;
+    var restored = ListCountChange.none;
 
     for (String id in ids) {
       final index = _items.indexWhere((item) => item.id == id);
       if (index != -1) {
-        if (_items[index].isDeleted || _items[index].isCompleted) activeRestored++;
+        final item = _items[index];
+        restored += ListCountChange.broughtBack(
+          wasDeleted: item.isDeleted,
+          wasInactive: item.isDeleted || item.isCompleted,
+        );
 
         _items[index] = _items[index].isCompleted
             ? _reopened(_items[index])
@@ -1017,8 +1048,8 @@ class ListProvider extends ChangeNotifier {
         batch.update(listRef.doc(id), _historyFields(_items[index]));
       }
     }
-    if (activeRestored > 0) {
-      ActiveItemCount.adjust(_currentListId!, activeRestored);
+    if (restored.active != 0 || restored.total != 0) {
+      ActiveItemCount.adjust(_currentListId!, restored.active, totalDelta: restored.total);
       batch.commit();
       _buildDisplayList();
       _buildCheckedDisplayList();
@@ -1038,7 +1069,10 @@ class ListProvider extends ChangeNotifier {
     final sourceRef = FirebaseFirestore.instance.collection('lists').doc(_currentListId).collection('items');
     final destRef = FirebaseFirestore.instance.collection('lists').doc(targetListId).collection('items');
 
-    int activeMoved = itemsToMove.where((i) => !i.isCompleted && !i.isDeleted).length;
+    final moved = itemsToMove.fold(
+      ListCountChange.none,
+      (change, item) => change + ListCountChange.copied(wasDeleted: item.isDeleted, wasCompleted: item.isCompleted),
+    );
 
     _items.removeWhere((item) => _selectedItemIds.contains(item.id));
     _buildDisplayList();
@@ -1049,10 +1083,8 @@ class ListProvider extends ChangeNotifier {
       batch.set(destRef.doc(item.id), item.toMap());
     }
 
-    if (activeMoved > 0) {
-      ActiveItemCount.adjust(_currentListId!, -activeMoved);
-      ActiveItemCount.adjust(targetListId, activeMoved);
-    }
+    ActiveItemCount.adjust(_currentListId!, -moved.active, totalDelta: -moved.total);
+    ActiveItemCount.adjust(targetListId, moved.active, totalDelta: moved.total);
 
     await batch.commit();
     clearSelection();
@@ -1070,7 +1102,10 @@ class ListProvider extends ChangeNotifier {
     final batch = FirebaseFirestore.instance.batch();
     final destRef = FirebaseFirestore.instance.collection('lists').doc(targetListId).collection('items');
 
-    int activeCopied = itemsToCopy.where((i) => !i.isCompleted && !i.isDeleted).length;
+    final copied = itemsToCopy.fold(
+      ListCountChange.none,
+      (change, item) => change + ListCountChange.copied(wasDeleted: item.isDeleted, wasCompleted: item.isCompleted),
+    );
     int timeOffset = 0;
 
     for (var original in itemsToCopy) {
@@ -1084,7 +1119,7 @@ class ListProvider extends ChangeNotifier {
       timeOffset++;
     }
 
-    if (activeCopied > 0) ActiveItemCount.adjust(targetListId, activeCopied);
+    ActiveItemCount.adjust(targetListId, copied.active, totalDelta: copied.total);
 
     await batch.commit();
     clearSelection();
@@ -1114,8 +1149,11 @@ class ListProvider extends ChangeNotifier {
     }
 
     if (newItems.isNotEmpty) {
-      int activeCopied = newItems.where((i) => !i.isCompleted && !i.isDeleted).length;
-      if (activeCopied > 0) ActiveItemCount.adjust(_currentListId!, activeCopied);
+      final copied = newItems.fold(
+        ListCountChange.none,
+        (change, item) => change + ListCountChange.copied(wasDeleted: item.isDeleted, wasCompleted: item.isCompleted),
+      );
+      ActiveItemCount.adjust(_currentListId!, copied.active, totalDelta: copied.total);
 
       _items.addAll(newItems);
       batch.commit();
@@ -1132,6 +1170,7 @@ class ListProvider extends ChangeNotifier {
     final batch = FirebaseFirestore.instance.batch();
     final listRef = FirebaseFirestore.instance.collection('lists').doc(_currentListId).collection('items');
     bool changed = false;
+    var removed = ListCountChange.none;
 
     for (int i = 0; i < _items.length; i++) {
       var updated = _items[i];
@@ -1141,6 +1180,7 @@ class ListProvider extends ChangeNotifier {
         itemChanged = true;
       }
       if (updated.isCompleted && !updated.isDeleted) {
+        removed += ListCountChange.deleted(wasActive: false, wasDeleted: false);
         updated = updated.copyWith(isDeleted: true);
         itemChanged = true;
       }
@@ -1150,6 +1190,7 @@ class ListProvider extends ChangeNotifier {
       changed = true;
     }
     if (changed) {
+      ActiveItemCount.adjust(_currentListId!, removed.active, totalDelta: removed.total);
       batch.commit();
       _buildDisplayList();
       _buildCheckedDisplayList();
@@ -1249,7 +1290,11 @@ class ListProvider extends ChangeNotifier {
       clearCompletedAt: true,
       completionLog: const [],
     );
-    ActiveItemCount.adjust(_currentListId!, 1);
+    final change = ListCountChange.broughtBack(
+      wasDeleted: item.isDeleted,
+      wasInactive: item.isDeleted || item.isCompleted,
+    );
+    ActiveItemCount.adjust(_currentListId!, change.active, totalDelta: change.total);
     _writeHistory(_items[index]);
     _buildDisplayList();
     _buildCheckedDisplayList();
@@ -1280,7 +1325,11 @@ class ListProvider extends ChangeNotifier {
       completedAt: at ?? DateTime.now(),
       completionLog: restoredLog,
     );
-    if (wasActive) ActiveItemCount.adjust(_currentListId!, -1);
+    ActiveItemCount.adjust(
+      _currentListId!,
+      wasActive ? -1 : 0,
+      totalDelta: item.isDeleted ? 1 : 0,
+    );
     _writeHistory(_items[index]);
     _buildDisplayList();
     _buildCheckedDisplayList();
