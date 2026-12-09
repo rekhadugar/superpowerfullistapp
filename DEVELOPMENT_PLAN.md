@@ -30,8 +30,9 @@
 - Shopping lists offer a catalog of grocery chains. A matching pill is light grey with the chain's main color as the text. A section titled with that store uses the main color.
 - Compact view eases the pills and the list height together.
 - The Lists tab slides the open list off to the right and the selection page in from the left. The list title has a left chevron for that page, and every back control uses the same chevron.
-- Shopping dictionary Batch 1 maps USDA SR Legacy plus Shopify and Google taxonomies onto 22 aisles. The gzip is built by `scripts/taxonomy/build_dictionary.dart` and is not in the app binary. Firestore and Storage rules for the manifest and `app_assets/categorization/` are in the repo and have not been deployed.
-- Shopping lists categorize from a shared singular key, a per-user override, and the versioned dictionary. Gibberish and a miss use the shopper's default aisle. The rules and gzip are still unpublished.
+- Shopping dictionary Batch 1 maps USDA SR Legacy plus Shopify and Google taxonomies onto 22 aisles. The gzip is built by `scripts/taxonomy/build_dictionary.dart` and is hosted at `app_assets/categorization/item_dictionary_v1.json.gz`. Firestore and Storage rules are deployed to `listicle-36491`.
+- Shopping lists categorize from a shared singular key, a per-user override, and the versioned dictionary. Gibberish and a miss use the shopper's default aisle. The manifest is published.
+- The shopping miss callable `categorizeShoppingItem` is implemented and unit-tested. It is not deployed. It needs the `GEMINI_API_KEY` secret first.
 
 ## Active
 
@@ -42,7 +43,7 @@
 - Continue the premium look on list rows and the remaining settings screens. Keep it minimal: soft depth, no extra chrome, and no change to scroll height.
 - Build the Everything list. It gathers shopping items from every list. The card on the selection page is only a placeholder until then.
 - Finish the main settings page. The temporary Settings entry on the list selection page can leave once that page is the real home for those controls.
-- Batch 3: cached Cloud LLM fallback through a Cloud Function. No on-device model and no API key in the app. Publish the dictionary gzip and the rules before that batch.
+- Deploy `categorizeShoppingItem` after `GEMINI_API_KEY` is stored in Secret Manager. The function is Gen 2, `nodejs24`, region `us-central1`.
 - Confirm drag, section order, and store routes on a device. Unit tests pass. The gesture has not been exercised on a phone in this session.
 - Decide whether group order and aisle paths should sync through Firestore so collaborators share one route.
 - Keep `DEVELOPER_HANDOFF.md` aligned when an agent-facing rule changes.

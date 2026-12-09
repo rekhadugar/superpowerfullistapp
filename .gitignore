@@ -50,3 +50,7 @@ app.*.map.json
 /scripts/taxonomy/raw/
 /scripts/taxonomy/out/
 /scripts/clean_global_dictionary.json
+
+# Cloud Functions build output
+/functions/node_modules/
+/functions/lib/

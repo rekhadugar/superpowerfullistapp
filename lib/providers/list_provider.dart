@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/mock_global_dictionary.dart';
 import '../engine/canonical_aisles.dart';
+import '../engine/dictionary_key.dart';
 import '../engine/checkoff_cue.dart';
 import '../engine/completion_history.dart';
 import '../engine/item_layout_engine.dart';
@@ -26,6 +27,7 @@ import '../models/macro_list.dart';
 import '../services/active_item_count.dart';
 import '../services/auth_service.dart';
 import '../services/category_override_store.dart';
+import '../services/cloud_categorization_service.dart';
 import '../services/dictionary_service.dart';
 
 class ListProvider extends ChangeNotifier {
@@ -590,13 +592,55 @@ class ListProvider extends ChangeNotifier {
       CategoryOverrideStore.instance.save(resolved.overrideKey!, resolved.category);
     }
 
-    listRef.doc(newItem.id).set(newItem.toMap()).catchError((Object error) {
+    final createdId = newItem.id;
+    final createdTitle = title;
+    final createdSource = resolved.categorizationSource;
+    final createdTypeId = listTypeId;
+    final createdListId = _currentListId!;
+    listRef.doc(newItem.id).set(newItem.toMap()).then((_) {
+      _requestCloudIfMiss(
+        listId: createdListId,
+        itemId: createdId,
+        title: createdTitle,
+        source: createdSource,
+        listTypeId: createdTypeId,
+      );
+    }).catchError((Object error) {
       debugPrint('addItem failed: $error');
       _pendingItemIds.remove(newItem.id);
       _items.removeWhere((item) => item.id == newItem.id);
       _buildDisplayList();
       notifyListeners();
     });
+  }
+
+  void _requestCloudIfMiss({
+    required String listId,
+    required String itemId,
+    required String title,
+    required String? source,
+    required String? listTypeId,
+  }) {
+    if (listTypeId != shoppingTypeId || source != 'fallback_miss') return;
+    final sentKey = dictionaryKey(title);
+    if (sentKey.isEmpty) return;
+    unawaited(() async {
+      final updated = await CloudCategorizationService.instance.applyIfStillMiss(
+        listId: listId,
+        itemId: itemId,
+        title: title,
+      );
+      if (updated == null || _currentListId != listId) return;
+      final index = _items.indexWhere((item) => item.id == itemId);
+      if (index == -1) return;
+      final current = _items[index];
+      if (current.isDeleted || current.categorizationSource != 'fallback_miss') return;
+      if (dictionaryKey(current.title) != sentKey) return;
+      _items[index] = updated;
+      _buildDisplayList();
+      _buildCheckedDisplayList();
+      notifyListeners();
+    }());
   }
 
   String toggleCompletion(String id) {
@@ -747,6 +791,10 @@ class ListProvider extends ChangeNotifier {
         ActiveItemCount.adjust(_currentListId!, 1);
       }
 
+      final editedListId = _currentListId!;
+      final editedTitle = newTitle;
+      final editedSource = resolved.categorizationSource;
+      final editedTypeId = listTypeId;
       listRef.doc(id).update({
         'title': newTitle,
         'attributeRows': newAttributes,
@@ -760,6 +808,16 @@ class ListProvider extends ChangeNotifier {
         'isCompleted': false,
         'completedAt': null,
         'completionLog': <Map<String, dynamic>>[],
+      }).then((_) {
+        _requestCloudIfMiss(
+          listId: editedListId,
+          itemId: id,
+          title: editedTitle,
+          source: editedSource,
+          listTypeId: editedTypeId,
+        );
+      }).catchError((Object error) {
+        debugPrint('editItem failed: $error');
       });
 
       clearSelection();

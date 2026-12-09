@@ -6,6 +6,7 @@
 
 - Shopping dictionary build in `scripts/taxonomy/`. It maps USDA SR Legacy and the Shopify and Google taxonomies onto 22 aisles and writes a gitignored gzip. Firestore and Storage rules cover `app_config/categorization_manifest`, `app_assets/categorization/`, and per-user category overrides.
 - Shopping lists parse quantity, unit, store, and tags from the item name, then categorize from the user's overrides and the downloaded dictionary. The default aisle is chosen in the shopping type settings. Quantity can be a decimal.
+- A shopping miss can ask the `categorizeShoppingItem` callable for an aisle. The function and its Gemini secret are local until they are deployed. The item keeps its fallback aisle if the call is unavailable or the item changed.
 - `.cursorrules` and an always-on Cursor rule for root-cause diagnosis, layer boundaries, batch scope, tests, living docs, and Conventional Commits.
 - Baseline specs: `ARCHITECTURE.md`, `DEVELOPMENT_PLAN.md`, `BUG_TRACKER.md`, and this changelog.
 

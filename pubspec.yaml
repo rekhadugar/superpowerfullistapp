@@ -44,6 +44,7 @@ dependencies:
   share_plus: ^13.1.0
   csv: ^8.0.0
   firebase_storage: ^13.4.2
+  cloud_functions: ^6.0.4
   path_provider: ^2.1.5
   crypto: ^3.0.7
 

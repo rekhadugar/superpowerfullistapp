@@ -135,7 +135,34 @@ One document. Authenticated users, including anonymous guests, may read it. Clie
 * **`sha256`:** Hash of the gzip bytes, printed by `dart run scripts/taxonomy/build_dictionary.dart`.
 * **`updatedAt`:** Server timestamp of that publish.
 
-`global_item_categories` is not part of this batch. Client reads and writes of `/global_dictionary` are denied.
+### 2.3.1 `global_item_categories/{key}`
+
+Admin SDK only. Clients cannot read or write it. The key is the shared dictionary key. A positive entry lasts 90 days and a negative entry lasts 14 days.
+
+```json
+{
+  "category": "string",
+  "cleanTitle": "string",
+  "extractedTags": ["string"],
+  "confidence": "number",
+  "negative": "boolean",
+  "expiresAt": "timestamp",
+  "updatedAt": "timestamp"
+}
+```
+
+### 2.3.2 `/users/{uid}/rate_limits/categorizeShoppingItem`
+
+Admin SDK only. Counts uncached model calls in the current hour. A cache hit does not write this document.
+
+```json
+{
+  "windowStart": "timestamp",
+  "count": "number"
+}
+```
+
+Client reads and writes of `/global_dictionary` are denied.
 
 ### 2.4. Storage `app_assets/categorization/`
 
