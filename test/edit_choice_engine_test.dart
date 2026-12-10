@@ -51,6 +51,26 @@ void main() {
     expect(picked, ['Target', 'Costco', 'Aldi']);
   });
 
+  test('search keeps the current order and offers add only for a new name', () {
+    const choices = ['Target', 'Costco', 'Aldi'];
+
+    final all = EditChoiceEngine.filterAxisChoices(choices: choices, query: '  ');
+    expect(all.matches, choices);
+    expect(all.addition, isNull);
+
+    final narrowed = EditChoiceEngine.filterAxisChoices(choices: choices, query: 'co');
+    expect(narrowed.matches, ['Costco']);
+    expect(narrowed.addition, 'co');
+
+    final existing = EditChoiceEngine.filterAxisChoices(choices: choices, query: 'costco');
+    expect(existing.matches, ['Costco']);
+    expect(existing.addition, isNull);
+
+    final missing = EditChoiceEngine.filterAxisChoices(choices: choices, query: 'Jewel');
+    expect(missing.matches, isEmpty);
+    expect(missing.addition, 'Jewel');
+  });
+
   test('a chip row stops when the next chip would crowd out add', () {
     const style = TextStyle(fontSize: 14, fontWeight: FontWeight.bold);
     final wide = EditChoiceEngine.chipsThatFit(

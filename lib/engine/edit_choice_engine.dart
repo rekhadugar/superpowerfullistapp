@@ -2,6 +2,14 @@ import 'package:flutter/painting.dart';
 
 import '../theme/app_constants.dart';
 
+/// A filtered store or category list, plus a name the shopper can add.
+class AxisChoiceQuery {
+  final List<String> matches;
+  final String? addition;
+
+  const AxisChoiceQuery({required this.matches, this.addition});
+}
+
 /// Builds the choices shown on the item edit sheet.
 class EditChoiceEngine {
   static const List<String> starterUnits = ['pcs', 'lbs', 'oz', 'gal', 'pk', 'box', 'bag'];
@@ -36,6 +44,25 @@ class EditChoiceEngine {
       next.insert(0, chosen);
     }
     return next;
+  }
+
+  /// Filters [choices] in their current order. [addition] is the trimmed query
+  /// when that name is not already in the list, ignoring case.
+  static AxisChoiceQuery filterAxisChoices({
+    required List<String> choices,
+    required String query,
+  }) {
+    final clean = query.trim();
+    if (clean.isEmpty) {
+      return AxisChoiceQuery(matches: List<String>.from(choices));
+    }
+    final needle = clean.toLowerCase();
+    final matches = <String>[
+      for (final choice in choices)
+        if (choice.toLowerCase().contains(needle)) choice,
+    ];
+    final exact = choices.any((choice) => choice.toLowerCase() == needle);
+    return AxisChoiceQuery(matches: matches, addition: exact ? null : clean);
   }
 
   static List<String> appendUnique(List<String> base, Iterable<String> values, {required Set<String> excluded}) {

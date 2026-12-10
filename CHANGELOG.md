@@ -5,6 +5,7 @@
 ### Added
 
 - Shopping dictionary build in `scripts/taxonomy/`. It maps USDA SR Legacy and the Shopify and Google taxonomies onto 22 aisles and writes a gitignored gzip. The hosted dictionary is version 2 at `app_assets/categorization/item_dictionary_v2.json.gz`. Version 1 stays in the bucket. Firestore and Storage rules cover `app_config/categorization_manifest`, `app_assets/categorization/`, and per-user category overrides.
+- The store and category page is a tappable list. Search narrows it, and Add appears when the typed name is not already there.
 - Shopping quick add suggests from the open list, the shopper's aisle overrides, and the synced dictionary. A leading amount or store stays on the item when a suggestion is chosen, and short names come before long taxonomy phrases. Dictionary titles are shown in title case.
 - Shopping lists parse quantity, unit, store, and tags from the item name, then categorize from the user's overrides and the downloaded dictionary. A configured store matches anywhere in the name, including a different apostrophe. Names that are also grocery words, and phrases already in the dictionary, stay in the title unless the store has `from`, `at`, or `only`. `Giant` needs one of those cues even when it is not in the dictionary. Fractions count as quantities, and a pack count such as `2 12-pack` keeps the pack size in the title. Frozen, canned, dried, and pet words choose the aisle before a single food word does. The default aisle is chosen in the shopping type settings. Quantity can be a decimal.
 - A shopping miss can ask the `categorizeShoppingItem` callable for an aisle. The function and its Gemini secret are local until they are deployed. The item keeps its fallback aisle if the call is unavailable or the item changed.
@@ -39,7 +40,7 @@
 - Checking an item off shows a green check and a green tint, then the row collapses. Fast taps stay green together and collapse one after another.
 - Completed items is now Recent items. An item leaves Recent when it is on the list, restored, or added again.
 - The circle's tap area is 15% larger. The icon itself stays the same size.
-- Store and category on the edit sheet are one scrolling row of pills. The selected pill is blue and starts the row. Choosing another pill in the row highlights it without moving the row. The header opens a page to pick or add a store or category, with the current one highlighted.
+- Store and category on the edit sheet are one scrolling row of pills. The selected pill is blue and starts the row. Choosing another pill in the row highlights it without moving the row. The header opens a searchable list for that choice.
 - Reversing a swipe after more than a fifth of that side's color is showing closes the row. The close peeks at about 15% of the other color, then snaps shut. On the delete side, edit and delete count as one strip, and 15% of that strip closes even if the finger has crossed onto the green side.
 - Tapping the list title opens a full-width add field. The title and the field share a shorter height and barely rounded corners. Barcode and voice icons sit at the field's right edge as placeholders. The back button and the check button are gone.
 - The list title sits centered between the menu and the overflow icon, and the box is a little wider. The add hint starts at the left of the field.

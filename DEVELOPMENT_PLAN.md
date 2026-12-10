@@ -33,6 +33,7 @@
 - Shopping dictionary Batch 1 maps USDA SR Legacy plus Shopify and Google taxonomies onto 22 aisles. The gzip is built by `scripts/taxonomy/build_dictionary.dart`. Version 2 is hosted at `app_assets/categorization/item_dictionary_v2.json.gz`, and version 1 remains in the bucket. Firestore and Storage rules are deployed to `listicle-36491`.
 - Shopping lists categorize from a shared singular key, a per-user override, and the versioned dictionary. Gibberish and a miss use the shopper's default aisle. The manifest is published.
 - Shopping quick add reads the open list, Tier 1 overrides, and the synced dictionary. A typed amount or store is kept when a suggestion is chosen. Other list types suggest only their own items.
+- The store and category picker is a searchable list. Add appears when the typed name is new. The current choice stays first and highlighted.
 - The shopping miss callable `categorizeShoppingItem` is implemented and unit-tested. It is not deployed. It needs the `GEMINI_API_KEY` secret first.
 
 ## Active
