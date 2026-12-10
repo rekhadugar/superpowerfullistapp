@@ -1,6 +1,8 @@
 import 'package:flutter/painting.dart';
 
 import '../theme/app_constants.dart';
+import 'store_match.dart';
+import 'suggestion_ranker.dart';
 
 /// A filtered store or category list, plus a name the shopper can add.
 class AxisChoiceQuery {
@@ -8,6 +10,22 @@ class AxisChoiceQuery {
   final String? addition;
 
   const AxisChoiceQuery({required this.matches, this.addition});
+}
+
+class _AxisScore {
+  final int band;
+  final int distance;
+
+  const _AxisScore(this.band, this.distance);
+}
+
+class _AxisHit {
+  final String label;
+  final int band;
+  final int distance;
+  final int index;
+
+  const _AxisHit(this.label, this.band, this.distance, this.index);
 }
 
 /// Builds the choices shown on the item edit sheet.
@@ -46,8 +64,12 @@ class EditChoiceEngine {
     return next;
   }
 
-  /// Filters [choices] in their current order. [addition] is the trimmed query
-  /// when that name is not already in the list, ignoring case.
+  /// Filters [choices]. An empty query keeps the current order.
+  /// A typed name stays in [addition] until it matches a choice, ignoring case.
+  /// Close spellings stay in [matches]: a name that contains the query, a query
+  /// that starts with a name of 4 or more letters, and the same edit budget as
+  /// quick add. A short query can also match the start of a longer name, so
+  /// `KRI` still finds `Kroger`.
   static AxisChoiceQuery filterAxisChoices({
     required List<String> choices,
     required String query,
@@ -57,12 +79,73 @@ class EditChoiceEngine {
       return AxisChoiceQuery(matches: List<String>.from(choices));
     }
     final needle = clean.toLowerCase();
-    final matches = <String>[
-      for (final choice in choices)
-        if (choice.toLowerCase().contains(needle)) choice,
-    ];
+    final foldedQuery = foldStoreText(clean);
+    final compactQuery = _compactChoice(clean);
+    final hits = <_AxisHit>[];
+    for (var index = 0; index < choices.length; index++) {
+      final score = _scoreAxisChoice(
+        choice: choices[index],
+        needle: needle,
+        foldedQuery: foldedQuery,
+        compactQuery: compactQuery,
+      );
+      if (score == null) continue;
+      hits.add(_AxisHit(choices[index], score.band, score.distance, index));
+    }
+    hits.sort((a, b) {
+      final byBand = a.band.compareTo(b.band);
+      if (byBand != 0) return byBand;
+      final byDistance = a.distance.compareTo(b.distance);
+      if (byDistance != 0) return byDistance;
+      return a.index.compareTo(b.index);
+    });
     final exact = choices.any((choice) => choice.toLowerCase() == needle);
-    return AxisChoiceQuery(matches: matches, addition: exact ? null : clean);
+    return AxisChoiceQuery(
+      matches: [for (final hit in hits) hit.label],
+      addition: exact ? null : clean,
+    );
+  }
+
+  static _AxisScore? _scoreAxisChoice({
+    required String choice,
+    required String needle,
+    required String foldedQuery,
+    required String compactQuery,
+  }) {
+    final folded = foldStoreText(choice);
+    final compact = _compactChoice(choice);
+    if (choice.toLowerCase() == needle) return const _AxisScore(0, 0);
+    if (compact.isNotEmpty && compact == compactQuery) return const _AxisScore(1, 0);
+    if (foldedQuery.isNotEmpty &&
+        (folded.startsWith(foldedQuery) || (compactQuery.isNotEmpty && compact.startsWith(compactQuery)))) {
+      return const _AxisScore(2, 0);
+    }
+    if (foldedQuery.isNotEmpty) {
+      for (final word in folded.split(RegExp(r'[^a-z0-9]+'))) {
+        if (word.isNotEmpty && word.startsWith(foldedQuery)) return const _AxisScore(3, 0);
+      }
+    }
+    if (compact.length >= 4 && compactQuery.startsWith(compact)) return const _AxisScore(4, 0);
+    if (foldedQuery.isNotEmpty && folded.contains(foldedQuery)) return const _AxisScore(5, 0);
+
+    final budget = SuggestionRanker.correctionBudget(compactQuery);
+    if (budget == 0 || compact.isEmpty || compactQuery.isEmpty) return null;
+    if (compact[0] != compactQuery[0]) return null;
+    if (compact.length >= SuggestionRanker.minLengthForCorrection) {
+      final full = SuggestionRanker.boundedDamerau(compact, compactQuery, budget);
+      if (full != null && full > 0) return _AxisScore(6, full);
+    }
+    if (compact.length > compactQuery.length &&
+        compactQuery.length >= SuggestionRanker.minLengthForCorrection) {
+      final head = compact.substring(0, compactQuery.length);
+      final leading = SuggestionRanker.boundedDamerau(head, compactQuery, budget);
+      if (leading != null && leading > 0) return _AxisScore(7, leading);
+    }
+    return null;
+  }
+
+  static String _compactChoice(String value) {
+    return foldStoreText(value).replaceAll(RegExp(r'[^a-z0-9]'), '');
   }
 
   static List<String> appendUnique(List<String> base, Iterable<String> values, {required Set<String> excluded}) {

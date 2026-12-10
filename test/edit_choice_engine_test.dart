@@ -71,6 +71,30 @@ void main() {
     expect(missing.addition, 'Jewel');
   });
 
+  test('a short mistype and a longer spelling still find the store', () {
+    const choices = ['Target', 'Krispy Kreme', 'Kroger', 'Aldi', 'Walmart'];
+
+    final mistype = EditChoiceEngine.filterAxisChoices(choices: choices, query: 'KRI');
+    expect(mistype.addition, 'KRI');
+    expect(mistype.matches, ['Krispy Kreme', 'Kroger']);
+
+    final plural = EditChoiceEngine.filterAxisChoices(choices: choices, query: 'Krogers');
+    expect(plural.addition, 'Krogers');
+    expect(plural.matches, ['Kroger']);
+
+    final apostrophe = EditChoiceEngine.filterAxisChoices(choices: choices, query: "Kroger's");
+    expect(apostrophe.addition, "Kroger's");
+    expect(apostrophe.matches, ['Kroger']);
+
+    final exact = EditChoiceEngine.filterAxisChoices(choices: choices, query: 'kroger');
+    expect(exact.addition, isNull);
+    expect(exact.matches.first, 'Kroger');
+
+    final tooFar = EditChoiceEngine.filterAxisChoices(choices: choices, query: 'wwm');
+    expect(tooFar.matches, isEmpty);
+    expect(tooFar.addition, 'wwm');
+  });
+
   test('a chip row stops when the next chip would crowd out add', () {
     const style = TextStyle(fontSize: 14, fontWeight: FontWeight.bold);
     final wide = EditChoiceEngine.chipsThatFit(

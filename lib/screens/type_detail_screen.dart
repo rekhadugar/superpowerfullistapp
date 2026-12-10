@@ -13,6 +13,8 @@ import '../providers/settings_provider.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_back_button.dart';
+import '../widgets/page_title_bar.dart';
+import '../widgets/slide_page_route.dart';
 import '../widgets/list_selection_card.dart';
 import 'store_aisle_path_screen.dart';
 
@@ -291,32 +293,27 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
       backgroundColor: theme.scaffoldBackgroundColor,
 
       appBar: isBatchMode
-          ? AppBar(
-        backgroundColor: AppColors.primaryAction,
+          ? PageTitleBar(
+        title: '${_selectedIds.length} Selected',
+        implyBack: false,
         leading: IconButton(
-          icon: const Icon(Icons.close, color: Colors.white),
+          icon: Icon(Icons.close, color: theme.textTheme.titleMedium?.color),
           onPressed: () => setState(() => _selectedIds.clear()),
         ),
-        title: Text('${_selectedIds.length} Selected', style: theme.textTheme.titleLarge?.copyWith(color: Colors.white)),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.delete_outline, color: Colors.white),
-            onPressed: _deleteSelectedItems,
-          ),
-        ],
+        trailing: IconButton(
+          icon: const Icon(Icons.delete_outline, color: AppColors.destructiveAction),
+          onPressed: _deleteSelectedItems,
+        ),
       )
-          : AppBar(
-        backgroundColor: theme.scaffoldBackgroundColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
+          : PageTitleBar(
+        title: widget.listType.name,
+        implyBack: false,
         leading: AppBackButton(
           onPressed: () {
             _triggerSyncOnExit(context);
             Navigator.pop(context);
           },
         ),
-        title: Text(widget.listType.name, style: theme.textTheme.titleLarge),
         bottom: TabBar(
           controller: _tabController,
           labelColor: AppColors.primaryAction,
@@ -496,7 +493,8 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
                     onPressed: () {
                       Navigator.push(
                         context,
-                        MaterialPageRoute(
+                        SlidePageRoute(
+                          slide: PageSlide.fromRight,
                           builder: (_) => StoreAislePathScreen(
                             typeId: widget.listType.id,
                             storeName: group.name,

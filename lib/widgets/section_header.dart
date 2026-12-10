@@ -6,6 +6,32 @@ import '../engine/store_brands.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 
+/// A settings or form group label. Same blue caption as an aisle heading, without
+/// the fixed aisle height.
+class PageSectionLabel extends StatelessWidget {
+  final String title;
+
+  const PageSectionLabel(this.title, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(
+        top: AppConstants.headerBottomPadding,
+        bottom: AppConstants.headerBottomPadding,
+      ),
+      child: Text(
+        title.toUpperCase(),
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: AppColors.primaryAction.withValues(alpha: 0.8),
+          fontSize: AppConstants.headerFontSize,
+        ),
+      ),
+    );
+  }
+}
+
 /// Aisle and group heading shared by the open list, recent items, and a shop trip.
 /// The compact arrow is only on a category or store header.
 class SectionHeader extends StatelessWidget {

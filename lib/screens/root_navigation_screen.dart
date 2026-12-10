@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 
 import '../engine/lists_tab_destination.dart';
+import '../engine/page_slide.dart';
 import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
 import '../providers/shopping_provider.dart';
@@ -23,19 +24,21 @@ class RootNavigationScreen extends StatefulWidget {
 }
 
 class _RootNavigationScreenState extends State<RootNavigationScreen> with TickerProviderStateMixin {
-  static const Duration _pickerSlide = Duration(milliseconds: 320);
-
   int _currentIndex = 0;
+  int _tabFrom = 0;
+  int _tabTo = 0;
   bool _pickerOpen = false;
   bool _isScrollVisible = true;
   late final AnimationController _pickerMotion;
   late final CurvedAnimation _pickerCurve;
+  late final AnimationController _tabMotion;
+  late final CurvedAnimation _tabCurve;
   late final List<Widget> _screens;
 
   @override
   void initState() {
     super.initState();
-    _pickerMotion = AnimationController(vsync: this, duration: _pickerSlide)
+    _pickerMotion = AnimationController(vsync: this, duration: pageSlideDuration)
       ..addStatusListener((status) {
         if (status == AnimationStatus.dismissed && _pickerOpen && mounted) {
           setState(() => _pickerOpen = false);
@@ -43,6 +46,12 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
       });
     _pickerCurve = CurvedAnimation(
       parent: _pickerMotion,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    _tabMotion = AnimationController(vsync: this, duration: pageSlideDuration);
+    _tabCurve = CurvedAnimation(
+      parent: _tabMotion,
       curve: Curves.easeOutCubic,
       reverseCurve: Curves.easeInCubic,
     );
@@ -57,6 +66,8 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
   void dispose() {
     _pickerCurve.dispose();
     _pickerMotion.dispose();
+    _tabCurve.dispose();
+    _tabMotion.dispose();
     super.dispose();
   }
 
@@ -72,6 +83,21 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
   void _snapToList() {
     _pickerOpen = false;
     _pickerMotion.value = 0;
+  }
+
+  void _beginTabSlide(int index) {
+    if (index == _currentIndex) return;
+    _tabFrom = _currentIndex;
+    _tabTo = index;
+    _currentIndex = index;
+    _tabMotion.forward(from: 0);
+  }
+
+  Offset _tabOffset(int index) {
+    if (_tabFrom == _tabTo || (index != _tabFrom && index != _tabTo)) {
+      return index == _currentIndex ? Offset.zero : const Offset(3, 0);
+    }
+    return tabSlideOffset(index: index, from: _tabFrom, to: _tabTo, t: _tabCurve.value);
   }
 
   bool _handleScroll(ScrollNotification notification) {
@@ -100,7 +126,7 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
             );
             if (!onListsTab) {
               setState(() {
-                _currentIndex = 0;
+                _beginTabSlide(0);
                 _snapToList();
               });
               return;
@@ -115,7 +141,7 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
           }
 
           setState(() {
-            _currentIndex = index;
+            _beginTabSlide(index);
             _snapToList();
           });
 
@@ -171,25 +197,30 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
         children: [
           NotificationListener<ScrollNotification>(
             onNotification: _handleScroll,
-            child: IndexedStack(
-              index: _currentIndex,
-              children: [
-                AnimatedBuilder(
-                  animation: _pickerCurve,
-                  builder: (context, child) {
-                    return IgnorePointer(
-                      ignoring: _pickerCurve.value > 0,
-                      child: FractionalTranslation(
-                        translation: ListPickerSlide.listOffset(_pickerCurve.value),
-                        child: child,
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_pickerCurve, _tabCurve]),
+              builder: (context, _) {
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    for (var index = 0; index < _screens.length; index++)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          ignoring: index != _currentIndex || (index == 0 && _pickerCurve.value > 0),
+                          child: FractionalTranslation(
+                            translation: _tabOffset(index),
+                            child: index == 0
+                                ? FractionalTranslation(
+                                    translation: ListPickerSlide.listOffset(_pickerCurve.value),
+                                    child: _screens[0],
+                                  )
+                                : _screens[index],
+                          ),
+                        ),
                       ),
-                    );
-                  },
-                  child: _screens[0],
-                ),
-                _screens[1],
-                _screens[2],
-              ],
+                  ],
+                );
+              },
             ),
           ),
           if (_currentIndex == 0 && _pickerOpen)

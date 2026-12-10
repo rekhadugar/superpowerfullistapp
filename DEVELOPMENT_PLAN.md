@@ -1,5 +1,7 @@
 # Development plan
 
+The product contract for the combined list, settings, sharing, Shop Mode, voice, and later devices is `PRODUCT_REQUIREMENTS.md`. This file is the milestone list.
+
 ## Completed
 
 - Polymorphic list types with two axes, alias labels, and custom types.
@@ -33,7 +35,13 @@
 - Shopping dictionary Batch 1 maps USDA SR Legacy plus Shopify and Google taxonomies onto 22 aisles. The gzip is built by `scripts/taxonomy/build_dictionary.dart`. Version 2 is hosted at `app_assets/categorization/item_dictionary_v2.json.gz`, and version 1 remains in the bucket. Firestore and Storage rules are deployed to `listicle-36491`.
 - Shopping lists categorize from a shared singular key, a per-user override, and the versioned dictionary. Gibberish and a miss use the shopper's default aisle. The manifest is published.
 - Shopping quick add reads the open list, Tier 1 overrides, and the synced dictionary. A typed amount or store is kept when a suggestion is chosen. Other list types suggest only their own items.
-- The store and category picker is a searchable list. Add appears when the typed name is new. The current choice stays first and highlighted.
+- The store and category picker is a searchable list. A close spelling stays in the results. The typed name is the first row, with Add on the right, and the keyboard Done key only dismisses the keyboard.
+- A measurement anywhere in a shopping name is parsed. The rightmost count stays the quantity and other measurements are tags. A single dictionary word chooses the aisle only when no other dictionary word disagrees.
+- A cloud aisle change scrolls the open list to the item and flashes the row in its new category.
+- A cloud tag that repeats the saved title is dropped. Product words stay in the name. A strength such as `55 mg` stays a tag.
+- Screen titles are centered and share one size and weight, inside the same rectangular plate as the open list. Status icons follow the paper brightness, including over a transparent title bar. Settings and form group labels use the aisle caption. Store, category, and trip-store choices use the same floating card as the Lists page. List row height is unchanged.
+- Page changes slide. A deeper page comes from the right, a choice page comes from the bottom, the app rises after sign-in, and sign-in drops in from the top on sign-out. Tabs slide toward the tapped tab. The list and the Lists page keep their existing slide.
+- Spelled grocery units are parsed with the quantity. `grams` stays `grams`, `of` after a unit is dropped from the title, and a number with no unit stays `pcs`.
 - The shopping miss callable `categorizeShoppingItem` is implemented and unit-tested. It is not deployed. It needs the `GEMINI_API_KEY` secret first.
 
 ## Active
@@ -42,12 +50,16 @@
 
 ## Upcoming
 
-- Continue the premium look on list rows and the remaining settings screens. Keep it minimal: soft depth, no extra chrome, and no change to scroll height.
-- Build the Everything list. It gathers shopping items from every list. The card on the selection page is only a placeholder until then.
-- Finish the main settings page. The temporary Settings entry on the list selection page can leave once that page is the real home for those controls.
+- Suggest a new shopping category when none of the 22 aisles fits. This is a plan only. The cloud still has to pick one of the 22 until this is built. Show it when the assignment is a poor fit, and also from the category selection screen. A bottom banner reads New Suggested Category. Tapping it opens a page with the product names, then two tappable category suggestions with one already selected. The shopper can confirm, dismiss, or leave one of those products uncategorized.
+- Continue the premium look on the edit sheet and the type-detail rows. Keep it minimal: soft depth, no extra chrome, and no change to scroll height.
+- Build the combined list and the selection layout in `PRODUCT_REQUIREMENTS.md`. Each type shows its combined card first, then that type's lists. The card is named All plus the type name, as in All Shopping and All Movies. It is a view over those lists, not a new saved list. Shop Mode stays.
+- Finish Profile as the only settings home, in the order that file gives. The Lists gear opens that same page. Light, dark, and match-the-phone ship with it. The custom theme engine waits until the phone apps are finished.
+- Finish sharing from that file: one household per account, edit invites, a read-only web link for someone without the app, push alerts, export, and a message copy. The current join link is a placeholder until that page exists.
+- Shared lists use one group order and one aisle route per store, stored in Firestore. Until that slice ships, both stay on the device.
+- Improve Shop Mode's entry and exit, and open store and aisle management from the list. Both are specified in `PRODUCT_REQUIREMENTS.md`.
+- After the phone app: in-app voice, then watches, then the full web and Mac apps. Phone assistants and home assistants follow. Foldables are last.
 - Deploy `categorizeShoppingItem` after `GEMINI_API_KEY` is stored in Secret Manager. The function is Gen 2, `nodejs24`, region `us-central1`.
 - Confirm drag, section order, and store routes on a device. Unit tests pass. The gesture has not been exercised on a phone in this session.
-- Decide whether group order and aisle paths should sync through Firestore so collaborators share one route.
 - Keep `DEVELOPER_HANDOFF.md` aligned when an agent-facing rule changes.
 
 ## Working agreement

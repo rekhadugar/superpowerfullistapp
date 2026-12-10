@@ -13,6 +13,7 @@ class ListItemEntry extends StatelessWidget {
   final bool canDrag;
   final SortMode sortMode;
   final bool isHighlighted;
+  final int highlightToken;
   final bool isBatchMode;
   final bool isSelected;
   final bool isEditing;
@@ -40,6 +41,7 @@ class ListItemEntry extends StatelessWidget {
     this.dragIndex = 0,
     this.canDrag = false,
     this.isHighlighted = false,
+    this.highlightToken = 0,
     this.isBatchMode = false,
     this.isSelected = false,
     this.isEditing = false,
@@ -71,6 +73,7 @@ class ListItemEntry extends StatelessWidget {
         quantity: item.quantity,
         unit: item.unit,
         isHighlighted: isHighlighted,
+        highlightToken: highlightToken,
         isDragging: false,
         isBatchModeActive: isBatchMode,
         isBatchSelected: isSelected,

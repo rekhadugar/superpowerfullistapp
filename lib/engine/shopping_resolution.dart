@@ -200,21 +200,27 @@ String? dictionaryAisle(String key, Map<String, String> dictionary) {
     if (aisle != null) return aisle;
   }
   for (var start = 1; start < words.length; start++) {
-    final phrase = words.sublist(start).join(' ');
+    final phraseWords = words.sublist(start);
+    if (phraseWords.length < 2) continue;
+    final phrase = phraseWords.join(' ');
     final hit = dictionary[phrase];
     if (hit == null || hit.isEmpty) continue;
     if (hit == 'Produce' && _hasLaterNonFood(words, start)) continue;
     return hit;
   }
-  for (var i = words.length - 1; i >= 0; i--) {
+  final hits = <String>[];
+  for (var i = 0; i < words.length; i++) {
     final word = words[i];
     if (word.length < 3 || _modifierTokens.contains(word)) continue;
     if (word == 'island' && words.contains('1000')) continue;
     final hit = dictionary[word];
     if (hit == null || hit.isEmpty) continue;
     if (hit == 'Produce' && _hasLaterNonFood(words, i)) continue;
-    return hit;
+    hits.add(hit);
   }
+  if (hits.isEmpty) return null;
+  final aisle = hits.first;
+  if (hits.every((hit) => hit == aisle)) return aisle;
   return null;
 }
 

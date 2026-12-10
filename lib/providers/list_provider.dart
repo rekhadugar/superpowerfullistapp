@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/mock_global_dictionary.dart';
 import '../engine/canonical_aisles.dart';
+import '../engine/cloud_result.dart';
 import '../engine/dictionary_key.dart';
 import '../engine/checkoff_cue.dart';
 import '../engine/completion_history.dart';
@@ -442,6 +443,10 @@ class ListProvider extends ChangeNotifier {
   String? _flashItemId;
   String? get flashItemId => _flashItemId;
   Timer? _flashTimer;
+  int _categoryMoveFollow = 0;
+  int get categoryMoveFollow => _categoryMoveFollow;
+  String? _categoryFollowId;
+  DateTime? _categoryFollowUntil;
 
   double? getOffsetForItem(String id) {
     final index = displayList.indexWhere((element) => element is ListItem && element.id == id);
@@ -626,6 +631,8 @@ class ListProvider extends ChangeNotifier {
     required Set<String> dictionaryKeys,
   }) {
     if (listTypeId != shoppingTypeId || source != 'fallback_miss') return;
+    _categoryFollowId = itemId;
+    _categoryFollowUntil = DateTime.now().add(const Duration(seconds: 8));
     final sentKey = dictionaryKey(title);
     if (sentKey.isEmpty) return;
     unawaited(() async {
@@ -642,11 +649,39 @@ class ListProvider extends ChangeNotifier {
       final current = _items[index];
       if (current.isDeleted || current.categorizationSource != 'fallback_miss') return;
       if (dictionaryKey(current.title) != sentKey) return;
+      final follow = shouldFollowCategoryMove(
+        groupedByCategory: _currentSortMode == SortMode.categories,
+        armed: _categoryFollowArmed(itemId),
+        fromCategory: current.category,
+        toCategory: updated.category,
+      );
       _items[index] = updated;
       _buildDisplayList();
       _buildCheckedDisplayList();
+      if (_categoryFollowId == itemId) {
+        _categoryFollowId = null;
+        _categoryFollowUntil = null;
+      }
+      if (follow) _presentMovedItem(itemId);
       notifyListeners();
     }());
+  }
+
+  bool _categoryFollowArmed(String itemId) {
+    final until = _categoryFollowUntil;
+    return _categoryFollowId == itemId && until != null && DateTime.now().isBefore(until);
+  }
+
+  void _presentMovedItem(String itemId) {
+    _flashItemId = itemId;
+    _categoryMoveFollow++;
+    _flashTimer?.cancel();
+    _flashTimer = Timer(const Duration(seconds: 4), () {
+      if (_flashItemId == itemId) {
+        _flashItemId = null;
+        notifyListeners();
+      }
+    });
   }
 
   String toggleCompletion(String id) {

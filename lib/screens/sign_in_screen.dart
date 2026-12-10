@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
+import '../widgets/page_title_bar.dart';
+import '../widgets/slide_page_route.dart';
 import 'root_navigation_screen.dart';
 
 class SignInScreen extends StatefulWidget {
@@ -20,7 +22,7 @@ class _SignInScreenState extends State<SignInScreen> {
 
     if (user != null && mounted) {
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const RootNavigationScreen()),
+        SlidePageRoute(builder: (_) => const RootNavigationScreen(), slide: PageSlide.fromBottom),
       );
     } else {
       if (mounted) setState(() => _isLoading = false);
@@ -39,7 +41,7 @@ class _SignInScreenState extends State<SignInScreen> {
 
     if (mounted) {
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const RootNavigationScreen()),
+        SlidePageRoute(builder: (_) => const RootNavigationScreen(), slide: PageSlide.fromBottom),
       );
     } else {
       if (mounted) setState(() => _isLoading = false);
@@ -64,10 +66,14 @@ class _SignInScreenState extends State<SignInScreen> {
               const Icon(Icons.list_alt_rounded, size: 80, color: AppColors.primaryAction),
               const SizedBox(height: 24),
 
-              Text(
-                'Welcome to Listicle',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleLarge,
+              TitlePlate(
+                child: Center(
+                  child: Text(
+                    'Welcome to Listicle',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleLarge,
+                  ),
+                ),
               ),
               const SizedBox(height: 12),
               Text(

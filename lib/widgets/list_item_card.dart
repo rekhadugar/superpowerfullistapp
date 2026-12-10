@@ -23,6 +23,7 @@ class ListItemCard extends StatefulWidget {
   final double quantity;
   final String unit;
   final bool isHighlighted;
+  final int highlightToken;
   final bool isDragging;
   final bool isFeedback;
 
@@ -50,6 +51,7 @@ class ListItemCard extends StatefulWidget {
     required this.quantity,
     required this.unit,
     this.isHighlighted = false,
+    this.highlightToken = 0,
     this.isDragging = false,
     this.isFeedback = false,
     this.isBatchModeActive = false,
@@ -96,7 +98,8 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
   @override
   void didUpdateWidget(ListItemCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.isHighlighted && !oldWidget.isHighlighted) _triggerFlash();
+    final tokenChanged = widget.highlightToken != oldWidget.highlightToken;
+    if (widget.isHighlighted && (!oldWidget.isHighlighted || tokenChanged)) _triggerFlash();
   }
 
   void _triggerFlash() {

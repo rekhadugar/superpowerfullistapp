@@ -146,12 +146,70 @@ void main() {
         dictionaryKey: 'apple juice',
         category: 'Beverages',
         cleanTitle: 'Apple juice',
-        extractedTags: ['apple juice'],
+        extractedTags: ['apple juice', 'cold pressed'],
       ),
       knownStores: stores,
       dictionaryKeys: keys,
     );
     expect(phrase.type, 'Any');
-    expect(phrase.attributeRows, ['apple juice']);
+    expect(phrase.attributeRows, ['cold pressed']);
+  });
+
+  test('a cloud tag that repeats the product name is dropped', () {
+    final updated = applyCloudResult(
+      item(
+        title: 'Pod Juice Berry Blast Salt Nic',
+        tags: const ['55 mg'],
+      ),
+      const CloudCategoryResult(
+        applied: true,
+        dictionaryKey: 'pod juice berry blast salt nic',
+        category: 'Personal Care & Beauty',
+        cleanTitle: 'Pod Juice Berry Blast Salt Nic',
+        extractedTags: ['Salt nic', '55 mg'],
+      ),
+    );
+    expect(updated.title, 'Pod Juice Berry Blast Salt Nic');
+    expect(updated.attributeRows, ['55 mg']);
+    expect(updated.category, 'Personal Care & Beauty');
+  });
+
+  test('a cloud aisle change is followed only for the add the shopper is watching', () {
+    expect(
+      shouldFollowCategoryMove(
+        groupedByCategory: true,
+        armed: true,
+        fromCategory: 'Everything Else',
+        toCategory: 'Spices',
+      ),
+      isTrue,
+    );
+    expect(
+      shouldFollowCategoryMove(
+        groupedByCategory: true,
+        armed: true,
+        fromCategory: 'Everything Else',
+        toCategory: 'everything else',
+      ),
+      isFalse,
+    );
+    expect(
+      shouldFollowCategoryMove(
+        groupedByCategory: false,
+        armed: true,
+        fromCategory: 'Everything Else',
+        toCategory: 'Spices',
+      ),
+      isFalse,
+    );
+    expect(
+      shouldFollowCategoryMove(
+        groupedByCategory: true,
+        armed: false,
+        fromCategory: 'Everything Else',
+        toCategory: 'Spices',
+      ),
+      isFalse,
+    );
   });
 }

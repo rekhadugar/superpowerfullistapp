@@ -11,6 +11,8 @@ import '../providers/shopping_provider.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../widgets/action_toast.dart';
+import '../widgets/page_title_bar.dart';
+import '../widgets/slide_page_route.dart';
 import '../widgets/fluid_edit_sheet.dart';
 import '../widgets/section_header.dart';
 import '../widgets/shopping_item_tile.dart';
@@ -37,7 +39,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
     if (trip.isLoadingShoppingMode) {
       return Scaffold(
         backgroundColor: theme.scaffoldBackgroundColor,
-        appBar: AppBar(title: const Text('Shopping Mode'), backgroundColor: theme.scaffoldBackgroundColor, elevation: 0),
+        appBar: const PageTitleBar(title: 'Shopping Mode', implyBack: false),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
@@ -71,59 +73,58 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
           backgroundColor: theme.scaffoldBackgroundColor,
           // FIXED: Contextual AppBar for Shopping Mode
           appBar: isBatchMode
-              ? AppBar(
-            backgroundColor: theme.scaffoldBackgroundColor,
-            elevation: 0,
+              ? PageTitleBar(
+            title: '${listProvider.selectedItemIds.length} Selected',
+            implyBack: false,
             leading: IconButton(
               icon: Icon(Icons.close, color: theme.textTheme.titleMedium?.color),
               onPressed: () => listProvider.clearSelection(),
             ),
-            title: Text(
-              '${listProvider.selectedItemIds.length} Selected',
-              style: theme.textTheme.titleLarge,
-            ),
-            actions: [
-              IconButton(
-                icon: Icon(Icons.select_all, color: theme.textTheme.titleMedium?.color),
-                tooltip: 'Select All',
-                onPressed: () {
-                  final allIds = <String>[];
-                  for (var items in result.mainItemsByCategory.values) {
-                    allIds.addAll(items.map((e) => e.id));
-                  }
-                  for (var items in result.alsoAvailableByCategory.values) {
-                    allIds.addAll(items.map((e) => e.id));
-                  }
-                  listProvider.selectAll(allIds);
-                },
-              ),
-              PopupMenuButton<String>(
-                icon: Icon(Icons.more_vert, color: theme.textTheme.titleMedium?.color),
-                onSelected: (String value) {
-                  if (value == 'delete') {
-                    final ids = listProvider.selectedItemIds.toList();
-                    trip.deleteShoppingItems(ids);
-                    ActionToast.show(context, '${ids.length} items deleted', () => trip.restoreDeletedShoppingItems(ids));
-                  }
-                },
-                itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-                  PopupMenuItem<String>(
-                    value: 'delete',
-                    child: Row(
-                      children: [
-                        const Icon(Icons.delete_outline, color: AppColors.destructiveAction, size: 20),
-                        const SizedBox(width: 12),
-                        Text('Delete Selected', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.destructiveAction)),
-                      ],
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: Icon(Icons.select_all, color: theme.textTheme.titleMedium?.color),
+                  tooltip: 'Select All',
+                  onPressed: () {
+                    final allIds = <String>[];
+                    for (var items in result.mainItemsByCategory.values) {
+                      allIds.addAll(items.map((e) => e.id));
+                    }
+                    for (var items in result.alsoAvailableByCategory.values) {
+                      allIds.addAll(items.map((e) => e.id));
+                    }
+                    listProvider.selectAll(allIds);
+                  },
+                ),
+                PopupMenuButton<String>(
+                  icon: Icon(Icons.more_vert, color: theme.textTheme.titleMedium?.color),
+                  onSelected: (String value) {
+                    if (value == 'delete') {
+                      final ids = listProvider.selectedItemIds.toList();
+                      trip.deleteShoppingItems(ids);
+                      ActionToast.show(context, '${ids.length} items deleted', () => trip.restoreDeletedShoppingItems(ids));
+                    }
+                  },
+                  itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+                    PopupMenuItem<String>(
+                      value: 'delete',
+                      child: Row(
+                        children: [
+                          const Icon(Icons.delete_outline, color: AppColors.destructiveAction, size: 20),
+                          const SizedBox(width: 12),
+                          Text('Delete Selected', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.destructiveAction)),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           )
-              : AppBar(
-            backgroundColor: theme.scaffoldBackgroundColor,
-            elevation: 0,
+              : PageTitleBar(
+            title: trip.activeShoppingStore!,
+            implyBack: false,
             leading: IconButton(
                 icon: Icon(Icons.close, color: theme.textTheme.titleMedium?.color),
                 onPressed: () {
@@ -131,7 +132,6 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                   trip.setShoppingStore(null);
                 }
             ),
-            title: Text(trip.activeShoppingStore!, style: theme.textTheme.titleLarge),
           ),
           body: Stack(
             children: [
@@ -179,7 +179,13 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade300)),
                                       clipBehavior: Clip.antiAlias,
                                       child: ExpansionTile(
-                                        title: Text('Also available here (${alsoAvailable.length})', style: theme.textTheme.titleMedium),
+                                        title: Text(
+                                          'Also available here (${alsoAvailable.length})',
+                                          style: theme.textTheme.labelSmall?.copyWith(
+                                            color: AppColors.primaryAction.withValues(alpha: 0.8),
+                                            fontSize: AppConstants.headerFontSize,
+                                          ),
+                                        ),
                                         children: alsoAvailable.map((item) => ShoppingItemTile(item: item, activeStore: trip.activeShoppingStore!, trip: trip, lists: listProvider)).toList(),
                                       ),
                                     ),
@@ -204,14 +210,29 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                                 child: ExpansionTile(
                                   iconColor: AppColors.primaryAction,
                                   collapsedIconColor: theme.textTheme.bodyMedium?.color,
-                                  title: Text('All Other Shopping Items', style: theme.textTheme.titleMedium),
-                                  subtitle: Text('From different aisles or stores', style: theme.textTheme.labelSmall),
+                                  title: Text(
+                                    'All Other Shopping Items',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: AppColors.primaryAction.withValues(alpha: 0.8),
+                                      fontSize: AppConstants.headerFontSize,
+                                    ),
+                                  ),
+                                  subtitle: Text('From different aisles or stores', style: theme.textTheme.bodyMedium),
                                   children: orphanedCategories.expand((category) {
                                     final items = result.alsoAvailableByCategory[category] ?? [];
                                     return [
                                       Padding(
                                         padding: const EdgeInsets.only(top: 16.0, bottom: 4.0, left: 8.0),
-                                        child: Align(alignment: Alignment.centerLeft, child: Text(category.toUpperCase(), style: theme.textTheme.labelSmall)),
+                                        child: Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: Text(
+                                            category.toUpperCase(),
+                                            style: theme.textTheme.labelSmall?.copyWith(
+                                              color: AppColors.primaryAction.withValues(alpha: 0.8),
+                                              fontSize: AppConstants.headerFontSize,
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                       ...items.map((item) => ShoppingItemTile(item: item, activeStore: trip.activeShoppingStore!, trip: trip, lists: listProvider))
                                     ];
@@ -233,7 +254,13 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                                 child: ExpansionTile(
                                   iconColor: Colors.grey,
                                   collapsedIconColor: Colors.grey,
-                                  title: Text('Hidden from this store (${result.excludedItems.length})', style: theme.textTheme.titleMedium?.copyWith(color: theme.textTheme.bodyMedium?.color)),
+                                  title: Text(
+                                    'Hidden from this store (${result.excludedItems.length})',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: AppColors.primaryAction.withValues(alpha: 0.8),
+                                      fontSize: AppConstants.headerFontSize,
+                                    ),
+                                  ),
                                   children: result.excludedItems.map((item) => Opacity(opacity: 0.5, child: ShoppingItemTile(item: item, activeStore: trip.activeShoppingStore!, trip: trip, lists: listProvider, isHidden: true))).toList(),
                                 ),
                               ),
@@ -245,7 +272,7 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
                           Padding(
                             padding: const EdgeInsets.only(top: 32.0, bottom: 24.0),
                             child: TextButton.icon(
-                              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CompletedItemsScreen(isShoppingMode: true))),
+                              onPressed: () => Navigator.push(context, SlidePageRoute(builder: (_) => const CompletedItemsScreen(isShoppingMode: true), slide: PageSlide.fromRight)),
                               icon: Icon(Icons.history_rounded, color: theme.textTheme.bodyMedium?.color),
                               label: Text('View Recent Items', style: theme.textTheme.bodyMedium),
                             ),

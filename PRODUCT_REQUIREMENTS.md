@@ -1,0 +1,198 @@
+# Product requirements
+
+Decisions for the work that is not already listed in `DEVELOPMENT_PLAN.md`. The plan file stays the milestone list. This file is the contract for what those milestones mean.
+
+The phone app for iOS and Android comes first. Watches, the full web and Mac apps, and foldables wait until that phone app is finished. A small web page for shared links is part of sharing, not the full web app.
+
+## Already in the app
+
+- Lists are grouped by type on the selection page. Each card shows the name, the active count, the total, who it is shared with, and the last change to the list itself.
+- An Everything card sits in its own section above the types. It does not open.
+- Two people with accounts can share a list. An email that matches a Listicle account writes an invitation. The Profile tab can accept or decline. Accepting adds that person as an editor. Items on a shared list already update live through Firestore.
+- If the email has no account, the sheet offers a share message. The link in that message is a placeholder and does not open the list.
+- Shop Mode builds one trip for one store from active shopping lists.
+- Light and dark colors exist. The app follows the phone setting. There is no in-app choice.
+- The Profile tab is a settings list. Cloud sync, export, appearance, notifications, default sort, quick-add defaults, account management, and the legal rows say they are coming soon. Haptics and the app-icon badge change only until the page is left. Text scale, Google account linking, organize lists, recent items, compact layout, and sign-out work. Text scale lives on the separate Settings page opened from the Lists gear.
+- Store and aisle setup lives under Organize Lists, then a type, then that type's groups. A shopping list does not open it directly.
+- The quick-add voice icon does nothing.
+- Group order and aisle paths are stored on the device, so two people on one list can see a different route.
+
+## Already planned, and unchanged
+
+- A suggested new aisle when none of the 22 fits, from the banner described in `DEVELOPMENT_PLAN.md`.
+- The remaining visual pass on the edit sheet and the type-detail rows.
+- Deploying the shopping categorization function after the Gemini secret is stored.
+- Search on a list. The menu row is still a stub.
+- Checking drag, section order, and store routes on a phone.
+
+## Decisions
+
+1. The combined view is one per list type, not one pile of every list in the app. Its name is All plus the type name: All Shopping, All Movies. A name that already starts with All is not prefixed again.
+2. The combined view is not its own saved list. Each item stays on the list it was added to. Checking it off, editing it, or deleting it writes back to that list.
+3. Shop Mode stays. All Shopping answers what is needed across the shopping lists. Shop Mode answers what to buy at one store on this trip.
+4. Profile is the only settings home. The gear on the Lists page opens that same page.
+5. An account belongs to one household in the first version.
+6. A person without the app can open a link and view the list on the web. They can edit after they install Listicle and sign in, and only when the sender invited them to edit.
+7. People who share a list use one group order and one aisle route per store. Those move from the device to Firestore with the sharing work. Until that ships, they stay on the device.
+8. Light, dark, and match-the-phone are a settings choice in the phone app. A theme engine for custom colors waits until the iOS and Android apps are finished.
+9. Voice inside quick add comes before Siri, Gemini, Alexa, or Home Assistant.
+10. After the phone app: watches, then the full web and Mac apps. Foldables are last.
+11. The page a share link opens is part of sharing. It is not the full web app.
+
+## 1. The combined list
+
+Show a type section only when that type has at least one list. The first card in the section is the combined view. The lists the user created follow it, in their current order.
+
+The card uses the same facts as a list card. The counts are the sums of that type's lists.
+
+Opening it closes the selection page and shows the items in the same rows as a normal list. The title plate uses the combined name. The chevron returns to the selection page. The Lists tab still toggles between this view and the selection page.
+
+Shopping groups the combined items the way one shopping list does, by aisle. Another type uses that type's own grouping. Each row names the list the item belongs to.
+
+Quick add runs the same parser as that type. With one list, the item goes there. With more than one, it goes to the list this person last added to for that type, and the row says which list received it. They can change the destination before saving when more than one list exists.
+
+Checking an item off follows the same collapse as a normal list, then the item is recent on its own list. Recent items on the combined view are the recent items of those lists.
+
+The combined view is not shared by itself. Share the underlying lists.
+
+A shopping combined view can start Shop Mode. Other types do not show that action.
+
+## 2. List selection
+
+The separate Everything section above the types goes away. All Shopping lives under Shopping. All Movies lives under Movies. The same pattern is used for every type, including a type the user created.
+
+Cards, counts, share, and the slide between the selection page and the open list stay as they are. The combined card is the only new row in each section.
+
+## 3. Settings
+
+Profile is the settings page. The Lists gear pushes that page. Do not keep a second, thinner settings page once the controls below live on Profile.
+
+Build these, in this order:
+
+| Control | Required behavior |
+| --- | --- |
+| Account | Show the signed-in name, email, and photo. Link or unlink Google. Sign out. Delete the account and its private data. Deleting an account leaves shared lists for the other editors. The owner must pass ownership or delete those lists first. |
+| Appearance | Light, dark, or match the phone. This uses the themes that already exist. |
+| Text scale | The slider that is on the Lists Settings page today, moved here. |
+| Haptics | The switch persists. |
+| Notifications | Per-list mute, and a master switch, once push exists. Until then the row explains that alerts arrive with sharing. |
+| Organize lists | The type editor that already exists. |
+| Default sort | The starting sort for a new list of each type. An open list can still change its own sort. |
+| Recent items | The page that already exists. |
+| Compact layout | The switch that already exists. |
+| Quick-add defaults | The unit and the destination list used when a typed item does not say. Shopping starts at pieces and the last shopping list. |
+| Sync | Replace the Cloud Sync row. Lists already sync. Show whether the last write succeeded. Do not build a second sync system. |
+| Export | Covered in section 7. |
+| Legal | A privacy policy, terms, and the Flutter license page. |
+
+The app-icon badge waits for notifications. It does not ship as a switch that does nothing.
+
+## 4. Household and sharing
+
+A household has a name, one owner, and members who each have a Listicle account. The owner invites by email, removes a member, and renames the household. A member can leave. An account is in at most one household.
+
+A list is shared with specific people, with the household, or with both.
+
+- Sharing with a person uses the invitation that already exists. They become an editor when they accept.
+- Sharing with the household adds each current member as an editor. A person who joins the household later is invited to the lists that are shared with the household. A person who leaves, or is removed, loses those lists and keeps any list that was shared with them by name.
+- The owner of a list can remove an editor. An editor can leave. The rules already in `FIRESTORE_DB_SCHEMA.md` stay: only the owner deletes the list.
+
+The share sheet lists current editors, pending invitations, and whether the household is included. The email field stays.
+
+Group order and the aisle route for a store are part of the shared list type, stored for every editor, not only on one phone.
+
+## 5. Live updates and alerts
+
+Editors already see adds, edits, and check-offs live. That stays the requirement. Do not add a second sync path.
+
+Push alerts, once sharing is on:
+
+- Someone invites you to a list or a household.
+- Someone adds, checks off, or deletes an item on a shared list.
+- Your own edits do not alert you.
+- A muted list sends nothing. The in-app invitation rows on Profile stay.
+
+There are no quiet hours in the first version.
+
+## 6. Someone without the app
+
+Sending to an email that has no account creates an invite token. It does not add an editor.
+
+The message can go through the phone's share sheet, so WhatsApp, Messages, and Mail all work. The link opens a web page that shows the list read-only and offers the store download. The owner can turn that link off. Turning it off breaks the old link.
+
+After the person installs and signs in:
+
+- The same email as the invite accepts editing, and they become an editor.
+- A different account can open the view link only. They do not become an editor unless the owner invites that account.
+
+View access and edit access are different. A view link never writes items.
+
+## 7. Export, a link, and a message
+
+From the list menu, and from Export on Profile:
+
+- Share the list as readable text through the phone share sheet. That is the path for WhatsApp, Messages, and Mail. It sends a copy. It does not add an editor.
+- Export one list, or all lists, as a file. Text and CSV are both available.
+- Copy or share a view link for one list. That is the link in section 6.
+
+The placeholder `listicle.app/join` link is replaced by this token link. It is not shipped as a working URL before the page exists.
+
+## 8. Navigation and Shop Mode
+
+The tabs stay Lists, Shop, and Profile.
+
+Shop Mode stays. Its flow becomes:
+
+- Opening Shop with nothing to buy says so, and does not ask for a store.
+- Otherwise it asks for the store, remembering the last store this person used.
+- A shopping list and the shopping combined view can open that same trip with Shop this.
+- Leaving the trip returns to the tab the person came from.
+
+The combined view does not get a tab.
+
+## 9. Theme
+
+The first appearance control is light, dark, or match the phone, as in section 3.
+
+The theme engine is later. It is the place for a chosen accent and saved custom themes. It is not part of the phone-app finish. Dark colors that already exist are what the first control switches.
+
+## 10. Voice
+
+First, the voice icon in quick add fills the field from speech and then uses the parser that list type already has. Shopping is the first type. The person can edit the text before it saves.
+
+Later, a Siri shortcut and a Google Assistant action add one spoken item to the last shopping list. Alexa, the Gemini assistant, and Home Assistant wait until there is an API for them. They are not part of the phone-app finish.
+
+## 11. Watches
+
+Wear OS and Apple Watch show the active shopping list, check an item off, and add one short item by voice or dictation. They do not edit details, manage stores, or open settings. This starts after the phone shopping and sharing flows are in use.
+
+## 12. Foldables
+
+Last, after the iOS and Android phone layouts are finished. The open list and the selection page can sit side by side. No foldable-only features before that.
+
+## 13. Web and Mac
+
+The read-only share page in section 6 comes with sharing.
+
+The full web app and the Mac app come after the phone app and the watches. They use the same lists, household, and sharing rules. They are not a separate product.
+
+## 14. Stores and aisles from the list
+
+A shopping list can open store management and aisle management without going through Profile first. The same is true for another type and its two axes. The screens are the ones Organize Lists already uses. Add, rename, reorder, delete, and the per-store route do not gain a second copy of the rules.
+
+The visual pass already planned for those rows happens with this entry, not as a separate redesign.
+
+## Order of work
+
+1. Combined list and the selection page layout. Sections 1 and 2.
+2. Settings home. Section 3, including light, dark, and match the phone. Export waits for section 7. Notification preferences wait for section 5.
+3. Sharing finish. Sections 4, 5, 6, and 7, including the read-only web page and shared aisle routes.
+4. Shop Mode flow, and store and aisle management from the list. Sections 8 and 14.
+5. In-app voice. Section 10.
+6. Watches. Section 11.
+7. Full web and Mac apps. Section 13.
+8. Phone assistants, then home assistants. The rest of section 10.
+9. Theme engine. Section 9.
+10. Foldables. Section 12.
+
+Suggested categories, list search, the categorization deploy, and the on-device gesture check stay on `DEVELOPMENT_PLAN.md` and can land beside steps 1 through 4. They are not blocked by this order, and they do not move ahead of the combined list.

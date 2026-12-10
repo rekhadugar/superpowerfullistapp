@@ -1,6 +1,7 @@
 // Location: lib/main.dart
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:listicle_v2/providers/macro_list_provider.dart';
 import 'package:listicle_v2/providers/settings_provider.dart';
 import 'package:listicle_v2/screens/root_navigation_screen.dart';
@@ -17,6 +18,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'firebase_options.dart';
 import 'services/auth_service.dart';
 import 'screens/sign_in_screen.dart'; // NEW: Import the sign in screen
+import 'widgets/slide_page_route.dart';
 import 'services/dictionary_service.dart'; // NEW IMPORT
 
 void main() async {
@@ -72,6 +74,7 @@ class ListicleApp extends StatelessWidget {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: ThemeMode.system, // Adapts to device settings automatically
+      navigatorObservers: [PageSlideObserver()],
 
       // Override the global text scaler based on user preference
       builder: (context, child) {
@@ -83,9 +86,12 @@ class ListicleApp extends StatelessWidget {
         // We do not multiply against the native device scale anymore.
         final customScaler = TextScaler.linear(themeProvider.textScaleMultiplier);
 
-        return MediaQuery(
-          data: mediaQuery.copyWith(textScaler: customScaler),
-          child: child!,
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: AppTheme.statusBar(Theme.of(context).brightness),
+          child: MediaQuery(
+            data: mediaQuery.copyWith(textScaler: customScaler),
+            child: child!,
+          ),
         );
       },
       // ROUTING LOGIC: Direct to SignIn if no user is found

@@ -48,7 +48,7 @@ ListItem applyCloudResult(
   final clean = result.cleanTitle?.trim() ?? '';
   final nextTitle = clean.isNotEmpty ? clean : item.title;
   final promoted = _promoteStoreTag(
-    _mergeTags(item.attributeRows, result.extractedTags),
+    _mergeTags(item.attributeRows, _tagsOutsideTitle(result.extractedTags, nextTitle)),
     item.type,
     knownStores,
     dictionaryKeys,
@@ -98,6 +98,33 @@ ListItem applyCloudResult(
     remaining[chosenIndex] = chosenRemainder;
   }
   return (store: chosen, tags: remaining);
+}
+
+/// A cloud aisle change should bring the row back into view when this add is
+/// still the one the shopper is watching, and the list is grouped by category.
+bool shouldFollowCategoryMove({
+  required bool groupedByCategory,
+  required bool armed,
+  required String fromCategory,
+  required String toCategory,
+}) {
+  if (!groupedByCategory || !armed) return false;
+  return fromCategory.trim().toLowerCase() != toCategory.trim().toLowerCase();
+}
+
+List<String> _tagsOutsideTitle(List<String> tags, String title) {
+  final hay = title.toLowerCase();
+  return [
+    for (final tag in tags)
+      if (!_titleContainsTag(hay, tag)) tag,
+  ];
+}
+
+bool _titleContainsTag(String haystack, String tag) {
+  final needle = tag.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  if (needle.isEmpty) return true;
+  final body = needle.split(' ').map(RegExp.escape).join(r'\s+');
+  return RegExp('\\b$body\\b').hasMatch(haystack);
 }
 
 List<String> _mergeTags(List<String> existing, List<String> extracted) {

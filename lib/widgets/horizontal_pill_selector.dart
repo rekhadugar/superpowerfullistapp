@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../screens/selection_search_screen.dart';
+import 'slide_page_route.dart';
 
 class HorizontalPillSelector extends StatelessWidget {
   final String title;
@@ -23,7 +24,8 @@ class HorizontalPillSelector extends StatelessWidget {
   void _openSearchScreen(BuildContext context) async {
     final result = await Navigator.push<List<String>>(
       context,
-      MaterialPageRoute(
+      SlidePageRoute(
+        slide: PageSlide.fromBottom,
         builder: (_) => SelectionSearchScreen(
           title: 'Select $title',
           dictionary: dictionary,

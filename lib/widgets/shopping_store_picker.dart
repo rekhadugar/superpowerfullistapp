@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../engine/store_brands.dart';
+import '../theme/app_constants.dart';
+import '../theme/app_theme.dart';
+import 'page_title_bar.dart';
+import 'surface_choice_card.dart';
 
 /// Asks which store the trip is for.
 class ShoppingStorePicker extends StatelessWidget {
@@ -13,36 +17,35 @@ class ShoppingStorePicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(title: Text('Shopping Mode', style: theme.textTheme.titleLarge), backgroundColor: theme.cardColor, elevation: 0),
+    return DecoratedBox(
+      decoration: BoxDecoration(gradient: AppSurfaces.canvas(theme.brightness)),
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: const PageTitleBar(title: 'Shopping Mode', implyBack: false),
       body: shops.isEmpty
           ? Center(child: Text('No active shopping items found.', style: theme.textTheme.bodyMedium))
           : ListView(
-              padding: const EdgeInsets.all(24.0),
+              padding: const EdgeInsets.fromLTRB(
+                AppConstants.horizontalPadding,
+                8,
+                AppConstants.horizontalPadding,
+                24,
+              ),
               children: [
-                Text('Where are you shopping?', style: theme.textTheme.titleLarge),
-                const SizedBox(height: 24),
+                Text('Where are you shopping?', style: theme.textTheme.titleMedium),
+                const SizedBox(height: AppConstants.interElementGap),
                 ...shops.map((shop) {
-                      final brand = StoreBrands.match(shop);
-                      final ink = brand?.primary ?? theme.textTheme.titleMedium?.color;
-                      return Padding(
-                      padding: const EdgeInsets.only(bottom: 12.0),
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: brand == null ? theme.cardColor : theme.dividerColor.withValues(alpha: 0.3),
-                          foregroundColor: ink,
-                          padding: const EdgeInsets.symmetric(vertical: 20),
-                          elevation: 2,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                        ),
-                        onPressed: () => onStore(shop),
-                        child: Text(shop, style: theme.textTheme.titleMedium?.copyWith(color: ink)),
-                      ),
-                    );
-                    }),
+                  final brand = StoreBrands.match(shop);
+                  final ink = brand?.primary ?? theme.textTheme.titleMedium?.color;
+                  return SurfaceChoiceCard(
+                    label: shop,
+                    labelColor: ink,
+                    onTap: () => onStore(shop),
+                  );
+                }),
               ],
             ),
+    ),
     );
   }
 }

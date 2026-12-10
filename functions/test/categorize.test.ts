@@ -172,6 +172,23 @@ describe('categorizeShoppingItem', () => {
     assert.deepEqual(stored?.extractedTags, ['1 TB Model', 'Wherever its cheaper']);
   });
 
+  it('drops a tag that repeats the cleaned title and keeps a strength', async () => {
+    const cache = new MemoryCache();
+    const model = llm({
+      category: 'Personal Care & Beauty',
+      cleanTitle: 'Pod Juice Berry Blast Salt Nic',
+      extractedTags: ['Salt nic', '55 mg'],
+      confidence: 0.9,
+    });
+    const result = await categorizeShoppingItem(
+      request({ title: 'Pod Juice Berry Blast Salt Nic' }),
+      { cache, rates: new MemoryRates(), llm: model },
+    );
+    assert.deepEqual(result.extractedTags, ['55 mg']);
+    const stored = cache.values.get(dictionaryKey('Pod Juice Berry Blast Salt Nic'));
+    assert.deepEqual(stored?.extractedTags, ['55 mg']);
+  });
+
   it('stores a 14 day negative cache when confidence is low or the aisle is unknown', async () => {
     const cache = new MemoryCache();
     const model = llm({

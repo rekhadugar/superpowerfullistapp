@@ -1,4 +1,5 @@
 import 'dictionary_key.dart';
+import 'quantity_format.dart';
 import 'store_match.dart';
 
 class ParsedShoppingInput {
@@ -22,6 +23,8 @@ class ParsedShoppingInput {
 const Set<String> _units = {
   'lb',
   'lbs',
+  'pound',
+  'pounds',
   'oz',
   'ounce',
   'ounces',
@@ -29,9 +32,21 @@ const Set<String> _units = {
   'gallon',
   'gallons',
   'g',
+  'gram',
+  'grams',
   'kg',
+  'kilogram',
+  'kilograms',
+  'kilo',
+  'kilos',
   'mg',
+  'milligram',
+  'milligrams',
   'ml',
+  'milliliter',
+  'milliliters',
+  'millilitre',
+  'millilitres',
   'l',
   'liter',
   'liters',
@@ -42,9 +57,24 @@ const Set<String> _units = {
   'packs',
   'pcs',
   'pc',
+  'piece',
+  'pieces',
   'ct',
   'count',
   'dozen',
+  'doz',
+  'cup',
+  'cups',
+  'tbsp',
+  'tablespoon',
+  'tablespoons',
+  'tsp',
+  'teaspoon',
+  'teaspoons',
+  'pt',
+  'pts',
+  'qt',
+  'qts',
   'bag',
   'bags',
   'box',
@@ -70,11 +100,11 @@ const Set<String> _units = {
 };
 
 final RegExp _leadingQuantity = RegExp(
-  r'^(\d+(?:\.\d+)?)(?:\s*-\s*|\s+)([A-Za-z]+)\b[\s-]*',
+  r'^(\d+(?:\.\d+)?)(?:\s*-\s*|\s*)([A-Za-z]+)\b[\s-]*',
 );
 final RegExp _leadingCount = RegExp(r'^(\d+(?:\.\d+)?)\s+(?=\S)');
 final RegExp _trailingQuantity = RegExp(
-  r'(?:^|\s)(\d+(?:\.\d+)?)(?:\s*-\s*|\s+)([A-Za-z]+)\s*$',
+  r'(?:^|\s)(\d+(?:\.\d+)?)(?:\s*-\s*|\s*)([A-Za-z]+)\s*$',
 );
 final RegExp _parens = RegExp(r'\(([^)]*)\)');
 final RegExp _dateClause = RegExp(
@@ -87,6 +117,10 @@ final RegExp _fromAt = RegExp(r'\b(?:from|at)\s+(.+)$', caseSensitive: false);
 /// Pulls quantity, unit, store, and tags out of a shopping name.
 ///
 /// Product numbers stay in the title: `2% Milk`, `PlayStation 5`, `7-Up`, `WD-40`.
+/// A spelled unit such as `grams` is taken with the quantity, including `100g`
+/// and a unit in the middle of the name. A pack or other count is the quantity
+/// when one is present. Every other measurement is a tag. The word `of` after
+/// a unit is not part of the title.
 ParsedShoppingInput parseShoppingInput(
   String raw, {
   List<String> knownStores = const [],
@@ -160,19 +194,27 @@ ParsedShoppingInput parseShoppingInput(
     unit = '';
     text = dual.$3;
   } else {
-    final fraction = _takeFraction(text);
-    if (fraction != null) {
-      quantity = fraction.$1;
-      unit = fraction.$2;
-      text = fraction.$3;
-    } else {
-      for (var pass = 0; pass < 4; pass++) {
-        final nextQuantity = _takeQuantity(text);
-        if (nextQuantity == null) break;
-        quantity ??= nextQuantity.$1;
-        unit ??= nextQuantity.$2;
-        text = nextQuantity.$3;
+    final spans = _measurementSpans(text);
+    if (spans.isNotEmpty) {
+      final primary = _primaryMeasurement(text, spans);
+      quantity = primary.quantity;
+      unit = primary.unit;
+      for (final span in spans) {
+        if (identical(span, primary)) continue;
+        _addMeasurementTag(tags, span.quantity, span.unit);
       }
+      text = _removeMeasurements(text, spans);
+    }
+    for (var pass = 0; pass < 4; pass++) {
+      final nextQuantity = _takeQuantity(text);
+      if (nextQuantity == null) break;
+      if (quantity == null) {
+        quantity = nextQuantity.$1;
+        unit = nextQuantity.$2;
+      } else {
+        _addMeasurementTag(tags, nextQuantity.$1, nextQuantity.$2);
+      }
+      text = nextQuantity.$3;
     }
   }
 
@@ -231,7 +273,7 @@ bool _isKeyboardSmash(String letters) {
     return (
       double.parse(leading.group(1)!),
       _normalizeUnit(leading.group(2)!),
-      text.substring(leading.end).trim(),
+      _titleAfterUnit(text.substring(leading.end)),
     );
   }
   final trailing = _trailingQuantity.firstMatch(text);
@@ -239,7 +281,7 @@ bool _isKeyboardSmash(String letters) {
     return (
       double.parse(trailing.group(1)!),
       _normalizeUnit(trailing.group(2)!),
-      text.substring(0, trailing.start).trim(),
+      _titleAfterUnit(text.substring(0, trailing.start)),
     );
   }
   final count = _leadingCount.firstMatch(text);
@@ -286,34 +328,6 @@ const Set<String> _lengthWords = {
   return null;
 }
 
-(double, String, String)? _takeFraction(String text) {
-  final mixed = RegExp(r'^(\d+)\s+(\d+)\s*/\s*(\d+)\s+([A-Za-z]+)\b[\s-]*').firstMatch(text);
-  if (mixed != null && _units.contains(mixed.group(4)!.toLowerCase())) {
-    final denominator = double.parse(mixed.group(3)!);
-    if (denominator != 0) {
-      final whole = double.parse(mixed.group(1)!);
-      final numerator = double.parse(mixed.group(2)!);
-      return (
-        whole + numerator / denominator,
-        _normalizeUnit(mixed.group(4)!),
-        text.substring(mixed.end).trim(),
-      );
-    }
-  }
-  final fraction = RegExp(r'^(\d+)\s*/\s*(\d+)\s+([A-Za-z]+)\b[\s-]*').firstMatch(text);
-  if (fraction != null && _units.contains(fraction.group(3)!.toLowerCase())) {
-    final denominator = double.parse(fraction.group(2)!);
-    if (denominator != 0) {
-      return (
-        double.parse(fraction.group(1)!) / denominator,
-        _normalizeUnit(fraction.group(3)!),
-        text.substring(fraction.end).trim(),
-      );
-    }
-  }
-  return null;
-}
-
 (String, String)? _orStorePhrase(String text, List<String> stores) {
   final hits = findStoreHits(text, stores).toList()
     ..sort((a, b) => a.start.compareTo(b.start));
@@ -333,11 +347,220 @@ const Set<String> _lengthWords = {
   return null;
 }
 
+const Set<String> _countUnits = {
+  'pk',
+  'pc',
+  'pcs',
+  'box',
+  'boxes',
+  'bag',
+  'bags',
+  'can',
+  'cans',
+  'bottle',
+  'bottles',
+  'carton',
+  'cartons',
+  'jar',
+  'jars',
+  'bunch',
+  'bunches',
+  'dozen',
+  'ct',
+  'count',
+  'roll',
+  'rolls',
+  'pair',
+  'pairs',
+};
+
+class _Measure {
+  final int start;
+  final int end;
+  final double quantity;
+  final String unit;
+
+  const _Measure({
+    required this.start,
+    required this.end,
+    required this.quantity,
+    required this.unit,
+  });
+}
+
+List<_Measure> _measurementSpans(String text) {
+  final spans = <_Measure>[];
+  var index = 0;
+  while (index < text.length) {
+    if (!_startsNumber(text, index)) {
+      index++;
+      continue;
+    }
+    final read = _readMeasure(text, index);
+    if (read == null) {
+      index++;
+      continue;
+    }
+    final measure = read.measure;
+    if (measure != null) spans.add(measure);
+    index = read.end > index ? read.end : index + 1;
+  }
+  return spans;
+}
+
+({int end, _Measure? measure})? _readMeasure(String text, int index) {
+  final rest = text.substring(index);
+  final mixed = RegExp(r'^(\d+)\s+(\d+)\s*/\s*(\d+)\s+([A-Za-z]+)\b[\s-]*').firstMatch(rest);
+  if (mixed != null && _units.contains(mixed.group(4)!.toLowerCase())) {
+    final denominator = double.parse(mixed.group(3)!);
+    if (denominator != 0) {
+      final whole = double.parse(mixed.group(1)!);
+      final numerator = double.parse(mixed.group(2)!);
+      return (
+        end: index + mixed.end,
+        measure: _Measure(
+          start: index,
+          end: index + mixed.end,
+          quantity: whole + numerator / denominator,
+          unit: _normalizeUnit(mixed.group(4)!),
+        ),
+      );
+    }
+  }
+  final fraction = RegExp(r'^(\d+)\s*/\s*(\d+)\s+([A-Za-z]+)\b[\s-]*').firstMatch(rest);
+  if (fraction != null && _units.contains(fraction.group(3)!.toLowerCase())) {
+    final denominator = double.parse(fraction.group(2)!);
+    if (denominator != 0) {
+      return (
+        end: index + fraction.end,
+        measure: _Measure(
+          start: index,
+          end: index + fraction.end,
+          quantity: double.parse(fraction.group(1)!) / denominator,
+          unit: _normalizeUnit(fraction.group(3)!),
+        ),
+      );
+    }
+  }
+  final plain = RegExp(r'^(\d+(?:\.\d+)?)(?:\s*-\s*|\s*)([A-Za-z]+)\b[\s-]*').firstMatch(rest);
+  if (plain == null) return null;
+  final word = plain.group(2)!.toLowerCase();
+  if (!_units.contains(word) || _lengthWords.contains(word)) {
+    return (end: index + plain.end, measure: null);
+  }
+  return (
+    end: index + plain.end,
+    measure: _Measure(
+      start: index,
+      end: index + plain.end,
+      quantity: double.parse(plain.group(1)!),
+      unit: _normalizeUnit(word),
+    ),
+  );
+}
+
+bool _startsNumber(String text, int index) {
+  final unit = text.codeUnitAt(index);
+  if (unit < 0x30 || unit > 0x39) return false;
+  if (index == 0) return true;
+  final previous = text.codeUnitAt(index - 1);
+  final digit = previous >= 0x30 && previous <= 0x39;
+  final letter = (previous >= 0x41 && previous <= 0x5a) || (previous >= 0x61 && previous <= 0x7a);
+  return !digit && !letter;
+}
+
+_Measure _primaryMeasurement(String text, List<_Measure> spans) {
+  final counts = spans.where((span) => _countUnits.contains(span.unit)).toList();
+  if (counts.isNotEmpty) return counts.last;
+  final start = text.length - text.trimLeft().length;
+  for (final span in spans) {
+    if (span.start <= start) return span;
+  }
+  final finish = text.trimRight().length;
+  for (final span in spans.reversed) {
+    if (span.end >= finish) return span;
+  }
+  return spans.first;
+}
+
+String _removeMeasurements(String text, List<_Measure> spans) {
+  final sorted = [...spans]..sort((a, b) => a.start.compareTo(b.start));
+  final buffer = StringBuffer();
+  var cursor = 0;
+  for (final span in sorted) {
+    if (span.start < cursor) continue;
+    buffer.write(text.substring(cursor, span.start));
+    cursor = span.end;
+    final of = RegExp(r'^\s*of\b', caseSensitive: false).firstMatch(text.substring(cursor));
+    if (of != null) cursor += of.end;
+  }
+  buffer.write(text.substring(cursor));
+  return buffer.toString();
+}
+
+void _addMeasurementTag(List<String> tags, double amount, String? unit) {
+  if (unit == null || unit.isEmpty) return;
+  final label = '${formatQuantity(amount)} $unit';
+  if (tags.any((tag) => tag.toLowerCase() == label.toLowerCase())) return;
+  tags.add(label);
+}
+
+String _titleAfterUnit(String text) {
+  final trimmed = text.trim();
+  final stripped = trimmed.replaceFirst(RegExp(r'^of\b\s*', caseSensitive: false), '').trim();
+  return stripped.isEmpty ? trimmed : stripped;
+}
+
 String _normalizeUnit(String unit) {
-  final lower = unit.toLowerCase();
-  if (lower == 'lb') return 'lbs';
-  if (lower == 'pack' || lower == 'packs') return 'pk';
-  return lower;
+  switch (unit.toLowerCase()) {
+    case 'lb':
+    case 'pound':
+    case 'pounds':
+      return 'lbs';
+    case 'pack':
+    case 'packs':
+      return 'pk';
+    case 'gram':
+    case 'grams':
+      return 'grams';
+    case 'kilogram':
+    case 'kilograms':
+    case 'kilo':
+    case 'kilos':
+      return 'kg';
+    case 'milligram':
+    case 'milligrams':
+      return 'mg';
+    case 'milliliter':
+    case 'milliliters':
+    case 'millilitre':
+    case 'millilitres':
+      return 'ml';
+    case 'piece':
+    case 'pieces':
+      return 'pcs';
+    case 'tablespoon':
+    case 'tablespoons':
+    case 'tbsp':
+      return 'tbsp';
+    case 'teaspoon':
+    case 'teaspoons':
+    case 'tsp':
+      return 'tsp';
+    case 'cup':
+    case 'cups':
+      return 'cup';
+    case 'pt':
+    case 'pts':
+      return 'pint';
+    case 'qt':
+    case 'qts':
+      return 'quart';
+    case 'doz':
+      return 'dozen';
+    default:
+      return unit.toLowerCase();
+  }
 }
 
 (int, int) _expandStoreSpan(String text, int start, int end) {

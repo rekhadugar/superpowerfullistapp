@@ -2,6 +2,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
+import '../widgets/page_title_bar.dart';
+import '../widgets/section_header.dart';
+import '../widgets/slide_page_route.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/auth_service.dart';
 import 'package:provider/provider.dart';
@@ -57,7 +60,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildSectionHeader(theme, 'PENDING INVITATIONS (${invites.length})'),
+            PageSectionLabel('Pending invitations (${invites.length})'),
             _buildCardGroup(
               theme: theme,
               children: invites.asMap().entries.map((entry) {
@@ -163,19 +166,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        backgroundColor: theme.scaffoldBackgroundColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        automaticallyImplyLeading: false,
-        title: Text('Settings', style: theme.textTheme.titleLarge),
-        centerTitle: false,
-      ),
+      appBar: const PageTitleBar(title: 'Settings', implyBack: false),
       body: ListView(
         physics: const BouncingScrollPhysics(),
         padding: EdgeInsets.only(
-          left: 16,
-          right: 16,
+          left: AppConstants.sectionHeaderHorizontalPadding,
+          right: AppConstants.sectionHeaderHorizontalPadding,
           top: 8,
           bottom: MediaQuery.of(context).padding.bottom +
               AppConstants.navBarHeight +
@@ -183,7 +179,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               24,
         ),
         children: [
-          _buildSectionHeader(theme, 'PROFILE SETTINGS'),
+          const PageSectionLabel('Profile settings'),
           _buildCardGroup(
             theme: theme,
             children: [
@@ -208,7 +204,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _buildInvitationsSection(theme),
           const SizedBox(height: 32),
 
-          _buildSectionHeader(theme, 'APP SETTINGS'),
+          const PageSectionLabel('App settings'),
           _buildCardGroup(
             theme: theme,
             children: [
@@ -223,15 +219,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
 
           const SizedBox(height: 24),
-          _buildSectionHeader(theme, 'LIST SETTINGS'),
+          const PageSectionLabel('List settings'),
           _buildCardGroup(
             theme: theme,
             children: [
-              _buildActionTile(theme, icon: Icons.account_tree_outlined, title: 'Organize List Categories', trailingText: 'Custom Types', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
+              _buildActionTile(theme, icon: Icons.account_tree_outlined, title: 'Organize List Categories', trailingText: 'Custom Types', onTap: () => Navigator.push(context, SlidePageRoute(builder: (_) => const SettingsScreen(), slide: PageSlide.fromRight))),
               const Divider(height: 1, indent: 56),
               _buildActionTile(theme, icon: Icons.sort_rounded, title: 'Default Sort Mode', trailingText: 'By Store', onTap: () => _showComingSoon('Global Sort Options')),
               const Divider(height: 1, indent: 56),
-              _buildActionTile(theme, icon: Icons.history_rounded, title: 'Recent Items', trailingText: 'View', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CompletedItemsScreen()))),
+              _buildActionTile(theme, icon: Icons.history_rounded, title: 'Recent Items', trailingText: 'View', onTap: () => Navigator.push(context, SlidePageRoute(builder: (_) => const CompletedItemsScreen(), slide: PageSlide.fromRight))),
               const Divider(height: 1, indent: 56),
               _buildSwitchTile(theme, icon: Icons.compress_rounded, title: 'Compact List Layout', value: context.watch<ListProvider>().isCompactView, onChanged: (v) => context.read<ListProvider>().toggleCompactView()),
               const Divider(height: 1, indent: 56),
@@ -240,7 +236,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
 
           const SizedBox(height: 24),
-          _buildSectionHeader(theme, 'LEGAL'),
+          const PageSectionLabel('Legal'),
           _buildCardGroup(
             theme: theme,
             children: [
@@ -269,18 +265,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildSectionHeader(ThemeData theme, String title) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 16, bottom: 8),
-      child: Text(
-        title,
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: theme.hintColor.withValues(alpha: 0.8),
-        ),
       ),
     );
   }

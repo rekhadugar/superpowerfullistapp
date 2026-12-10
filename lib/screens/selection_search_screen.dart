@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_back_button.dart';
+import '../widgets/page_title_bar.dart';
+import '../widgets/surface_choice_card.dart';
 
 class SelectionSearchScreen extends StatefulWidget {
   final String title;
@@ -86,19 +88,14 @@ class _SelectionSearchScreenState extends State<SelectionSearchScreen> {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        leading: AppBackButton(onPressed: () => Navigator.pop(context)),
-        title: Text(widget.title, style: theme.textTheme.titleLarge),
-        backgroundColor: theme.cardColor,
-        elevation: 0,
-        actions: [
-          if (widget.isMultiSelect)
-            TextButton(
-              onPressed: () => Navigator.pop(context, _localSelections),
-              child: Text('Done', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.primaryAction)),
-            )
-        ],
+      appBar: PageTitleBar(
+        title: widget.title,
+        trailing: widget.isMultiSelect
+            ? TextButton(
+                onPressed: () => Navigator.pop(context, _localSelections),
+                child: Text('Done', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.primaryAction)),
+              )
+            : null,
       ),
       body: Column(
         children: [
@@ -114,7 +111,7 @@ class _SelectionSearchScreenState extends State<SelectionSearchScreen> {
                 filled: true,
                 fillColor: theme.cardColor,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppConstants.surfaceRadius),
                   borderSide: BorderSide.none,
                 ),
                 contentPadding: const EdgeInsets.symmetric(vertical: 0),
@@ -131,19 +128,13 @@ class _SelectionSearchScreenState extends State<SelectionSearchScreen> {
           ),
           Expanded(
             child: ListView.builder(
+              padding: const EdgeInsets.symmetric(horizontal: AppConstants.horizontalPadding),
               itemCount: filteredItems.length + (showCreate ? 1 : 0),
               itemBuilder: (context, index) {
                 if (showCreate && index == 0) {
-                  return ListTile(
-                    leading: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryAction.withValues(alpha: 0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.add, color: AppColors.primaryAction, size: 20),
-                    ),
-                    title: Text('Create "$_searchQuery"', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.primaryAction)),
+                  return SurfaceChoiceCard(
+                    label: 'Create "$_searchQuery"',
+                    labelColor: AppColors.primaryAction,
                     onTap: _createNew,
                   );
                 }
@@ -152,12 +143,13 @@ class _SelectionSearchScreenState extends State<SelectionSearchScreen> {
                 final item = filteredItems[itemIndex];
                 final isSelected = _localSelections.contains(item);
 
-                return ListTile(
-                  title: Text(item, style: theme.textTheme.titleMedium),
-                  trailing: isSelected
-                      ? const Icon(Icons.check_circle, color: AppColors.primaryAction)
-                      : const Icon(Icons.circle_outlined, color: Colors.grey),
+                return SurfaceChoiceCard(
+                  label: item,
+                  selected: isSelected,
                   onTap: () => _toggleSelection(item),
+                  trailing: isSelected
+                      ? const Icon(Icons.check, color: AppColors.primaryAction, size: AppConstants.checkSlotWidth)
+                      : null,
                 );
               },
             ),

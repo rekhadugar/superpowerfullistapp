@@ -5,7 +5,8 @@ import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_back_button.dart';
+import '../widgets/page_title_bar.dart';
+import '../widgets/slide_page_route.dart';
 import '../widgets/list_selection_card.dart';
 import 'type_detail_screen.dart';
 
@@ -75,14 +76,7 @@ class SettingsScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        backgroundColor: theme.scaffoldBackgroundColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: AppBackButton(onPressed: () => Navigator.pop(context)),
-        title: Text('Organize Lists', style: theme.textTheme.titleLarge),
-      ),
+      appBar: const PageTitleBar(title: 'Organize Lists'),
       body: visibleTypes.isEmpty
           ? const Center(child: Text('You have no active lists.'))
           : ListView.builder(
@@ -124,7 +118,7 @@ class SettingsScreen extends StatelessWidget {
               },
             ),
             onTap: () {
-              Navigator.push(context, MaterialPageRoute(builder: (_) => TypeDetailScreen(listType: type)));
+              Navigator.push(context, SlidePageRoute(builder: (_) => TypeDetailScreen(listType: type), slide: PageSlide.fromRight));
             },
           );
         },

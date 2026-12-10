@@ -26,6 +26,12 @@ void main() {
   });
 
   test('light cards are white and sit on a two-stop canvas', () {
+    expect(AppTheme.statusBar(Brightness.light).statusBarIconBrightness, Brightness.dark);
+    expect(AppTheme.statusBar(Brightness.dark).statusBarIconBrightness, Brightness.light);
+    expect(AppTheme.lightTheme.appBarTheme.systemOverlayStyle?.statusBarIconBrightness, Brightness.dark);
+    expect(AppTheme.darkTheme.appBarTheme.systemOverlayStyle?.statusBarIconBrightness, Brightness.light);
+    expect(AppTheme.lightTheme.appBarTheme.centerTitle, isTrue);
+    expect(AppTheme.darkTheme.appBarTheme.centerTitle, isTrue);
     expect(AppTheme.lightTheme.cardColor, const Color(0xFFFFFFFF));
     expect(AppSurfaces.canvas(Brightness.light).colors, hasLength(2));
     expect(AppSurfaces.card(Brightness.light), isNotEmpty);

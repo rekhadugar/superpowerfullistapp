@@ -39,7 +39,7 @@ export function createGeminiClient(apiKey: string): LlmClient {
         // thinkingLevel stays unset so the model keeps its MINIMAL default.
         config: {
           systemInstruction:
-            'Assign one aisle from the allowed category names. cleanTitle is the product name without quantity, store, or notes. extractedTags are the leftover notes. confidence is from 0 to 1.',
+            'Assign one aisle from the allowed category names. cleanTitle keeps the product name, including flavor and type words such as Salt Nic. Remove quantity and store. extractedTags are notes that are not already written in cleanTitle, such as a strength. Do not copy words from cleanTitle into extractedTags. confidence is from 0 to 1.',
           responseMimeType: 'application/json',
           responseJsonSchema: responseSchema,
         },

@@ -1,7 +1,9 @@
 // Location: lib/theme/app_theme.dart
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../widgets/slide_page_route.dart';
 import 'app_constants.dart';
 
 class AppColors {
@@ -100,6 +102,18 @@ class AppSurfaces {
 }
 
 class AppTheme {
+  /// Clock and battery follow the paper, not a transparent title bar.
+  /// Transparent is stored as black, which would paint those icons white.
+  static SystemUiOverlayStyle statusBar(Brightness brightness) {
+    final light = brightness == Brightness.light;
+    return SystemUiOverlayStyle(
+      statusBarColor: const Color(0x00000000),
+      statusBarIconBrightness: light ? Brightness.dark : Brightness.light,
+      statusBarBrightness: light ? Brightness.light : Brightness.dark,
+      systemStatusBarContrastEnforced: false,
+    );
+  }
+
   static ThemeData get lightTheme => _theme(
         brightness: Brightness.light,
         background: AppColors.backgroundLight,
@@ -164,9 +178,11 @@ class AppTheme {
         foregroundColor: primary,
         elevation: 0,
         scrolledUnderElevation: 0,
+        centerTitle: true,
         surfaceTintColor: Colors.transparent,
         titleTextStyle: screen,
         iconTheme: IconThemeData(color: primary),
+        systemOverlayStyle: statusBar(brightness),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: surface,
@@ -175,6 +191,16 @@ class AppTheme {
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(AppConstants.editSheetTopRadius)),
         ),
+      ),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: AppPageTransitionsBuilder(),
+          TargetPlatform.iOS: AppPageTransitionsBuilder(),
+          TargetPlatform.macOS: AppPageTransitionsBuilder(),
+          TargetPlatform.windows: AppPageTransitionsBuilder(),
+          TargetPlatform.linux: AppPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: AppPageTransitionsBuilder(),
+        },
       ),
       textTheme: TextTheme(
         headlineMedium: screen,

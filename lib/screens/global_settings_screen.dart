@@ -6,22 +6,13 @@ import '../providers/theme_provider.dart';
 import '../theme/app_theme.dart';
 import 'settings_screen.dart';
 import '../services/auth_service.dart';
-import '../widgets/app_back_button.dart';
+import '../theme/app_constants.dart';
+import '../widgets/page_title_bar.dart';
+import '../widgets/section_header.dart';
+import '../widgets/slide_page_route.dart';
 
 class GlobalSettingsScreen extends StatelessWidget {
   const GlobalSettingsScreen({super.key});
-
-  Widget _buildSectionHeader(String title, ThemeData theme) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
-      child: Text(
-        title.toUpperCase(),
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: AppColors.primaryAction.withValues(alpha: 0.8),
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,19 +21,13 @@ class GlobalSettingsScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        backgroundColor: theme.cardColor,
-        elevation: 0,
-        // The back button shows when Settings was opened from the list selection page.
-        leading: Navigator.canPop(context) ? AppBackButton(onPressed: () => Navigator.pop(context)) : null,
-        title: Text('Settings', style: theme.textTheme.titleLarge),
-      ),
+      appBar: const PageTitleBar(title: 'Settings'),
       body: ListView(
+        padding: const EdgeInsets.symmetric(horizontal: AppConstants.sectionHeaderHorizontalPadding),
         children: [
           const SizedBox(height: 8),
 
-          // --- ACCOUNT SECTION ---
-          _buildSectionHeader('Account', theme),
+          const PageSectionLabel('Account'),
           const GoogleAccountLinkTile(),
           const SizedBox(height: 16),
           const Divider(height: 1, thickness: 1),
@@ -50,9 +35,9 @@ class GlobalSettingsScreen extends StatelessWidget {
           const SizedBox(height: 8),
 
           // --- ORGANIZATION SECTION ---
-          _buildSectionHeader('Data & Organization', theme),
+          const PageSectionLabel('Data & Organization'),
           ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+            contentPadding: EdgeInsets.zero,
             leading: Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(color: AppColors.primaryAction.withValues(alpha: 0.1), shape: BoxShape.circle),
@@ -62,7 +47,7 @@ class GlobalSettingsScreen extends StatelessWidget {
             subtitle: Text('Manage taxonomies, groups, and sorting', style: theme.textTheme.bodyMedium),
             trailing: const Icon(Icons.chevron_right_rounded, color: Colors.grey),
             onTap: () {
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
+              Navigator.push(context, SlidePageRoute(builder: (_) => const SettingsScreen(), slide: PageSlide.fromRight));
             },
           ),
           const SizedBox(height: 16),
@@ -70,9 +55,9 @@ class GlobalSettingsScreen extends StatelessWidget {
 
           // --- APPEARANCE SECTION ---
           const SizedBox(height: 8),
-          _buildSectionHeader('Appearance', theme),
+          const PageSectionLabel('Appearance'),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8.0),
+            padding: const EdgeInsets.symmetric(vertical: 8.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -113,9 +98,9 @@ class GlobalSettingsScreen extends StatelessWidget {
 
           // --- ABOUT SECTION ---
           const SizedBox(height: 8),
-          _buildSectionHeader('About', theme),
+          const PageSectionLabel('About'),
           ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+            contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.info_outline_rounded, color: Colors.grey),
             title: Text('Version', style: theme.textTheme.titleMedium),
             subtitle: Text('2.2.0 (Fluid UI Beta)', style: theme.textTheme.bodyMedium),
@@ -167,7 +152,7 @@ class _GoogleAccountLinkTileState extends State<GoogleAccountLinkTile> {
     if (mounted) {
       // Wipe the navigation stack and send them back to the brand new Sign-In Screen
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const SignInScreen()),
+        SlidePageRoute(builder: (_) => const SignInScreen(), slide: PageSlide.fromTop),
             (route) => false,
       );
     }
@@ -179,7 +164,7 @@ class _GoogleAccountLinkTileState extends State<GoogleAccountLinkTile> {
     final theme = Theme.of(context);
 
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+      contentPadding: EdgeInsets.zero,
       leading: const Icon(Icons.account_circle, size: 36, color: AppColors.primaryAction),
       title: Text(isAnon ? 'Link Google Account' : 'Google Account Linked', style: theme.textTheme.titleMedium),
       subtitle: Text(isAnon ? 'Secure your lists in the cloud' : 'Your data is safely backed up', style: theme.textTheme.bodyMedium),

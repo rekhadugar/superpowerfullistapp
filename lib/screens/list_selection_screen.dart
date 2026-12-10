@@ -9,6 +9,8 @@ import '../services/auth_service.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../widgets/list_selection_card.dart';
+import '../widgets/page_title_bar.dart';
+import '../widgets/slide_page_route.dart';
 import '../widgets/section_header.dart';
 import '../widgets/share_list_sheet.dart';
 import '../widgets/shared_avatars.dart';
@@ -63,29 +65,34 @@ class ListSelectionScreen extends StatelessWidget {
       decoration: BoxDecoration(gradient: AppSurfaces.canvas(theme.brightness)),
       child: Column(
         children: [
-          AppBar(
-            automaticallyImplyLeading: false,
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            scrolledUnderElevation: 0,
-            surfaceTintColor: Colors.transparent,
-            title: Text('Lists', style: theme.textTheme.titleLarge),
-            actions: [
-              IconButton(
-                tooltip: 'New list',
-                onPressed: () {
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const CreateListScreen()));
-                },
-                icon: const Icon(Icons.add_circle_outline, color: AppColors.primaryAction),
-              ),
-              IconButton(
-                tooltip: 'Settings',
-                onPressed: () {
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const GlobalSettingsScreen()));
-                },
-                icon: Icon(Icons.settings_outlined, color: theme.textTheme.titleMedium?.color),
-              ),
-            ],
+          PageTitleBar(
+            title: 'Lists',
+            implyBack: false,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'New list',
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      SlidePageRoute(builder: (_) => const CreateListScreen(), slide: PageSlide.fromRight),
+                    );
+                  },
+                  icon: const Icon(Icons.add_circle_outline, color: AppColors.primaryAction),
+                ),
+                IconButton(
+                  tooltip: 'Settings',
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      SlidePageRoute(builder: (_) => const GlobalSettingsScreen(), slide: PageSlide.fromRight),
+                    );
+                  },
+                  icon: Icon(Icons.settings_outlined, color: theme.textTheme.titleMedium?.color),
+                ),
+              ],
+            ),
           ),
           Expanded(
             child: ListView(

@@ -64,6 +64,150 @@ void main() {
     expect(dictionaryKey('2% Milk'), '2% milk');
   });
 
+  test('a spelled unit stays the unit and of stays out of the title', () {
+    final kesar = parseShoppingInput('100 grams of Kesar');
+    expect(kesar.title, 'Kesar');
+    expect(kesar.quantity, 100);
+    expect(kesar.unit, 'grams');
+
+    final singular = parseShoppingInput('100 gram Kesar');
+    expect(singular.title, 'Kesar');
+    expect(singular.unit, 'grams');
+
+    final glued = parseShoppingInput('100g Kesar');
+    expect(glued.title, 'Kesar');
+    expect(glued.quantity, 100);
+    expect(glued.unit, 'g');
+
+    final stuck = parseShoppingInput('100grams of Kesar');
+    expect(stuck.title, 'Kesar');
+    expect(stuck.unit, 'grams');
+
+    final apples = parseShoppingInput('2 lbs of apples');
+    expect(apples.title, 'apples');
+    expect(apples.quantity, 2);
+    expect(apples.unit, 'lbs');
+
+    final pounds = parseShoppingInput('2 pounds of apples');
+    expect(pounds.title, 'apples');
+    expect(pounds.unit, 'lbs');
+
+    final tartar = parseShoppingInput('100 grams of cream of tartar');
+    expect(tartar.title, 'cream of tartar');
+    expect(tartar.unit, 'grams');
+
+    final gallon = parseShoppingInput('1 gallon of milk');
+    expect(gallon.title, 'milk');
+    expect(gallon.quantity, 1);
+    expect(gallon.unit, 'gallon');
+
+    final spoon = parseShoppingInput('1 tablespoon vanilla');
+    expect(spoon.title, 'vanilla');
+    expect(spoon.unit, 'tbsp');
+
+    final kilos = parseShoppingInput('2 kilograms of rice');
+    expect(kilos.title, 'rice');
+    expect(kilos.unit, 'kg');
+
+    final trailing = parseShoppingInput('Kesar 100 grams');
+    expect(trailing.title, 'Kesar');
+    expect(trailing.quantity, 100);
+    expect(trailing.unit, 'grams');
+
+    final counted = resolve('100 Kesar');
+    expect(counted.title, 'Kesar');
+    expect(counted.quantity, 100);
+    expect(counted.unit, 'pcs');
+
+    final saved = resolve('100 grams of Kesar');
+    expect(saved.title, 'Kesar');
+    expect(saved.quantity, 100);
+    expect(saved.unit, 'grams');
+
+    expect(parseShoppingInput('2% Milk').title, '2% Milk');
+    expect(parseShoppingInput('3M Command strips').title, '3M Command strips');
+    expect(parseShoppingInput('10 ft USB-C cable').title, '10 ft USB-C cable');
+    expect(parseShoppingInput('5-hour Energy').title, '5-hour Energy');
+    expect(parseShoppingInput('PlayStation 5').quantity, isNull);
+    expect(parseShoppingInput('1000 Island dressing').quantity, isNull);
+  });
+
+  test('a second measurement is kept as a tag', () {
+    final nic = parseShoppingInput('Naked Watermelon Ice Salt Nic 25 mg 3 pack');
+    expect(nic.title, 'Naked Watermelon Ice Salt Nic');
+    expect(nic.quantity, 3);
+    expect(nic.unit, 'pk');
+    expect(nic.tags, ['25 mg']);
+
+    final glued = parseShoppingInput('Naked Watermelon Ice Salt Nic 25mg 3 pack');
+    expect(glued.title, 'Naked Watermelon Ice Salt Nic');
+    expect(glued.quantity, 3);
+    expect(glued.unit, 'pk');
+    expect(glued.tags, ['25 mg']);
+
+    final saved = resolve('Naked Watermelon Ice Salt Nic 25 mg 3 pack');
+    expect(saved.title, 'Naked Watermelon Ice Salt Nic');
+    expect(saved.quantity, 3);
+    expect(saved.unit, 'pk');
+    expect(saved.tags, ['25 mg']);
+
+    final only = parseShoppingInput('100 grams of Kesar');
+    expect(only.tags, isEmpty);
+    expect(only.title, 'Kesar');
+    expect(only.unit, 'grams');
+  });
+
+  test('a measurement in the middle is a tag and disagreeing aisles miss', () {
+    final pod = parseShoppingInput('Pod Juice 35 mg Strawberry Icecream Salt Nic 5 Packs');
+    expect(pod.title, 'Pod Juice Strawberry Icecream Salt Nic');
+    expect(pod.quantity, 5);
+    expect(pod.unit, 'pk');
+    expect(pod.tags, ['35 mg']);
+
+    final glued = parseShoppingInput('Pod Juice 35mg Strawberry Icecream Salt Nic 5 Packs');
+    expect(glued.title, 'Pod Juice Strawberry Icecream Salt Nic');
+    expect(glued.tags, ['35 mg']);
+    expect(glued.unit, 'pk');
+
+    final weights = parseShoppingInput('2 lbs 16 oz steak');
+    expect(weights.title, 'steak');
+    expect(weights.quantity, 2);
+    expect(weights.unit, 'lbs');
+    expect(weights.tags, ['16 oz']);
+
+    const dictionary = {
+      'juice': 'Beverages',
+      'strawberry': 'Produce',
+      'salt': 'Condiments & Spices',
+      'spinach': 'Produce',
+      'banana': 'Produce',
+      'apple': 'Produce',
+      'apple juice': 'Beverages',
+    };
+    final aisle = resolve(
+      'Pod Juice 35 mg Strawberry Icecream Salt Nic 5 Packs',
+      dictionary: dictionary,
+      fallback: 'Everything Else',
+    );
+    expect(aisle.title, 'Pod Juice Strawberry Icecream Salt Nic');
+    expect(aisle.quantity, 5);
+    expect(aisle.unit, 'pk');
+    expect(aisle.tags, ['35 mg']);
+    expect(aisle.category, 'Everything Else');
+    expect(aisle.categorizationSource, 'fallback_miss');
+
+    final agreed = resolve('strawberry banana', dictionary: dictionary);
+    expect(agreed.category, 'Produce');
+    expect(agreed.categorizationSource, 'dictionary');
+
+    final phrase = resolve('fresh apple juice', dictionary: dictionary);
+    expect(phrase.title, 'fresh apple juice');
+    expect(phrase.category, 'Beverages');
+
+    final one = resolve('organic spinach', dictionary: dictionary);
+    expect(one.category, 'Produce');
+  });
+
   test('stores and tags are extracted, and a manual pill is kept on edit', () {
     final costco = resolve('Costco Yogurt');
     expect(costco.title, 'Yogurt');

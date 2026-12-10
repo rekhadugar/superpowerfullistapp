@@ -8,6 +8,7 @@ import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../engine/sort_mode_engine.dart';
 import '../screens/completed_items_screen.dart';
+import 'slide_page_route.dart';
 import 'action_toast.dart';
 
 class MainOptionsSheet extends StatelessWidget {
@@ -151,7 +152,7 @@ class MainOptionsSheet extends StatelessWidget {
             onTap: () {
               final navigator = Navigator.of(context);
               navigator.pop();
-              navigator.push(MaterialPageRoute(builder: (_) => const CompletedItemsScreen()));
+              navigator.push(SlidePageRoute(builder: (_) => const CompletedItemsScreen(), slide: PageSlide.fromRight));
             },
           ),
           ListTile(

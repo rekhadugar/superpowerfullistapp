@@ -3,8 +3,11 @@ import 'package:provider/provider.dart';
 
 import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
+import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_back_button.dart';
+import '../widgets/page_title_bar.dart';
+import '../widgets/section_header.dart';
 
 class CreateListScreen extends StatefulWidget {
   final bool isFirstLaunch;
@@ -112,26 +115,28 @@ class _CreateListScreenState extends State<CreateListScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
+      appBar: PageTitleBar(
+        title: 'New List',
+        implyBack: false,
         leading: widget.isFirstLaunch ? null : AppBackButton(onPressed: () => Navigator.pop(context)),
-        title: Text('New List', style: theme.textTheme.titleLarge),
-        actions: [
-          TextButton(
-            onPressed: _saveList,
-            child: Text('Save', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.primaryAction)),
-          ),
-        ],
+        trailing: TextButton(
+          onPressed: _saveList,
+          child: Text('Save', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.primaryAction)),
+        ),
       ),
       body: Padding(
-        padding: const EdgeInsets.all(24.0),
+        padding: const EdgeInsets.fromLTRB(
+          AppConstants.sectionHeaderHorizontalPadding,
+          8,
+          AppConstants.sectionHeaderHorizontalPadding,
+          24,
+        ),
         child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('List Type', style: theme.textTheme.titleMedium),
-              const SizedBox(height: 8),
+              const PageSectionLabel('List Type'),
               DropdownButtonFormField<String>(
                 initialValue: _selectedTypeId,
                 decoration: const InputDecoration(border: OutlineInputBorder()),
@@ -164,8 +169,7 @@ class _CreateListScreenState extends State<CreateListScreen> {
               ),
 
               const SizedBox(height: 16),
-              Text('List Name', style: theme.textTheme.titleMedium),
-              const SizedBox(height: 8),
+              const PageSectionLabel('List Name'),
               TextFormField(
                 autofocus: true,
                 textCapitalization: TextCapitalization.words,

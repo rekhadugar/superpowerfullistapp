@@ -10,7 +10,7 @@ import '../providers/list_provider.dart';
 import '../providers/shopping_provider.dart';
 import '../theme/app_constants.dart';
 import '../widgets/action_toast.dart';
-import '../widgets/app_back_button.dart';
+import '../widgets/page_title_bar.dart';
 import '../widgets/batch_action_bar.dart';
 import '../widgets/fluid_edit_sheet.dart';
 import '../widgets/list_item_entry.dart';
@@ -95,15 +95,7 @@ class _CompletedItemsScreenState extends State<CompletedItemsScreen> {
       child: Scaffold(
         resizeToAvoidBottomInset: false,
         backgroundColor: theme.scaffoldBackgroundColor,
-        appBar: AppBar(
-          backgroundColor: theme.cardColor,
-          elevation: 0,
-          leading: AppBackButton(onPressed: () => Navigator.of(context).pop()),
-          title: Text(
-            'Recent Items',
-            style: theme.textTheme.titleLarge,
-          ),
-        ),
+        appBar: const PageTitleBar(title: 'Recent Items'),
         body: Stack(
           children: [
             displayList.isEmpty

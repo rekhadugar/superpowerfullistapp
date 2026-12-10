@@ -6,7 +6,8 @@ import '../engine/store_brands.dart';
 import '../providers/settings_provider.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_back_button.dart';
+import '../widgets/page_title_bar.dart';
+import '../widgets/surface_choice_card.dart';
 
 class AxisSelectorScreen extends StatefulWidget {
   final bool isAxis1;
@@ -65,15 +66,11 @@ class _AxisSelectorScreenState extends State<AxisSelectorScreen> {
       query: _searchController.text,
     );
 
-    return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        backgroundColor: theme.scaffoldBackgroundColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: AppBackButton(onPressed: () => Navigator.pop(context)),
-        title: Text(axisName, style: theme.textTheme.titleLarge),
-      ),
+    return DecoratedBox(
+      decoration: BoxDecoration(gradient: AppSurfaces.canvas(theme.brightness)),
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: PageTitleBar(title: axisName),
       body: Column(
         children: [
           Padding(
@@ -86,10 +83,6 @@ class _AxisSelectorScreenState extends State<AxisSelectorScreen> {
             child: _SearchField(
               controller: _searchController,
               hint: 'Search $axisName',
-              onSubmitted: () {
-                final addition = query.addition;
-                if (addition != null) _choose(addition);
-              },
             ),
           ),
           Expanded(
@@ -103,11 +96,9 @@ class _AxisSelectorScreenState extends State<AxisSelectorScreen> {
               ),
               children: [
                 if (query.addition != null)
-                  _ChoiceRow(
-                    label: 'Add "${query.addition}"',
-                    ink: AppColors.primaryAction,
-                    icon: Icons.add_rounded,
-                    onTap: () => _choose(query.addition!),
+                  _AddChoiceRow(
+                    label: query.addition!,
+                    onAdd: () => _choose(query.addition!),
                   ),
                 for (final label in query.matches)
                   _ChoiceRow(
@@ -121,6 +112,7 @@ class _AxisSelectorScreenState extends State<AxisSelectorScreen> {
           ),
         ],
       ),
+    ),
     );
   }
 
@@ -135,12 +127,10 @@ class _AxisSelectorScreenState extends State<AxisSelectorScreen> {
 class _SearchField extends StatelessWidget {
   final TextEditingController controller;
   final String hint;
-  final VoidCallback onSubmitted;
 
   const _SearchField({
     required this.controller,
     required this.hint,
-    required this.onSubmitted,
   });
 
   @override
@@ -151,7 +141,8 @@ class _SearchField extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppConstants.editFieldHorizontalPadding),
       decoration: BoxDecoration(
         color: theme.cardColor,
-        borderRadius: BorderRadius.circular(AppConstants.editFieldRadius),
+        borderRadius: BorderRadius.circular(AppConstants.surfaceRadius),
+        boxShadow: AppSurfaces.card(theme.brightness),
       ),
       child: Row(
         children: [
@@ -168,10 +159,30 @@ class _SearchField extends StatelessWidget {
                 border: InputBorder.none,
                 isDense: true,
               ),
-              onSubmitted: (_) => onSubmitted(),
+              onSubmitted: (_) => FocusScope.of(context).unfocus(),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _AddChoiceRow extends StatelessWidget {
+  final String label;
+  final VoidCallback onAdd;
+
+  const _AddChoiceRow({required this.label, required this.onAdd});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SurfaceChoiceCard(
+      label: label,
+      onTap: onAdd,
+      trailing: Text(
+        'Add',
+        style: theme.textTheme.titleMedium?.copyWith(color: AppColors.primaryAction),
       ),
     );
   }
@@ -181,7 +192,6 @@ class _ChoiceRow extends StatelessWidget {
   final String label;
   final Color ink;
   final bool selected;
-  final IconData? icon;
   final VoidCallback onTap;
 
   const _ChoiceRow({
@@ -189,35 +199,18 @@ class _ChoiceRow extends StatelessWidget {
     required this.ink,
     required this.onTap,
     this.selected = false,
-    this.icon,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return InkWell(
+    return SurfaceChoiceCard(
+      label: label,
+      labelColor: ink,
+      selected: selected,
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppConstants.nameRowVerticalPadding),
-        child: Row(
-          children: [
-            if (icon != null) ...[
-              Icon(icon, color: ink, size: AppConstants.checkSlotWidth),
-              const SizedBox(width: AppConstants.checkTitleGap),
-            ],
-            Expanded(
-              child: Text(
-                label,
-                style: theme.textTheme.titleMedium?.copyWith(color: ink),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            if (selected)
-              Icon(Icons.check, color: AppColors.primaryAction, size: AppConstants.checkSlotWidth),
-          ],
-        ),
-      ),
+      trailing: selected
+          ? Icon(Icons.check, color: AppColors.primaryAction, size: AppConstants.checkSlotWidth)
+          : null,
     );
   }
 }

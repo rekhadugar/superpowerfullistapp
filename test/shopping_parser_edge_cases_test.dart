@@ -161,8 +161,8 @@ void main() {
     check(
       'Sprouts organic milk',
       title: 'Sprouts organic milk',
-      category: 'Dairy & Eggs',
-      source: 'dictionary',
+      category: 'Everything Else',
+      source: 'fallback_miss',
     );
   });
 
@@ -356,8 +356,8 @@ void main() {
     check(
       'Chips and Salsa',
       title: 'Chips and Salsa',
-      category: 'Condiments & Spices',
-      source: 'dictionary',
+      category: 'Everything Else',
+      source: 'fallback_miss',
     );
   });
 
@@ -419,8 +419,8 @@ void main() {
     check(
       'Rhythm kale chips',
       title: 'Rhythm kale chips',
-      category: 'Snacks & Sweets',
-      source: 'dictionary',
+      category: 'Everything Else',
+      source: 'fallback_miss',
     );
     check(
       '1% milk',

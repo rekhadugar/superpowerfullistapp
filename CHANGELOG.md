@@ -4,7 +4,14 @@
 
 ### Added
 
+- Every page change slides the way the open list and the Lists page do. A deeper page comes in from the right, a store or category choice comes up from the bottom, the app rises from sign-in, and sign-out drops the sign-in page in from the top. The Lists, Shop, and Profile tabs slide toward the tab that was tapped. Every page title sits in the same rectangular plate as the open list name.
+- Screen titles are centered, including the open list name, and they share one size and weight. Settings and form group labels use the same blue caption as an aisle heading. Store, category, and trip-store choices use the same floating card as a list on the Lists page.
 - Shopping dictionary build in `scripts/taxonomy/`. It maps USDA SR Legacy and the Shopify and Google taxonomies onto 22 aisles and writes a gitignored gzip. The hosted dictionary is version 2 at `app_assets/categorization/item_dictionary_v2.json.gz`. Version 1 stays in the bucket. Firestore and Storage rules cover `app_config/categorization_manifest`, `app_assets/categorization/`, and per-user category overrides.
+- A measurement in the middle of a shopping name is kept as a tag. `Pod Juice 35 mg Strawberry Icecream Salt Nic 5 Packs` is quantity 5, unit `pk`, with a `35 mg` tag. A single dictionary word chooses the aisle only when every dictionary word agrees, so `salt` no longer files that name under Condiments & Spices. Names whose words point at different aisles, such as `kale chips` or `Chips and Salsa`, wait for the cloud.
+- A second measurement on a shopping name is kept as a tag. `Naked Watermelon Ice Salt Nic 25 mg 3 pack` is quantity 3, unit `pk`, with a `25 mg` tag.
+- When a new shopping item leaves Everything Else for its aisle, the list scrolls to that row and the row flashes again under the new header.
+- A spelled grocery unit stays the unit. `100 grams of Kesar` is `Kesar` with quantity 100 and unit `grams`. `of` after a unit is not part of the title, and a bare count such as `100 Kesar` stays `pcs`.
+- Store and category search keeps a close spelling, such as Kroger for KRI or Krogers. The typed name is the first row, with Add on the right. The keyboard Done key only dismisses the keyboard.
 - The store and category page is a tappable list. Search narrows it, and Add appears when the typed name is not already there.
 - Shopping quick add suggests from the open list, the shopper's aisle overrides, and the synced dictionary. A leading amount or store stays on the item when a suggestion is chosen, and short names come before long taxonomy phrases. Dictionary titles are shown in title case.
 - Shopping lists parse quantity, unit, store, and tags from the item name, then categorize from the user's overrides and the downloaded dictionary. A configured store matches anywhere in the name, including a different apostrophe. Names that are also grocery words, and phrases already in the dictionary, stay in the title unless the store has `from`, `at`, or `only`. `Giant` needs one of those cues even when it is not in the dictionary. Fractions count as quantities, and a pack count such as `2 12-pack` keeps the pack size in the title. Frozen, canned, dried, and pet words choose the aisle before a single food word does. The default aisle is chosen in the shopping type settings. Quantity can be a decimal.
@@ -18,6 +25,8 @@
 
 ### Fixed
 
+- The phone status bar keeps dark icons on the light paper and light icons on the dark paper, including pages whose title bar is transparent.
+- A cloud tag that repeats the product name is dropped. `Pod Juice Berry Blast Salt Nic` keeps `Salt Nic` in the name, and `55 mg` stays the tag.
 - Adding an item in guest mode updates the open list immediately. List loading starts after sign-in instead of before it.
 - Quick add suggestions show each item name once. Repeated USDA rows such as Milk collapse to a single choice.
 - List and Shop Mode measure title and tag rows through `ItemLayoutEngine`, using `AppConstants` and `FluidGeometry`.

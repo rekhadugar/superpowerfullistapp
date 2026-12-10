@@ -18,6 +18,8 @@ import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../widgets/action_toast.dart';
 import '../widgets/app_back_button.dart';
+import '../widgets/page_title_bar.dart';
+import '../widgets/slide_page_route.dart';
 import '../widgets/batch_action_bar.dart';
 import '../widgets/fluid_edit_sheet.dart';
 import '../widgets/list_item_entry.dart';
@@ -45,6 +47,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   final ValueNotifier<PhantomHeaderData> _phantomHeaderState = ValueNotifier(const PhantomHeaderData());
 
   String? _lastScrolledFlashId;
+  int _lastCategoryMoveFollow = 0;
   Timer? _toastTimer;
 
   bool _isQuickAdding = false;
@@ -150,27 +153,39 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     final provider = context.read<ListProvider>();
     _syncPhantomHeader();
 
-    if (provider.flashItemId != null && provider.flashItemId != _lastScrolledFlashId) {
+    final follow = provider.categoryMoveFollow;
+    final followChanged = follow != _lastCategoryMoveFollow;
+    if (provider.flashItemId != null && (provider.flashItemId != _lastScrolledFlashId || followChanged)) {
       _lastScrolledFlashId = provider.flashItemId;
-      final targetOffset = provider.getOffsetForItem(provider.flashItemId!);
-
-      if (targetOffset != null && _scrollController.hasClients) {
-        double maxScroll = _scrollController.position.maxScrollExtent;
-
-        // FIXED: The exact mathematical scroll target.
-        // We add the listTopPadding to account for the physical shift of the scroll view,
-        // then subtract the headerHeight so it docks flush against the bottom of the sticky header.
-        double exactScrollTarget = targetOffset + AppConstants.listTopPadding - AppConstants.headerHeight;
-
-        _scrollController.animateTo(
-          exactScrollTarget.clamp(0.0, maxScroll),
-          duration: const Duration(milliseconds: 800),
-          curve: Curves.easeOutCubic,
-        );
+      _lastCategoryMoveFollow = follow;
+      if (followChanged) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _scrollFlashIntoView(context.read<ListProvider>());
+        });
+      } else {
+        _scrollFlashIntoView(provider);
       }
     } else if (provider.flashItemId == null) {
       _lastScrolledFlashId = null;
     }
+  }
+
+  void _scrollFlashIntoView(ListProvider provider) {
+    final flashId = provider.flashItemId;
+    if (flashId == null || !_scrollController.hasClients) return;
+    final targetOffset = provider.getOffsetForItem(flashId);
+    if (targetOffset == null) return;
+
+    final maxScroll = _scrollController.position.maxScrollExtent;
+    // The list top padding shifts the scroll view. The header height docks the
+    // row flush under the sticky header.
+    final exactScrollTarget = targetOffset + AppConstants.listTopPadding - AppConstants.headerHeight;
+    _scrollController.animateTo(
+      exactScrollTarget.clamp(0.0, maxScroll),
+      duration: const Duration(milliseconds: 800),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   @override
@@ -325,47 +340,46 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             resizeToAvoidBottomInset: false,
             backgroundColor: theme.scaffoldBackgroundColor,
             appBar: listProvider.isBatchModeActive
-                ? AppBar(
-              backgroundColor: theme.cardColor,
-              elevation: 0,
+                ? PageTitleBar(
+              title: '${listProvider.selectedItemIds.length} Selected',
+              implyBack: false,
               leading: IconButton(
                 icon: Icon(Icons.close, color: theme.textTheme.titleMedium?.color),
                 onPressed: () => listProvider.clearSelection(),
               ),
-              title: Text(
-                '${listProvider.selectedItemIds.length} Selected',
-                style: theme.textTheme.titleLarge,
-              ),
-              actions: [
-                IconButton(
-                  icon: Icon(Icons.select_all, color: theme.textTheme.titleMedium?.color),
-                  tooltip: 'Select All',
-                  onPressed: () {
-                    final allVisibleIds = displayList.whereType<ListItem>().map((e) => e.id).toList();
-                    listProvider.selectAll(allVisibleIds);
-                  },
-                ),
-                PopupMenuButton<String>(
-                  icon: Icon(Icons.more_vert, color: theme.textTheme.titleMedium?.color),
-                  onSelected: (String value) {
-                    if (value == 'delete') {
-                      listProvider.deleteSelectedItems();
-                    }
-                  },
-                  itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-                    PopupMenuItem<String>(
-                      value: 'delete',
-                      child: Row(
-                        children: [
-                          const Icon(Icons.delete_outline, color: AppColors.destructiveAction, size: 20),
-                          const SizedBox(width: 12),
-                          Text('Delete Selected', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.destructiveAction)),
-                        ],
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: Icon(Icons.select_all, color: theme.textTheme.titleMedium?.color),
+                    tooltip: 'Select All',
+                    onPressed: () {
+                      final allVisibleIds = displayList.whereType<ListItem>().map((e) => e.id).toList();
+                      listProvider.selectAll(allVisibleIds);
+                    },
+                  ),
+                  PopupMenuButton<String>(
+                    icon: Icon(Icons.more_vert, color: theme.textTheme.titleMedium?.color),
+                    onSelected: (String value) {
+                      if (value == 'delete') {
+                        listProvider.deleteSelectedItems();
+                      }
+                    },
+                    itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+                      PopupMenuItem<String>(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            const Icon(Icons.delete_outline, color: AppColors.destructiveAction, size: 20),
+                            const SizedBox(width: 12),
+                            Text('Delete Selected', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.destructiveAction)),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             )
                 : AppBar(
               backgroundColor: Colors.transparent,
@@ -383,15 +397,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                           slotWidth: titleSideSlot,
                         ),
               titleSpacing: 0,
-              title: AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeOutCubic,
-                height: pillHeight,
-                decoration: BoxDecoration(
-                  color: theme.cardColor,
-                  borderRadius: BorderRadius.circular(geometry.listTitleBarRadius),
-                  boxShadow: AppSurfaces.plate(theme.brightness),
-                ),
+              title: TitlePlate(
                 child: _isQuickAdding
                     ? Row(
                       children: [
@@ -479,7 +485,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                       if (listProvider.checkedDisplayList.isNotEmpty) ...[
                         SizedBox(height: geometry.baseCardHeight),
                         TextButton.icon(
-                          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CompletedItemsScreen())),
+                          onPressed: () => Navigator.push(context, SlidePageRoute(builder: (_) => const CompletedItemsScreen(), slide: PageSlide.fromRight)),
                           icon: Icon(Icons.history_rounded, color: theme.textTheme.bodyMedium?.color),
                           label: Text('View Recent Items', style: theme.textTheme.bodyMedium),
                         ),
@@ -538,7 +544,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                             Padding(
                               padding: EdgeInsets.symmetric(vertical: geometry.baseCardHeight / 2),
                               child: TextButton.icon(
-                                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CompletedItemsScreen())),
+                                onPressed: () => Navigator.push(context, SlidePageRoute(builder: (_) => const CompletedItemsScreen(), slide: PageSlide.fromRight)),
                                 icon: Icon(Icons.history_rounded, color: theme.textTheme.bodyMedium?.color),
                                 label: Text('View Recent Items', style: theme.textTheme.bodyMedium),
                               ),
@@ -583,6 +589,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                               swipeKey: 'swipe_${item.id}',
                               sortMode: listProvider.currentSortMode,
                               isHighlighted: listProvider.flashItemId == item.id,
+                              highlightToken: listProvider.categoryMoveFollow,
                               isBatchMode: listProvider.isBatchModeActive,
                               isSelected: listProvider.selectedItemIds.contains(item.id),
                               isEditing: listProvider.editItemId == item.id,

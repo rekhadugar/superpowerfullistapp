@@ -72,6 +72,48 @@ Status values: `open`, `fixed`, `verified`.
 - Fix: `buildQuickAddSuggestions` matches the item text, ranks this list and Tier 1 overrides ahead of the dictionary, and keeps the typed amount and store on the chosen row. A custom aisle is saved as the shopper's choice. Dictionary titles are title case.
 - Verification: `test/quick_add_merge_test.dart` and `test/suggestion_ranker_test.dart`. Not exercised on a phone. Status: `fixed`.
 
+## BT-017 The status bar disappeared on transparent title bars
+
+- Symptom: The clock and battery were visible on Settings and Shop, and nearly invisible on the open list, Lists, and the store and category pickers.
+- Root cause: A transparent title bar is stored as black. Android then paints white status icons, which disappear on the light paper.
+- Fix: `AppTheme.statusBar` sets the icon color from the paper brightness. Every title bar uses it, and the app shell does too.
+- Verification: `test/app_theme_test.dart`. Not exercised on a phone. Status: `fixed`.
+
+## BT-016 A product word was both the name and a tag
+
+- Symptom: `Pod Juice 55 mg Berry Blast Salt Nic 5 Pack` saved as `Pod Juice Berry Blast Salt Nic`, quantity 5 pk, with tags `55 mg` and `Salt nic`.
+- Root cause: The parser left `Salt Nic` in the title and tagged only `55 mg`. The cloud kept those words in `cleanTitle` and also returned `Salt nic` in `extractedTags`. The app merged that tag and did not remove words already in the title.
+- Fix: `lib/engine/cloud_result.dart` drops a cloud tag whose words are already in the saved title. `functions/src/categorize.ts` does the same before the result is cached, and the model prompt tells it not to copy title words into tags. The row already on the list is left as saved.
+- Verification: `test/cloud_result_test.dart` and `functions/test/categorize.test.ts`. Not exercised on a phone. The function prompt is local until the next deploy. Status: `fixed`.
+
+## BT-015 A middle measurement stayed in the name and salt chose the aisle
+
+- Symptom: `Pod Juice 35 mg Strawberry Icecream Salt Nic 5 Packs` kept `35 mg` in the title and landed in Condiments & Spices.
+- Root cause: Measurements were read only from the start or the end, so `35 mg` stayed in the name. The aisle lookup then took the rightmost dictionary word, and `salt` is filed under Condiments & Spices.
+- Fix: `lib/engine/item_parser.dart` finds a known unit anywhere. The rightmost pack or other count stays the quantity, and every other measurement is a tag. `dictionaryAisle` uses one dictionary word only when every such word agrees. Disagreeing words are a miss.
+- Verification: `test/shopping_parser_test.dart` and `test/shopping_parser_edge_cases_test.dart`. Not exercised on a phone. Status: `fixed`.
+
+## BT-014 A second measurement was dropped instead of tagged
+
+- Symptom: `Naked Watermelon Ice Salt Nic 25 mg 3 pack` saved as the product name with quantity 3 and unit `pk`. `25 mg` was neither in the name nor a tag.
+- Root cause: The measurement at the end became the quantity. The next pass removed `25 mg` from the title, then `quantity ??=` and `unit ??=` discarded it because the pack count was already set.
+- Fix: `lib/engine/item_parser.dart` keeps the first measurement as the quantity and stores a later real unit as a tag, including `25mg` written against the number.
+- Verification: `test/shopping_parser_test.dart`. Not exercised on a phone. Status: `fixed`.
+
+## BT-013 A cloud aisle change made a new item vanish
+
+- Symptom: A new item flashed under Everything Else, then disappeared when the cloud categorizer assigned its aisle.
+- Root cause: The cloud result rebuilt the grouped list and left the scroll on the old offset. The flash id did not change, so the list did not follow the row, and the highlight did not play again.
+- Fix: `shouldFollowCategoryMove` scrolls to that row and flashes it under the new header when the list is grouped by category and this add is still the one being watched.
+- Verification: `test/cloud_result_test.dart`. The scroll and flash were not run on a phone. Status: `fixed`.
+
+## BT-012 Grams was saved as pieces and then dropped from the title
+
+- Symptom: `100 grams of Kesar` first showed as `grams of Kesar - 100 pcs`, then changed to `Kesar - 100 pcs`.
+- Root cause: `gram` and `grams` were not units, so the number was a bare count and the fallback unit was `pcs`. The leftover title was sent to the cloud categorizer, which removed the quantity words and did not change the unit. A recognized unit also left a leading `of` in the title.
+- Fix: `lib/engine/item_parser.dart` accepts spelled grocery units and a unit glued to the number. `gram` and `grams` display as `grams`. One leading `of` is removed after a real unit. A number with no unit still resolves to `pcs`.
+- Verification: `test/shopping_parser_test.dart`. Not exercised on a phone. Status: `fixed`.
+
 ## BT-011 A store name or a broken plural stole the aisle
 
 - Symptom: `Brussels sprouts`, `Giant marshmallows`, and `Apple Watch band` could be treated as a store or as Produce. `Canned peaches` looked up `peache`. `1/2 gallon` was read as a date, and `2 12-pack` dropped the pack size into the unit.

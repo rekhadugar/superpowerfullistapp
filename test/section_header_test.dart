@@ -67,6 +67,18 @@ void main() {
     expect(tester.getSize(find.byType(SectionHeader)).height, AppConstants.headerHeight);
   });
 
+  testWidgets('a settings group label matches the aisle caption', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.lightTheme,
+      home: const Scaffold(body: PageSectionLabel('Account')),
+    ));
+
+    final text = tester.widget<Text>(find.text('ACCOUNT'));
+    expect(text.style?.fontSize, AppConstants.headerFontSize);
+    expect(text.style?.fontWeight, FontWeight.w600);
+    expect(text.style?.color, AppColors.primaryAction.withValues(alpha: 0.8));
+  });
+
   test('a section heading advances the scroll cache by the header band', () {
     final offsets = StickyHeaderEngine.calculateSpatialCache(['Produce', 'Dairy']);
     expect(offsets[1], AppConstants.headerHeight);

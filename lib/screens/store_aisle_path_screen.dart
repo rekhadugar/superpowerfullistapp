@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/settings_provider.dart';
-import '../widgets/app_back_button.dart';
+import '../widgets/page_title_bar.dart';
 import '../theme/app_theme.dart';
 
 /// The walk order of [axis2Label] values for one [axis1Label] value.
@@ -30,18 +30,14 @@ class StoreAislePathScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        backgroundColor: theme.cardColor,
-        elevation: 0,
-        leading: AppBackButton(onPressed: () => Navigator.pop(context)),
-        title: Text(storeName, style: theme.textTheme.titleLarge),
-        actions: [
-          if (hasCustom)
-            TextButton(
-              onPressed: () => settings.clearAislePath(typeId, storeName),
-              child: Text('Use default', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.primaryAction)),
-            ),
-        ],
+      appBar: PageTitleBar(
+        title: storeName,
+        trailing: hasCustom
+            ? TextButton(
+                onPressed: () => settings.clearAislePath(typeId, storeName),
+                child: Text('Use default', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.primaryAction)),
+              )
+            : null,
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -15,6 +15,7 @@ import '../models/list_item.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../screens/axis_selector_screen.dart';
+import 'slide_page_route.dart';
 import 'edit_sheet_controls.dart';
 
 class FluidEditSheet extends StatefulWidget {
@@ -262,7 +263,8 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
   void _openAxisSelector(bool isAxis1, String typeId, List<String> choices) async {
     final result = await Navigator.push<String>(
       context,
-      MaterialPageRoute(
+      SlidePageRoute(
+        slide: PageSlide.fromBottom,
         builder: (_) => AxisSelectorScreen(
           isAxis1: isAxis1,
           typeId: typeId,

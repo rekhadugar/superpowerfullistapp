@@ -69,10 +69,26 @@ function fromCache(entry: CacheEntry, key: string): CategorizeResponse {
     dictionaryKey: key,
     category: entry.category,
     cleanTitle: entry.cleanTitle,
-    extractedTags: entry.extractedTags,
+    extractedTags: tagsOutsideTitle(entry.extractedTags, entry.cleanTitle),
     confidence: entry.confidence,
     cached: true,
   };
+}
+
+export function tagsOutsideTitle(tags: string[], title: string): string[] {
+  const hay = title.toLowerCase();
+  return tags.filter((tag) => !titleContainsTag(hay, tag));
+}
+
+function titleContainsTag(haystack: string, tag: string): boolean {
+  const needle = tag.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (needle.length === 0) return true;
+  const body = needle.split(' ').map(escapeRegExp).join('\\s+');
+  return new RegExp(`\\b${body}\\b`).test(haystack);
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 export function normalizeSuggestion(raw: LlmSuggestion, nowMs: number): CacheEntry {
@@ -81,10 +97,10 @@ export function normalizeSuggestion(raw: LlmSuggestion, nowMs: number): CacheEnt
     ? Math.min(1, Math.max(0, raw.confidence))
     : 0;
   const cleanTitle = raw.cleanTitle.trim().slice(0, 80);
-  const extractedTags = raw.extractedTags
-    .map((tag) => tag.trim())
-    .filter((tag) => tag.length > 0)
-    .slice(0, 8);
+  const extractedTags = tagsOutsideTitle(
+    raw.extractedTags.map((tag) => tag.trim()).filter((tag) => tag.length > 0),
+    cleanTitle,
+  ).slice(0, 8);
   const negative = !isCanonicalAisle(raw.category) || confidence < highConfidence;
   return {
     category,
