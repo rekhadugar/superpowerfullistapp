@@ -17,6 +17,8 @@ class CloudCategorizationService {
     required String listId,
     required String itemId,
     required String title,
+    List<String> knownStores = const [],
+    Set<String> dictionaryKeys = const {},
   }) async {
     try {
       final result = await _categorize(title);
@@ -39,9 +41,15 @@ class CloudCategorizationService {
         )) {
           return null;
         }
-        final updated = applyCloudResult(item, result);
+        final updated = applyCloudResult(
+          item,
+          result,
+          knownStores: knownStores,
+          dictionaryKeys: dictionaryKeys,
+        );
         tx.update(doc, {
           'title': updated.title,
+          'type': updated.type,
           'attributeRows': updated.attributeRows,
           'category': updated.category,
           'categorizationSource': updated.categorizationSource,

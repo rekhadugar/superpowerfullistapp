@@ -74,4 +74,84 @@ void main() {
       isFalse,
     );
   });
+
+  test('a cloud tag that names a store becomes the store when the item is still Any', () {
+    final updated = applyCloudResult(
+      item(tags: const ['gift']),
+      const CloudCategoryResult(
+        applied: true,
+        dictionaryKey: 'playstation 5 1 tb model',
+        category: 'Electronics & Tech',
+        cleanTitle: 'PlayStation 5',
+        extractedTags: ['Woodmans', '1 TB'],
+      ),
+      knownStores: const ["Woodman's", 'Target'],
+    );
+    expect(updated.type, "Woodman's");
+    expect(updated.attributeRows, ['gift', '1 TB']);
+
+    final kept = applyCloudResult(
+      item(tags: const []).copyWith(type: 'Target'),
+      const CloudCategoryResult(
+        applied: true,
+        dictionaryKey: 'playstation 5 1 tb model',
+        category: 'Electronics & Tech',
+        cleanTitle: 'PlayStation 5',
+        extractedTags: ['Woodmans'],
+      ),
+      knownStores: const ["Woodman's"],
+    );
+    expect(kept.type, 'Target');
+    expect(kept.attributeRows, ['Woodmans']);
+  });
+
+  test('a cloud tag promotes a store only when the dictionary guard allows it', () {
+    const stores = ['Sprouts', 'Apple', "Woodman's"];
+    const keys = {'sprout', 'apple', 'apple juice'};
+
+    final bare = applyCloudResult(
+      item(tags: const []),
+      const CloudCategoryResult(
+        applied: true,
+        dictionaryKey: 'milk',
+        category: 'Dairy & Eggs',
+        cleanTitle: 'Milk',
+        extractedTags: ['Sprouts'],
+      ),
+      knownStores: stores,
+      dictionaryKeys: keys,
+    );
+    expect(bare.type, 'Any');
+    expect(bare.attributeRows, ['Sprouts']);
+
+    final cued = applyCloudResult(
+      item(tags: const []),
+      const CloudCategoryResult(
+        applied: true,
+        dictionaryKey: 'milk',
+        category: 'Dairy & Eggs',
+        cleanTitle: 'Milk',
+        extractedTags: ['from Sprouts'],
+      ),
+      knownStores: stores,
+      dictionaryKeys: keys,
+    );
+    expect(cued.type, 'Sprouts');
+    expect(cued.attributeRows, isEmpty);
+
+    final phrase = applyCloudResult(
+      item(tags: const []),
+      const CloudCategoryResult(
+        applied: true,
+        dictionaryKey: 'apple juice',
+        category: 'Beverages',
+        cleanTitle: 'Apple juice',
+        extractedTags: ['apple juice'],
+      ),
+      knownStores: stores,
+      dictionaryKeys: keys,
+    );
+    expect(phrase.type, 'Any');
+    expect(phrase.attributeRows, ['apple juice']);
+  });
 }

@@ -32,7 +32,7 @@ void main() {
       'Home & Kitchen',
       'Everything Else',
     ]);
-    expect(dictionaryStoragePath, 'app_assets/categorization/item_dictionary_v1.json.gz');
+    expect(dictionaryStoragePath, 'app_assets/categorization/item_dictionary_v2.json.gz');
   });
 
   test('dictionary keys keep percentages and drop empty or symbol-only names', () {
@@ -43,6 +43,16 @@ void main() {
     expect(dictionaryKey('hummus'), 'hummus');
     expect(dictionaryKey('oats'), 'oats');
     expect(dictionaryKey('jeans'), 'jeans');
+    expect(dictionaryKey('grits'), 'grits');
+    expect(dictionaryKey('glasses'), 'glasses');
+    expect(dictionaryKey('asparagus'), 'asparagus');
+    expect(dictionaryKey('couscous'), 'couscous');
+    expect(dictionaryKey('peaches'), 'peach');
+    expect(dictionaryKey('dishes'), 'dish');
+    expect(dictionaryKey('boxes'), 'box');
+    expect(dictionaryKey('quiches'), 'quiche');
+    expect(dictionaryKey('douches'), 'douche');
+    expect(dictionaryKey('pickaxes'), 'pickaxe');
     expect(dictionaryKey('???'), '');
     expect(dictionaryKey('12345'), '');
     expect(dictionaryKey('a' * 81), '');

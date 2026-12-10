@@ -2,7 +2,8 @@
 /// cloud cache. Scripts and the app both call this.
 ///
 /// Letters and digits stay. `2%` stays. `&` becomes `and`. Each word is
-/// singularized lightly. `hummus`, `oats`, and `jeans` are left alone.
+/// singularized lightly. `hummus`, `oats`, `jeans`, and `grits` are left
+/// alone. `peaches`, `dishes`, and `boxes` drop `es`.
 String dictionaryKey(String name) {
   final buffer = StringBuffer();
   var pendingSpace = false;
@@ -56,6 +57,24 @@ const Set<String> _keepPlural = {
   'asparagus',
   'couscous',
   'citrus',
+  'grits',
+};
+
+/// Plurals that add only `s` even though they end in `che`, `she`, or `xe`.
+const Set<String> _pluralAddsS = {
+  'axe',
+  'brioche',
+  'brochure',
+  'cache',
+  'cliche',
+  'creche',
+  'douche',
+  'gauche',
+  'moustache',
+  'mustache',
+  'niche',
+  'pickaxe',
+  'quiche',
 };
 
 String singularizeToken(String word) {
@@ -68,6 +87,12 @@ String singularizeToken(String word) {
     return '${word.substring(0, word.length - 3)}y';
   }
   if (word.endsWith('oes') && word.length > 5) {
+    return word.substring(0, word.length - 2);
+  }
+  if ((word.endsWith('ches') || word.endsWith('shes') || word.endsWith('xes')) &&
+      word.length > 4) {
+    final dropS = word.substring(0, word.length - 1);
+    if (_pluralAddsS.contains(dropS)) return dropS;
     return word.substring(0, word.length - 2);
   }
   if (word.endsWith('s') &&

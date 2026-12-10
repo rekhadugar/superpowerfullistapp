@@ -65,6 +65,13 @@ Status values: `open`, `fixed`, `verified`.
 - Fix: `categorySurvivesSettingsSync` keeps a category that is on the active list or is one of the 22 canonical aisles. Startup merges any missing canonical aisles into the saved shopping categories and leaves custom aisles, including a legacy Dairy group, in place.
 - Verification: `test/shopping_parser_test.dart`. Not exercised on a phone. Status: `fixed`.
 
+## BT-011 A store name or a broken plural stole the aisle
+
+- Symptom: `Brussels sprouts`, `Giant marshmallows`, and `Apple Watch band` could be treated as a store or as Produce. `Canned peaches` looked up `peache`. `1/2 gallon` was read as a date, and `2 12-pack` dropped the pack size into the unit.
+- Root cause: Store matching ran on any bounded name, including dictionary phrases and size words such as `giant`. Aisle lookup used the first food word, so `apple` beat `watch`. The singularizer dropped a trailing `s` from `peaches`, and the quantity pass treated a slash or a leading count as the amount.
+- Fix: `lib/engine/item_parser.dart` and `lib/engine/store_match.dart` take a store only with a cue when the name is ambiguous, and only when a real title remains. `lib/engine/shopping_resolution.dart` lets frozen, canned, dried, and pet words win before a single food word, and skips produce when a later word is a device. `lib/engine/dictionary_key.dart` and `functions/src/dictionaryKey.ts` keep `grits` and turn `peaches` into `peach`. The hosted dictionary is version 2 so those stems match.
+- Verification: `test/shopping_parser_edge_cases_test.dart`, `test/shopping_parser_test.dart`, `test/taxonomy_aisle_map_test.dart`, and `functions/test/categorize.test.ts`. A guest read of the live manifest returned version 2 and the gzip hash matched. Status: `fixed`.
+
 ## BT-010 An empty override snapshot cleared aisles saved on the device
 
 - Symptom: A manual aisle choice could disappear if the category-override listener received a snapshot that did not yet contain that choice.

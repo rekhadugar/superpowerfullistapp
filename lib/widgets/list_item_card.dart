@@ -335,7 +335,7 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
                         SizedBox(width: geometry.checkTitleGap),
                         Expanded(
                           child: Text(
-                            widget.quantity > 0 ? '${widget.title} - ${formatQuantity(widget.quantity)} ${widget.unit}' : widget.title,
+                            widget.quantity > 0 ? _titleWithQuantity(widget.title, widget.quantity, widget.unit) : widget.title,
                             maxLines: AppConstants.maxTitleLines, overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.titleMedium,
                           ),
@@ -404,4 +404,11 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
       ),
     );
   }
+}
+
+String _titleWithQuantity(String title, double quantity, String unit) {
+  final count = formatQuantity(quantity);
+  final trimmed = unit.trim();
+  if (trimmed.isEmpty) return '$title - $count';
+  return '$title - $count $trimmed';
 }

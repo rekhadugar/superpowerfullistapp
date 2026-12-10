@@ -123,9 +123,9 @@ One document. Authenticated users, including anonymous guests, may read it. Clie
 
 ```json
 {
-  "dictionaryVersion": 1,
-  "storagePath": "app_assets/categorization/item_dictionary_v1.json.gz",
-  "sha256": "lowercase hex of the gzip bytes",
+  "dictionaryVersion": 2,
+  "storagePath": "app_assets/categorization/item_dictionary_v2.json.gz",
+  "sha256": "32cdff165a1178f49290049e0045f84aac648e471acd7b9af4cb62f10d6fcc85",
   "updatedAt": "timestamp"
 }
 ```
@@ -168,15 +168,12 @@ Client reads and writes of `/global_dictionary` are denied.
 
 Authenticated read, client write denied. The current suggestion file `dictionaries/clean_global_dictionary.json` stays readable until the client downloader moves to the versioned object. Rules live in `firestore.rules` and `storage.rules`.
 
-Build the artifact, then upload and publish:
+Build the artifact, then upload it. Leave the previous gzip in the bucket. The manifest is an Admin SDK write. A dictionary publish does not redeploy the rules.
 
 ```
 dart run scripts/taxonomy/build_dictionary.dart
-gcloud storage cp scripts/taxonomy/out/item_dictionary_v1.json.gz gs://listicle-36491.firebasestorage.app/app_assets/categorization/item_dictionary_v1.json.gz
-firebase deploy --only firestore:rules,storage --project listicle-36491
+gcloud storage cp scripts/taxonomy/out/item_dictionary_v2.json.gz gs://listicle-36491.firebasestorage.app/app_assets/categorization/item_dictionary_v2.json.gz
 ```
-
-The manifest document is a console or Admin SDK write. These rules are in the repo and have not been deployed. Deploying them replaces the console ruleset.
 
 ---
 

@@ -604,6 +604,8 @@ class ListProvider extends ChangeNotifier {
         title: createdTitle,
         source: createdSource,
         listTypeId: createdTypeId,
+        storeNames: storeNames,
+        dictionaryKeys: DictionaryService.entries.keys.toSet(),
       );
     }).catchError((Object error) {
       debugPrint('addItem failed: $error');
@@ -620,6 +622,8 @@ class ListProvider extends ChangeNotifier {
     required String title,
     required String? source,
     required String? listTypeId,
+    required List<String> storeNames,
+    required Set<String> dictionaryKeys,
   }) {
     if (listTypeId != shoppingTypeId || source != 'fallback_miss') return;
     final sentKey = dictionaryKey(title);
@@ -629,6 +633,8 @@ class ListProvider extends ChangeNotifier {
         listId: listId,
         itemId: itemId,
         title: title,
+        knownStores: storeNames,
+        dictionaryKeys: dictionaryKeys,
       );
       if (updated == null || _currentListId != listId) return;
       final index = _items.indexWhere((item) => item.id == itemId);
@@ -815,6 +821,8 @@ class ListProvider extends ChangeNotifier {
           title: editedTitle,
           source: editedSource,
           listTypeId: editedTypeId,
+          storeNames: storeNames,
+          dictionaryKeys: DictionaryService.entries.keys.toSet(),
         );
       }).catchError((Object error) {
         debugPrint('editItem failed: $error');

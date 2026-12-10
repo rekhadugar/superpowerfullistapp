@@ -4,8 +4,8 @@
 
 ### Added
 
-- Shopping dictionary build in `scripts/taxonomy/`. It maps USDA SR Legacy and the Shopify and Google taxonomies onto 22 aisles and writes a gitignored gzip. Firestore and Storage rules cover `app_config/categorization_manifest`, `app_assets/categorization/`, and per-user category overrides.
-- Shopping lists parse quantity, unit, store, and tags from the item name, then categorize from the user's overrides and the downloaded dictionary. The default aisle is chosen in the shopping type settings. Quantity can be a decimal.
+- Shopping dictionary build in `scripts/taxonomy/`. It maps USDA SR Legacy and the Shopify and Google taxonomies onto 22 aisles and writes a gitignored gzip. The hosted dictionary is version 2 at `app_assets/categorization/item_dictionary_v2.json.gz`. Version 1 stays in the bucket. Firestore and Storage rules cover `app_config/categorization_manifest`, `app_assets/categorization/`, and per-user category overrides.
+- Shopping lists parse quantity, unit, store, and tags from the item name, then categorize from the user's overrides and the downloaded dictionary. A configured store matches anywhere in the name, including a different apostrophe. Names that are also grocery words, and phrases already in the dictionary, stay in the title unless the store has `from`, `at`, or `only`. `Giant` needs one of those cues even when it is not in the dictionary. Fractions count as quantities, and a pack count such as `2 12-pack` keeps the pack size in the title. Frozen, canned, dried, and pet words choose the aisle before a single food word does. The default aisle is chosen in the shopping type settings. Quantity can be a decimal.
 - A shopping miss can ask the `categorizeShoppingItem` callable for an aisle. The function and its Gemini secret are local until they are deployed. The item keeps its fallback aisle if the call is unavailable or the item changed.
 - `.cursorrules` and an always-on Cursor rule for root-cause diagnosis, layer boundaries, batch scope, tests, living docs, and Conventional Commits.
 - Baseline specs: `ARCHITECTURE.md`, `DEVELOPMENT_PLAN.md`, `BUG_TRACKER.md`, and this changelog.

@@ -67,6 +67,14 @@ describe('dictionary key and gibberish', () => {
     assert.equal(dictionaryKey('hummus'), 'hummus');
     assert.equal(dictionaryKey('oats'), 'oats');
     assert.equal(dictionaryKey('jeans'), 'jeans');
+    assert.equal(dictionaryKey('grits'), 'grits');
+    assert.equal(dictionaryKey('glasses'), 'glasses');
+    assert.equal(dictionaryKey('peaches'), 'peach');
+    assert.equal(dictionaryKey('dishes'), 'dish');
+    assert.equal(dictionaryKey('boxes'), 'box');
+    assert.equal(dictionaryKey('quiches'), 'quiche');
+    assert.equal(dictionaryKey('douches'), 'douche');
+    assert.equal(dictionaryKey('pickaxes'), 'pickaxe');
     assert.equal(dictionaryKey('2% Milk'), '2% milk');
     assert.equal(dictionaryKey('Breads & Buns'), 'bread and bun');
   });

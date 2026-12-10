@@ -29,7 +29,7 @@ const List<String> canonicalAisles = [
 const String fallbackAisleName = 'Everything Else';
 const String shoppingTypeId = 'sys_shopping';
 
-const int dictionaryVersion = 1;
+const int dictionaryVersion = 2;
 
 const String dictionaryStoragePath =
     'app_assets/categorization/item_dictionary_v$dictionaryVersion.json.gz';

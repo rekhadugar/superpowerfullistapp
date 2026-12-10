@@ -16,6 +16,23 @@ const keepPlural = new Set([
   'asparagus',
   'couscous',
   'citrus',
+  'grits',
+]);
+
+const pluralAddsS = new Set([
+  'axe',
+  'brioche',
+  'brochure',
+  'cache',
+  'cliche',
+  'creche',
+  'douche',
+  'gauche',
+  'moustache',
+  'mustache',
+  'niche',
+  'pickaxe',
+  'quiche',
 ]);
 
 export function singularizeToken(word: string): string {
@@ -30,6 +47,14 @@ export function singularizeToken(word: string): string {
     return `${word.slice(0, -3)}y`;
   }
   if (word.endsWith('oes') && word.length > 5) {
+    return word.slice(0, -2);
+  }
+  if (
+    (word.endsWith('ches') || word.endsWith('shes') || word.endsWith('xes')) &&
+    word.length > 4
+  ) {
+    const dropS = word.slice(0, -1);
+    if (pluralAddsS.has(dropS)) return dropS;
     return word.slice(0, -2);
   }
   if (word.endsWith('s') && !word.endsWith('ss') && !word.endsWith('us') && !word.endsWith('is')) {

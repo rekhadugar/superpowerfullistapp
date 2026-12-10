@@ -30,7 +30,7 @@
 - Shopping lists offer a catalog of grocery chains. A matching pill is light grey with the chain's main color as the text. A section titled with that store uses the main color.
 - Compact view eases the pills and the list height together.
 - The Lists tab slides the open list off to the right and the selection page in from the left. The list title has a left chevron for that page, and every back control uses the same chevron.
-- Shopping dictionary Batch 1 maps USDA SR Legacy plus Shopify and Google taxonomies onto 22 aisles. The gzip is built by `scripts/taxonomy/build_dictionary.dart` and is hosted at `app_assets/categorization/item_dictionary_v1.json.gz`. Firestore and Storage rules are deployed to `listicle-36491`.
+- Shopping dictionary Batch 1 maps USDA SR Legacy plus Shopify and Google taxonomies onto 22 aisles. The gzip is built by `scripts/taxonomy/build_dictionary.dart`. Version 2 is hosted at `app_assets/categorization/item_dictionary_v2.json.gz`, and version 1 remains in the bucket. Firestore and Storage rules are deployed to `listicle-36491`.
 - Shopping lists categorize from a shared singular key, a per-user override, and the versioned dictionary. Gibberish and a miss use the shopper's default aisle. The manifest is published.
 - The shopping miss callable `categorizeShoppingItem` is implemented and unit-tested. It is not deployed. It needs the `GEMINI_API_KEY` secret first.
 

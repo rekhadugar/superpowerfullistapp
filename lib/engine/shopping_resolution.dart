@@ -32,6 +32,48 @@ const Set<String> _modifierTokens = {
   'of',
   'and',
   'with',
+  'only',
+  'from',
+  'at',
+  'or',
+};
+
+const Map<String, String> _stateAisles = {
+  'frozen': 'Frozen',
+  'canned': 'Canned & Jarred',
+  'dried': 'Pantry & Dry Goods',
+};
+
+const Set<String> _petWords = {'dog', 'cat', 'puppy', 'kitten', 'pet'};
+
+const Set<String> _petHeads = {
+  'shampoo',
+  'treat',
+  'food',
+  'toy',
+  'collar',
+  'leash',
+  'litter',
+  'kibble',
+};
+
+const Set<String> _nonFoodHeads = {
+  'watch',
+  'band',
+  'cable',
+  'charger',
+  'phone',
+  'headphone',
+  'laptop',
+  'tablet',
+  'battery',
+  'keyboard',
+  'mouse',
+  'printer',
+  'speaker',
+  'monitor',
+  'computer',
+  'usb',
 };
 
 /// Tier 1 then Tier 2 for a shopping list. Other list types are returned unchanged.
@@ -63,7 +105,11 @@ ShoppingResolution resolveShoppingInput({
     );
   }
 
-  final parsed = parseShoppingInput(rawTitle, knownStores: knownStores);
+  final parsed = parseShoppingInput(
+    rawTitle,
+    knownStores: knownStores,
+    dictionaryKeys: dictionary.keys.toSet(),
+  );
   final title = parsed.title.trim().isEmpty ? rawTitle.trim() : parsed.title.trim();
   final resolvedQuantity = parsed.quantity ?? quantity;
   final resolvedUnit = parsed.unit ?? (unit.trim().isEmpty ? 'pcs' : unit.trim());
@@ -146,18 +192,37 @@ String? dictionaryAisle(String key, Map<String, String> dictionary) {
   final exact = dictionary[key];
   if (exact != null && exact.isNotEmpty) return exact;
   final words = key.split(' ').where((word) => word.isNotEmpty).toList();
+  if (words.any(_petWords.contains) && words.any(_petHeads.contains)) {
+    return 'Pet Supplies';
+  }
+  for (final word in words) {
+    final aisle = _stateAisles[word];
+    if (aisle != null) return aisle;
+  }
   for (var start = 1; start < words.length; start++) {
     final phrase = words.sublist(start).join(' ');
     final hit = dictionary[phrase];
-    if (hit != null && hit.isNotEmpty) return hit;
+    if (hit == null || hit.isEmpty) continue;
+    if (hit == 'Produce' && _hasLaterNonFood(words, start)) continue;
+    return hit;
   }
   for (var i = words.length - 1; i >= 0; i--) {
     final word = words[i];
     if (word.length < 3 || _modifierTokens.contains(word)) continue;
+    if (word == 'island' && words.contains('1000')) continue;
     final hit = dictionary[word];
-    if (hit != null && hit.isNotEmpty) return hit;
+    if (hit == null || hit.isEmpty) continue;
+    if (hit == 'Produce' && _hasLaterNonFood(words, i)) continue;
+    return hit;
   }
   return null;
+}
+
+bool _hasLaterNonFood(List<String> words, int index) {
+  for (var i = index + 1; i < words.length; i++) {
+    if (_nonFoodHeads.contains(words[i])) return true;
+  }
+  return false;
 }
 
 List<String> _mergeTags(List<String> existing, List<String> extracted) {
