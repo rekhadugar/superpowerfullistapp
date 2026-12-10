@@ -65,6 +65,13 @@ Status values: `open`, `fixed`, `verified`.
 - Fix: `categorySurvivesSettingsSync` keeps a category that is on the active list or is one of the 22 canonical aisles. Startup merges any missing canonical aisles into the saved shopping categories and leaves custom aisles, including a legacy Dairy group, in place.
 - Verification: `test/shopping_parser_test.dart`. Not exercised on a phone. Status: `fixed`.
 
+## BT-012 Quick add showed long taxonomy keys and dropped a typed amount
+
+- Symptom: Typing `tom` suggested prepared-food lines instead of tomato. Typing `mil` missed milk. `2 lbs tom` and `Costco yog` suggested nothing, and choosing a row dropped the amount and the store. A personal item with a custom aisle came back as Everything Else.
+- Root cause: Suggestions were the raw dictionary keys in alphabetical order, and the ranker compared the whole field, including a leading quantity or store. The save path categorized a shopping tap again and replaced an aisle that was not in the dictionary.
+- Fix: `buildQuickAddSuggestions` matches the item text, ranks this list and Tier 1 overrides ahead of the dictionary, and keeps the typed amount and store on the chosen row. A custom aisle is saved as the shopper's choice. Dictionary titles are title case.
+- Verification: `test/quick_add_merge_test.dart` and `test/suggestion_ranker_test.dart`. Not exercised on a phone. Status: `fixed`.
+
 ## BT-011 A store name or a broken plural stole the aisle
 
 - Symptom: `Brussels sprouts`, `Giant marshmallows`, and `Apple Watch band` could be treated as a store or as Produce. `Canned peaches` looked up `peache`. `1/2 gallon` was read as a date, and `2 12-pack` dropped the pack size into the unit.

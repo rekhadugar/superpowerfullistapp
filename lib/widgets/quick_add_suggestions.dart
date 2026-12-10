@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../data/mock_global_dictionary.dart';
+import '../engine/quick_add_merge.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 
 class QuickAddSuggestions extends StatelessWidget {
   final String query;
-  final List<SmartItem> suggestions;
+  final List<QuickAddSuggestion> suggestions;
   final FluidGeometry geometry;
-  final void Function(SmartItem item) onSuggestion;
+  final void Function(QuickAddSuggestion item) onSuggestion;
   final VoidCallback onCreate;
 
   const QuickAddSuggestions({

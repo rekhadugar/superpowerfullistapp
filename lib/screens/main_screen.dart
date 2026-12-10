@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../engine/canonical_aisles.dart';
 import '../engine/quick_add_merge.dart';
 import '../engine/sort_mode_engine.dart';
 import '../engine/sticky_header_engine.dart';
@@ -27,8 +28,8 @@ import '../widgets/shared_avatars.dart';
 import '../widgets/sticky_phantom_header.dart';
 import 'completed_items_screen.dart';
 import 'create_list_screen.dart';
+import '../services/category_override_store.dart';
 import '../services/dictionary_service.dart';
-import '../data/mock_global_dictionary.dart'; // Brings the SmartItem class back into scope
 
 class MainScreen extends StatefulWidget {
   final VoidCallback? onBackToSelection;
@@ -54,7 +55,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
   // NEW: Debouncer variables
   Timer? _debounce;
-  List<SmartItem> _liveSuggestions = [];
+  List<QuickAddSuggestion> _liveSuggestions = [];
 
   // FIXED: Mock Dictionary removed completely. We now rely natively on the ListProvider.
 
@@ -93,12 +94,19 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       // Shield 2: Wait 300ms after they stop typing before filtering
       _debounce = Timer(const Duration(milliseconds: 300), () {
         if (mounted && _quickAddQuery == text) {
-          // Shield 3: Instant RAM query
+          final settings = context.read<SettingsProvider>();
+          final typeId = context.read<MacroListProvider>().activeList?.typeId;
+          final shopping = typeId == shoppingTypeId;
           setState(() {
-            _liveSuggestions = mergeQuickAddSuggestions(
-              query: text,
+            _liveSuggestions = buildQuickAddSuggestions(
+              rawQuery: text,
               personal: context.read<ListProvider>().personalSuggestionItems(),
-              dictionary: DictionaryService.searchItems(text),
+              dictionary: shopping ? DictionaryService.entries : const {},
+              overrides: shopping ? CategoryOverrideStore.instance.current : const {},
+              knownStores: typeId == null
+                  ? const []
+                  : settings.getAxis1Groups(typeId).map((group) => group.name).toList(),
+              shoppingList: shopping,
             );
           });
         }
@@ -236,6 +244,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     String? store,
     String? unit,
     List<String>? tags,
+    double quantity = 0,
+    bool categoryManuallyChosen = false,
   ]) {
     final text = specificName ?? _quickAddController.text.trim();
     if (text.isNotEmpty) {
@@ -247,13 +257,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           tags ?? const [],
           store ?? 'Any',
           category ?? settings.fallbackAisle,
-          0,
+          quantity,
           unit ?? 'pcs',
           listTypeId: typeId,
           storeNames: typeId == null
               ? const []
               : settings.getAxis1Groups(typeId).map((group) => group.name).toList(),
           fallbackAisle: settings.fallbackAisle,
+          categoryManuallyChosen: categoryManuallyChosen,
       );
       _quickAddController.clear();
       setState(() => _quickAddQuery = '');
@@ -639,7 +650,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                         suggestions: _liveSuggestions,
                         geometry: geometry,
                         onCreate: () => _commitQuickAdd(_quickAddQuery.trim(), 'Everything Else', 'Any', 'pcs'),
-                        onSuggestion: (item) => _commitQuickAdd(item.title, item.category, item.store, item.unit, item.tags),
+                        onSuggestion: (item) => _commitQuickAdd(
+                          item.title,
+                          item.category,
+                          item.store,
+                          item.unit,
+                          item.tags,
+                          item.quantity,
+                          item.keepCategory,
+                        ),
                       ),
                     ),
                 ],

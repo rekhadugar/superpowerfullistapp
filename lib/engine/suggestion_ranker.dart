@@ -1,13 +1,19 @@
 /// Ranks suggestion titles for quick add and the edit sheet.
 ///
-/// A name comes first when it, or one of its words, starts with the query.
-/// Remaining room can be filled by a spelling correction: one edit for a query
-/// of 3 to 5 letters, two edits from 6 letters up. The compared word has to
-/// start with the same letter. An adjacent swap counts as one edit.
+/// An exact title comes first, then a title that starts with the query, then
+/// a later word that starts with it, then a shorter title. Remaining room can
+/// be filled by a spelling correction: one edit for a query of 3 to 5 letters,
+/// two edits from 6 letters up. The compared word has to start with the same
+/// letter and be at least 3 letters long. An adjacent swap counts as one edit.
 class SuggestionRanker {
   static const int minLengthForCorrection = 3;
   static const int singleEditUntilLength = 6;
   static const int correctionLimit = 8;
+  static const int _exact = 0;
+  static const int _titlePrefix = 1;
+  static const int _wordPrefix = 2;
+  static const int _correction = 3;
+  static const int correctionKind = _correction;
 
   static int correctionBudget(String query) {
     if (query.length < minLengthForCorrection) return 0;
@@ -21,63 +27,80 @@ class SuggestionRanker {
     required String Function(T item) titleOf,
     int? limit,
   }) {
-    final normalized = query.trim().toLowerCase();
-    if (normalized.isEmpty) {
+    final scored = score<T>(query: query, candidates: candidates, titleOf: titleOf);
+    if (query.trim().isEmpty) {
       if (limit == null) return List<T>.from(candidates);
       return candidates.take(limit).toList();
     }
+    scored.sort(_byRank);
+    return _take(scored, limit).map((hit) => hit.item).toList();
+  }
 
-    final direct = <T>[];
-    final corrections = <_Correction<T>>[];
+  /// Every prefix or spelling hit. Callers that need a grocery or personal
+  /// band sort this list themselves.
+  static List<ScoredSuggestion<T>> score<T>({
+    required String query,
+    required List<T> candidates,
+    required String Function(T item) titleOf,
+  }) {
+    final normalized = query.trim().toLowerCase();
+    if (normalized.isEmpty) return <ScoredSuggestion<T>>[];
+    final hits = <ScoredSuggestion<T>>[];
     final budget = correctionBudget(normalized);
 
     for (var index = 0; index < candidates.length; index++) {
       final item = candidates[index];
       final title = titleOf(item).trim().toLowerCase();
       if (title.isEmpty) continue;
-      if (_isDirectHit(title, normalized)) {
-        direct.add(item);
+      final kind = _prefixKind(title, normalized);
+      if (kind != null) {
+        hits.add(ScoredSuggestion(item, kind, 0, title, index));
         continue;
       }
       if (budget == 0) continue;
       final distance = _correctionDistance(title, normalized, budget);
       if (distance == null || distance == 0) continue;
-      corrections.add(_Correction(item, distance, index));
+      hits.add(ScoredSuggestion(item, _correction, distance, title, index));
     }
-
-    corrections.sort((a, b) {
-      final byDistance = a.distance.compareTo(b.distance);
-      if (byDistance != 0) return byDistance;
-      return a.index.compareTo(b.index);
-    });
-
-    final results = <T>[];
-    for (final item in direct) {
-      if (limit != null && results.length >= limit) return results;
-      results.add(item);
-    }
-
-    final room = limit == null ? correctionLimit : limit - results.length;
-    final fuzzyCount = room < corrections.length ? room : corrections.length;
-    for (var i = 0; i < fuzzyCount; i++) {
-      if (room <= 0) break;
-      results.add(corrections[i].item);
-    }
-    return results;
+    return hits;
   }
 
-  static bool _isDirectHit(String title, String query) {
-    if (title.startsWith(query)) return true;
-    for (final word in title.split(RegExp(r'\s+'))) {
-      if (word.startsWith(query)) return true;
+  static int _byRank<T>(ScoredSuggestion<T> a, ScoredSuggestion<T> b) {
+    final byKind = a.kind.compareTo(b.kind);
+    if (byKind != 0) return byKind;
+    if (a.kind == _correction) {
+      final byDistance = a.distance.compareTo(b.distance);
+      if (byDistance != 0) return byDistance;
     }
-    return false;
+    final byLength = a.title.length.compareTo(b.title.length);
+    if (byLength != 0) return byLength;
+    final byTitle = a.title.compareTo(b.title);
+    if (byTitle != 0) return byTitle;
+    return a.index.compareTo(b.index);
+  }
+
+  static List<ScoredSuggestion<T>> _take<T>(List<ScoredSuggestion<T>> scored, int? limit) {
+    if (limit == null) {
+      final prefixes = scored.where((hit) => hit.kind != _correction).length;
+      final room = prefixes + correctionLimit;
+      return scored.length <= room ? scored : scored.take(room).toList();
+    }
+    return scored.take(limit).toList();
+  }
+
+  static int? _prefixKind(String title, String query) {
+    if (title == query) return _exact;
+    if (title.startsWith(query)) return _titlePrefix;
+    for (final word in title.split(RegExp(r'\s+'))) {
+      if (word.startsWith(query)) return _wordPrefix;
+    }
+    return null;
   }
 
   static int? _correctionDistance(String title, String query, int budget) {
     int? best;
     void consider(String candidate) {
-      if (candidate.isEmpty || candidate[0] != query[0]) return;
+      if (candidate.length < minLengthForCorrection || candidate[0] != query[0]) return;
       final distance = boundedDamerau(candidate, query, budget);
       if (distance == null) return;
       if (best == null || distance < best!) best = distance;
@@ -137,10 +160,12 @@ class SuggestionRanker {
   }
 }
 
-class _Correction<T> {
+class ScoredSuggestion<T> {
   final T item;
+  final int kind;
   final int distance;
+  final String title;
   final int index;
 
-  const _Correction(this.item, this.distance, this.index);
+  const ScoredSuggestion(this.item, this.kind, this.distance, this.title, this.index);
 }
