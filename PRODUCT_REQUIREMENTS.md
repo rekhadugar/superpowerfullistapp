@@ -41,7 +41,7 @@ The phone app for iOS and Android comes first. Watches, the full web and Mac app
 
 ## 1. The combined list
 
-Show a type section only when that type has at least one list. The first card in the section is the combined view. The lists the user created follow it, in their current order.
+Show a type section only when that type has at least one list. The combined card is the first card only when that section has more than one list. One list does not show All. The lists the user created follow it, in their current order.
 
 The card uses the same facts as a list card. The counts are the sums of that type's lists.
 
@@ -49,7 +49,9 @@ Opening it closes the selection page and shows the items in the same rows as a n
 
 Shopping groups the combined items the way one shopping list does, by aisle. Another type uses that type's own grouping. Each row names the list the item belongs to.
 
-Quick add runs the same parser as that type. With one list, the item goes there. With more than one, it goes to the list this person last added to for that type, and the row says which list received it. They can change the destination before saving when more than one list exists.
+Quick add runs the same parser as that type. With one list, the item goes there. With more than one, it goes to the list this person last added to for that type, and the row says which list received it. They can change the destination before saving when more than one list exists. Closing quick add without saving leaves the last saved destination in place.
+
+A row swipes like a list row. A right swipe checks it off. A left swipe opens edit and delete. Edit and delete save on the item's own list, and delete can be undone. Tapping the row opens the same edit sheet.
 
 Checking an item off follows the same collapse as a normal list, then the item is recent on its own list. Recent items on the combined view are the recent items of those lists.
 

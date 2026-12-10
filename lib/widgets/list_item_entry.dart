@@ -22,6 +22,10 @@ class ListItemEntry extends StatelessWidget {
   final double collapse;
   final bool isCompletedScreen;
   final String swipeKey;
+  /// Identifies the open swipe when the same item id can exist on two lists.
+  final String? swipeItemId;
+  /// Shown beside the store or category pill on a combined view.
+  final String? sourceListName;
   final VoidCallback onCheck;
   final VoidCallback onOpen;
   final VoidCallback onToggleSelection;
@@ -33,6 +37,8 @@ class ListItemEntry extends StatelessWidget {
     required this.item,
     required this.sortMode,
     required this.swipeKey,
+    this.swipeItemId,
+    this.sourceListName,
     required this.onCheck,
     required this.onOpen,
     required this.onToggleSelection,
@@ -55,7 +61,7 @@ class ListItemEntry extends StatelessWidget {
   Widget build(BuildContext context) {
     final card = SwipeActionWrapper(
       key: ValueKey(swipeKey),
-      itemId: item.id,
+      itemId: swipeItemId ?? item.id,
       requireConfirm: true,
       isBatchModeActive: isBatchMode,
       isCompletedScreen: isCompletedScreen,
@@ -69,6 +75,7 @@ class ListItemEntry extends StatelessWidget {
         attributeRows: item.attributeRows,
         type: item.type,
         category: item.category,
+        sourceListName: sourceListName,
         sortMode: sortMode,
         quantity: item.quantity,
         unit: item.unit,

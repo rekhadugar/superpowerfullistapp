@@ -1,5 +1,85 @@
 import '../models/list_item.dart';
 import '../models/macro_list.dart';
+import 'item_reuse.dart';
+
+/// The All card is useful only when the section has more than one list.
+bool showsCombinedList(int listCount) => listCount > 1;
+
+/// The list a quick add uses. [lastUsedId] wins while it is still a member.
+/// Otherwise the first member, which the caller passes in list order.
+String? defaultAddList(List<String> memberIds, String? lastUsedId) {
+  if (memberIds.isEmpty) return null;
+  if (lastUsedId != null && memberIds.contains(lastUsedId)) return lastUsedId;
+  return memberIds.first;
+}
+
+/// What a quick add does on one destination list.
+class CombinedAddPlan {
+  final ItemReuseKind kind;
+  final ListItem item;
+
+  const CombinedAddPlan({required this.kind, required this.item});
+}
+
+/// Flash an item already on that list, reopen a checked match, or create one
+/// after the highest rank already stored for its store and category.
+CombinedAddPlan planCombinedAdd({
+  required List<ListItem> existing,
+  required String newId,
+  required String title,
+  required String category,
+  required String store,
+  required List<String> tags,
+  required double quantity,
+  required String unit,
+  String? categorizationSource,
+}) {
+  final sortedTags = List<String>.from(tags)..sort();
+  final decision = decideItemReuse(
+    items: existing,
+    title: title,
+    category: category,
+    store: store,
+    tags: sortedTags,
+  );
+  if (decision.kind != ItemReuseKind.create && decision.item != null) {
+    final item = decision.kind == ItemReuseKind.reactivate
+        ? decision.item!.copyWith(
+            isCompleted: false,
+            isDeleted: false,
+            clearCompletedAt: true,
+            completionLog: const [],
+          )
+        : decision.item!;
+    return CombinedAddPlan(kind: decision.kind, item: item);
+  }
+
+  var maxCategory = 0.0;
+  var maxStore = 0.0;
+  var maxGlobal = 0.0;
+  for (final item in existing) {
+    if (item.category == category && item.categoryOrder > maxCategory) maxCategory = item.categoryOrder;
+    if (item.type == store && item.typeOrder > maxStore) maxStore = item.typeOrder;
+    if (item.globalCustomOrder > maxGlobal) maxGlobal = item.globalCustomOrder;
+  }
+
+  return CombinedAddPlan(
+    kind: ItemReuseKind.create,
+    item: ListItem(
+      id: newId,
+      title: title,
+      attributeRows: sortedTags,
+      type: store,
+      category: category,
+      quantity: quantity,
+      unit: unit,
+      categorizationSource: categorizationSource,
+      categoryOrder: maxCategory + 100.0,
+      typeOrder: maxStore + 100.0,
+      globalCustomOrder: maxGlobal + 100.0,
+    ),
+  );
+}
 
 /// The selection card and the title for every list of one type.
 /// `Shopping` becomes `All Shopping`. A name that already starts with All stays.

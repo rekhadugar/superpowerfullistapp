@@ -45,18 +45,20 @@ class ListSelectionScreen extends StatelessWidget {
         ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
       if (typeLists.isEmpty) continue;
 
-      final counts = combinedCounts(typeLists);
-      final updated = latestListUpdate(typeLists);
-      final countLabel = listCardCounts(active: counts.active, total: counts.total);
       groups.add(SectionHeader(title: type.name, backgroundColor: Colors.transparent));
-      groups.add(ListSelectionCard(
-        title: combinedListTitle(type.name),
-        detail: countLabel.isEmpty ? null : countLabel,
-        caption: updated == null ? null : listUpdatedLabel(updated, DateTime.now()),
-        selected: lists.combinedTypeId == type.id,
-        onTap: () => onOpenCombined(type.id),
-        leading: ListMark(icon: type.icon),
-      ));
+      if (showsCombinedList(typeLists.length)) {
+        final counts = combinedCounts(typeLists);
+        final updated = latestListUpdate(typeLists);
+        final countLabel = listCardCounts(active: counts.active, total: counts.total);
+        groups.add(ListSelectionCard(
+          title: combinedListTitle(type.name),
+          detail: countLabel.isEmpty ? null : countLabel,
+          caption: updated == null ? null : listUpdatedLabel(updated, DateTime.now()),
+          selected: lists.combinedTypeId == type.id,
+          onTap: () => onOpenCombined(type.id),
+          leading: ListMark(icon: type.icon),
+        ));
+      }
       for (final list in typeLists) {
         groups.add(_listCard(
           context,

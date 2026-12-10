@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../engine/combined_list.dart';
 import '../engine/reorder_engine.dart';
 import '../models/macro_list.dart';
 import '../services/auth_service.dart';
@@ -82,9 +83,16 @@ class MacroListProvider extends ChangeNotifier {
           _activeListId = _lists.first.id;
           prefs.setString('active_list_id', _activeListId!);
         }
-        if (_combinedTypeId != null && !_lists.any((list) => list.typeId == _combinedTypeId)) {
-          _combinedTypeId = null;
-          prefs.remove('active_combined_type_id');
+        if (_combinedTypeId != null) {
+          final ofType = _lists.where((list) => list.typeId == _combinedTypeId).toList();
+          if (!showsCombinedList(ofType.length)) {
+            _combinedTypeId = null;
+            prefs.remove('active_combined_type_id');
+            if (ofType.length == 1) {
+              _activeListId = ofType.first.id;
+              prefs.setString('active_list_id', _activeListId!);
+            }
+          }
         }
 
         _isInitialized = true;

@@ -127,3 +127,17 @@ Status values: `open`, `fixed`, `verified`.
 - Root cause: The listener replaced the in-memory map with the snapshot documents. A local save that Firestore had not confirmed, and an empty first snapshot, were both dropped.
 - Fix: `mergeOverrideSnapshot` keeps the device map, applies the snapshot on top, and keeps an unconfirmed edit ahead of both.
 - Verification: `test/shopping_parser_test.dart`. Status: `fixed`.
+
+## BT-018 The list pill on All Shopping was a different size
+
+- Symptom: On All Shopping, the list name pill was wider and sat off the line of the store pill.
+- Root cause: The list pill was a flexible child, so it stretched across the leftover width and was centered in the taller pill slot. The store pill hugs its label and uses the badge height.
+- Fix: `ListItemCard` builds the list name with the same badge as the store, in the same row.
+- Verification: Not opened on a phone. Status: `fixed`.
+
+## BT-019 All Shopping rows did not swipe
+
+- Symptom: Swiping a row on All Shopping did nothing. The same row on one list checks off, edits, or deletes.
+- Root cause: The combined view drew `ListItemCard` directly. The swipe actions live on `SwipeActionWrapper`, which only the open list and recent items were using.
+- Fix: All rows use `ListItemEntry`. Check-off, edit, and delete write to the item's own list.
+- Verification: The gesture was not run on a phone. `flutter test` covers the quick-add destination, not the drag. Status: `fixed`.

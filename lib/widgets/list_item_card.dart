@@ -19,6 +19,8 @@ class ListItemCard extends StatefulWidget {
   final List<String> attributeRows;
   final String type;
   final String category;
+  /// The list this item belongs to, shown beside the store or category pill.
+  final String? sourceListName;
   final SortMode sortMode;
   final double quantity;
   final String unit;
@@ -47,6 +49,7 @@ class ListItemCard extends StatefulWidget {
     this.attributeRows = const [],
     required this.type,
     required this.category,
+    this.sourceListName,
     required this.sortMode,
     required this.quantity,
     required this.unit,
@@ -235,7 +238,9 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
     final bool showAxis1 = widget.sortMode == SortMode.categories;
     final bool showContext = ItemLayoutEngine.showsContextBadge(widget.sortMode, widget.type);
     final bool showTags = ItemLayoutEngine.showsTagRows(widget.attributeRows, widget.nTagRows);
-    final bool pillsPossible = showContext || showTags;
+    final sourceList = widget.sourceListName?.trim() ?? '';
+    final bool showSourceList = sourceList.isNotEmpty;
+    final bool pillsPossible = showContext || showTags || showSourceList;
     final double reveal = pillsPossible ? widget.pillReveal.clamp(0.0, 1.0) : 0.0;
     final String contextBadgeText = showAxis1 ? widget.type : widget.category;
 
@@ -360,19 +365,28 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (showContext)
+                              if (showContext || showSourceList)
                                 SizedBox(
                                   height: geometry.attributeRowHeight,
                                   child: Row(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      _buildBadge(
-                                        theme,
-                                        contextBadgeText,
-                                        contextIcon,
-                                        geometry,
-                                        brand: StoreBrands.match(contextBadgeText),
-                                      ),
+                                      if (showContext)
+                                        _buildBadge(
+                                          theme,
+                                          contextBadgeText,
+                                          contextIcon,
+                                          geometry,
+                                          brand: StoreBrands.match(contextBadgeText),
+                                        ),
+                                      if (showContext && showSourceList) const SizedBox(width: 8),
+                                      if (showSourceList)
+                                        _buildBadge(
+                                          theme,
+                                          sourceList,
+                                          Icons.format_list_bulleted_rounded,
+                                          geometry,
+                                        ),
                                     ],
                                   ),
                                 ),

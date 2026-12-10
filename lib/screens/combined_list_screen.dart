@@ -1,18 +1,31 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../engine/canonical_aisles.dart';
 import '../engine/combined_list.dart';
+import '../engine/quick_add_merge.dart';
 import '../engine/sort_mode_engine.dart';
+import '../models/macro_list.dart';
 import '../providers/combined_list_provider.dart';
+import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
+import '../services/category_override_store.dart';
+import '../services/dictionary_service.dart';
 import '../theme/app_constants.dart';
+import '../theme/app_theme.dart';
+import '../widgets/action_toast.dart';
 import '../widgets/app_back_button.dart';
-import '../widgets/list_item_card.dart';
+import '../widgets/fluid_edit_sheet.dart';
+import '../widgets/list_item_entry.dart';
 import '../widgets/page_title_bar.dart';
+import '../widgets/quick_add_suggestions.dart';
 import '../widgets/section_header.dart';
 
-/// Every active item from the lists of one type. A check-off saves on the item's own list.
+/// Every active item from the lists of one type.
+/// Quick add writes to one of those lists. A swipe writes back to the item's list.
 class CombinedListScreen extends StatefulWidget {
   final VoidCallback? onBack;
 
@@ -22,7 +35,36 @@ class CombinedListScreen extends StatefulWidget {
   State<CombinedListScreen> createState() => _CombinedListScreenState();
 }
 
-class _CombinedListScreenState extends State<CombinedListScreen> {
+class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBindingObserver {
+  bool _isQuickAdding = false;
+  bool _keyboardWasOpen = false;
+  String? _destinationId;
+  final TextEditingController _quickAddController = TextEditingController();
+  final FocusNode _quickAddFocus = FocusNode();
+  String _quickAddQuery = '';
+  Timer? _debounce;
+  List<QuickAddSuggestion> _liveSuggestions = [];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _quickAddController.addListener(_onQueryChanged);
+  }
+
+  @override
+  void didChangeMetrics() {
+    super.didChangeMetrics();
+    final bottomInset = WidgetsBinding.instance.platformDispatcher.views.first.viewInsets.bottom;
+    if (bottomInset > 0) {
+      _keyboardWasOpen = true;
+    } else if (bottomInset == 0.0 && _isQuickAdding && _keyboardWasOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _isQuickAdding) _closeQuickAdd();
+      });
+    }
+  }
+
   @override
   void deactivate() {
     context.read<CombinedListProvider>().watch(null, const []);
@@ -30,9 +72,154 @@ class _CombinedListScreenState extends State<CombinedListScreen> {
   }
 
   @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _debounce?.cancel();
+    _quickAddController.dispose();
+    _quickAddFocus.dispose();
+    super.dispose();
+  }
+
+  List<MacroList> _members(MacroListProvider macro) {
+    final typeId = macro.combinedTypeId;
+    if (typeId == null) return const [];
+    return macro.lists.where((list) => list.typeId == typeId).toList();
+  }
+
+  String? _chosenDestination(List<String> ids, CombinedListProvider combined) {
+    if (_destinationId != null && ids.contains(_destinationId)) return _destinationId;
+    return combined.destinationId(ids);
+  }
+
+  void _onQueryChanged() {
+    if (!mounted) return;
+    final text = _quickAddController.text;
+    if (text == _quickAddQuery) return;
+    setState(() => _quickAddQuery = text);
+    _debounce?.cancel();
+    if (text.trim().length < 3) {
+      setState(() => _liveSuggestions = []);
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted && _quickAddQuery == text) _rebuildSuggestions(text);
+    });
+  }
+
+  void _rebuildSuggestions(String text) {
+    final macro = context.read<MacroListProvider>();
+    final settings = context.read<SettingsProvider>();
+    final typeId = macro.combinedTypeId;
+    final shopping = typeId == shoppingTypeId;
+    final members = _members(macro);
+    final listId = _chosenDestination(
+      members.map((list) => list.id).toList(),
+      context.read<CombinedListProvider>(),
+    );
+    setState(() {
+      _liveSuggestions = buildQuickAddSuggestions(
+        rawQuery: text,
+        personal: listId == null
+            ? const []
+            : suggestionItemsFromList(context.read<CombinedListProvider>().itemsOn(listId)),
+        dictionary: shopping ? DictionaryService.entries : const {},
+        overrides: shopping ? CategoryOverrideStore.instance.current : const {},
+        knownStores: typeId == null
+            ? const []
+            : settings.getAxis1Groups(typeId).map((group) => group.name).toList(),
+        shoppingList: shopping,
+      );
+    });
+  }
+
+  void _startQuickAdd() {
+    context.read<ListProvider>().openSwipeItemId.value = null;
+    setState(() {
+      _isQuickAdding = true;
+      _keyboardWasOpen = false;
+    });
+    _quickAddFocus.requestFocus();
+  }
+
+  void _closeQuickAdd() {
+    setState(() {
+      _isQuickAdding = false;
+      _keyboardWasOpen = false;
+      _quickAddController.clear();
+      _quickAddQuery = '';
+      _liveSuggestions = [];
+      _destinationId = null;
+    });
+    _quickAddFocus.unfocus();
+  }
+
+  void _commitQuickAdd([
+    String? specificName,
+    String? category,
+    String? store,
+    String? unit,
+    List<String>? tags,
+    double quantity = 0,
+    bool categoryManuallyChosen = false,
+  ]) {
+    final text = specificName ?? _quickAddController.text.trim();
+    if (text.isEmpty) {
+      _closeQuickAdd();
+      return;
+    }
+    final macro = context.read<MacroListProvider>();
+    final typeId = macro.combinedTypeId;
+    final members = _members(macro);
+    final listId = _chosenDestination(
+      members.map((list) => list.id).toList(),
+      context.read<CombinedListProvider>(),
+    );
+    if (typeId == null || listId == null) return;
+
+    final settings = context.read<SettingsProvider>();
+    final shopping = typeId == shoppingTypeId;
+    context.read<CombinedListProvider>().addItem(
+          listId: listId,
+          title: text,
+          tags: tags ?? const [],
+          store: store ?? 'Any',
+          category: category ?? settings.fallbackAisle,
+          quantity: quantity,
+          unit: unit ?? 'pcs',
+          storeNames: settings.getAxis1Groups(typeId).map((group) => group.name).toList(),
+          fallbackAisle: settings.fallbackAisle,
+          categoryManuallyChosen: categoryManuallyChosen,
+          overrides: shopping ? CategoryOverrideStore.instance.current : const {},
+          dictionary: shopping ? DictionaryService.entries : const {},
+        );
+    _quickAddController.clear();
+    setState(() => _quickAddQuery = '');
+    _quickAddFocus.requestFocus();
+  }
+
+  Future<void> _openEdit(SourcedListItem row, {required bool full}) async {
+    final lists = context.read<ListProvider>();
+    lists.clearAllInteractions();
+    await lists.loadItems(row.listId);
+    if (!mounted) return;
+    lists.setFullEditRequest(full);
+    lists.setEditItem(row.item.id);
+  }
+
+  void _delete(SourcedListItem row) {
+    context.read<CombinedListProvider>().deleteItem(row);
+    ActionToast.show(
+      context,
+      '${row.item.title} deleted',
+      () => context.read<CombinedListProvider>().restoreDeleted(row.listId, row.item.id),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final macro = context.watch<MacroListProvider>();
     final settings = context.watch<SettingsProvider>();
+    final lists = context.watch<ListProvider>();
     final theme = Theme.of(context);
     final typeId = macro.combinedTypeId;
     context.read<CombinedListProvider>().watch(typeId, macro.lists);
@@ -40,65 +227,244 @@ class _CombinedListScreenState extends State<CombinedListScreen> {
 
     final type = typeId == null ? null : settings.getTypeById(typeId);
     final title = combinedListTitle(type?.name ?? '');
+    final members = _members(macro);
+    final memberIds = members.map((list) => list.id).toList();
+    final destinationId = _chosenDestination(memberIds, combined);
+    final destination = members.where((list) => list.id == destinationId).firstOrNull;
     final sections = combinedSections(
       combined.items,
       groupOrder: typeId == null ? const [] : settings.getAxis2Groups(typeId).map((group) => group.name).toList(),
     );
 
-    return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: PageTitleBar(
-        title: title,
-        implyBack: false,
-        leading: widget.onBack == null
-            ? null
-            : AppBackButton(onPressed: widget.onBack!),
-      ),
-      body: !combined.isReady
-          ? const Center(child: CircularProgressIndicator())
-          : sections.isEmpty
-              ? Center(
-                  child: Text(
-                    'Nothing active on these lists.',
-                    style: theme.textTheme.bodyMedium,
-                    textAlign: TextAlign.center,
-                  ),
-                )
-              : ListView(
-                  padding: EdgeInsets.only(
-                    bottom: MediaQuery.of(context).padding.bottom + AppConstants.listBottomClearance,
-                  ),
-                  children: [
-                    for (final section in sections) ...[
-                      SectionHeader(title: section.title, backgroundColor: Colors.transparent),
-                      for (final row in section.items) ...[
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppConstants.sectionHeaderHorizontalPadding,
-                            0,
-                            AppConstants.horizontalPadding,
-                            2,
+    final geometry = FluidGeometry(MediaQuery.textScalerOf(context).scale(1.0));
+    final double pillHeight = geometry.listTitleBarHeight;
+    final Color? toolColor = theme.textTheme.titleMedium?.color;
+    final double toolWidth = geometry.iconSize + geometry.checkTitleGap;
+    final double safeBottom = MediaQuery.of(context).padding.bottom;
+
+    return GestureDetector(
+      onTap: () => lists.openSwipeItemId.value = null,
+      behavior: HitTestBehavior.translucent,
+      child: Stack(
+        children: [
+          Scaffold(
+            resizeToAvoidBottomInset: false,
+            backgroundColor: theme.scaffoldBackgroundColor,
+            appBar: PageTitleBar(
+              title: title,
+              implyBack: false,
+              leading: _isQuickAdding
+                  ? const SizedBox.shrink()
+                  : widget.onBack == null
+                      ? null
+                      : AppBackButton(onPressed: widget.onBack!),
+              titleChild: _isQuickAdding
+                  ? Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _quickAddController,
+                            focusNode: _quickAddFocus,
+                            textCapitalization: TextCapitalization.words,
+                            textInputAction: TextInputAction.done,
+                            onSubmitted: (_) => _commitQuickAdd(),
+                            textAlignVertical: TextAlignVertical.center,
+                            style: theme.textTheme.titleMedium,
+                            decoration: InputDecoration(
+                              border: InputBorder.none,
+                              isDense: true,
+                              hintText: 'Add an item...',
+                              hintStyle: theme.textTheme.titleMedium?.copyWith(color: theme.hintColor),
+                              contentPadding: EdgeInsets.only(left: geometry.horizontalPadding),
+                            ),
                           ),
-                          child: Text(row.listName, style: theme.textTheme.bodySmall),
                         ),
-                        ListItemCard(
-                          title: row.item.title,
-                          nWrap: row.item.nWrap,
-                          nTagRows: row.item.nTagRows,
-                          attributeRows: row.item.attributeRows,
-                          type: row.item.type,
-                          category: row.item.category,
-                          sortMode: SortMode.categories,
-                          quantity: row.item.quantity,
-                          unit: row.item.unit,
-                          onTap: () {},
-                          onCheck: () => context.read<CombinedListProvider>().toggle(row),
-                          onToggleSelection: () {},
+                        IconButton(
+                          tooltip: 'Barcode scanner',
+                          onPressed: () {},
+                          padding: EdgeInsets.zero,
+                          constraints: BoxConstraints.tightFor(width: toolWidth, height: pillHeight),
+                          icon: Icon(Icons.qr_code_scanner_rounded, size: geometry.iconSize, color: toolColor),
+                        ),
+                        IconButton(
+                          tooltip: 'Voice input',
+                          onPressed: () {},
+                          padding: EdgeInsets.zero,
+                          constraints: BoxConstraints.tightFor(width: toolWidth, height: pillHeight),
+                          icon: Icon(Icons.mic_none_rounded, size: geometry.iconSize, color: toolColor),
                         ),
                       ],
-                    ],
-                  ],
+                    )
+                  : null,
+            ),
+            body: Stack(
+              children: [
+                NotificationListener<ScrollNotification>(
+                  onNotification: (notification) {
+                    if (lists.openSwipeItemId.value != null) {
+                      lists.openSwipeItemId.value = null;
+                    }
+                    if (notification is ScrollUpdateNotification && notification.dragDetails != null && _isQuickAdding) {
+                      _closeQuickAdd();
+                    }
+                    return false;
+                  },
+                  child: !combined.isReady
+                      ? const Center(child: CircularProgressIndicator())
+                      : sections.isEmpty
+                          ? Center(
+                              child: Text(
+                                'Nothing active on these lists.',
+                                style: theme.textTheme.bodyMedium,
+                                textAlign: TextAlign.center,
+                              ),
+                            )
+                          : ListView(
+                              padding: EdgeInsets.only(
+                                bottom: safeBottom + AppConstants.listBottomClearance,
+                              ),
+                              children: [
+                                for (final section in sections) ...[
+                                  SectionHeader(title: section.title, backgroundColor: Colors.transparent),
+                                  for (final row in section.items)
+                                    ListItemEntry(
+                                      key: ValueKey('combined_${row.listId}_${row.item.id}'),
+                                      item: row.item,
+                                      sortMode: SortMode.categories,
+                                      swipeKey: 'swipe_${row.listId}_${row.item.id}',
+                                      swipeItemId: '${row.listId}_${row.item.id}',
+                                      sourceListName: row.listName,
+                                      isHighlighted: combined.flashKey == '${row.listId}/${row.item.id}',
+                                      isEditing: lists.editItemId == row.item.id,
+                                      onCheck: () => context.read<CombinedListProvider>().toggle(row),
+                                      onOpen: () {
+                                        if (lists.openSwipeItemId.value != null) {
+                                          lists.openSwipeItemId.value = null;
+                                        } else if (lists.editItemId == row.item.id) {
+                                          lists.setFullEditRequest(false);
+                                          lists.setEditItem(null);
+                                        } else {
+                                          _openEdit(row, full: false);
+                                        }
+                                      },
+                                      onToggleSelection: () {},
+                                      onEdit: () => _openEdit(row, full: true),
+                                      onDelete: () => _delete(row),
+                                    ),
+                                ],
+                              ],
+                            ),
                 ),
+                if (_isQuickAdding) ...[
+                  Positioned.fill(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _closeQuickAdd,
+                      onPanStart: (_) => _closeQuickAdd(),
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                  Positioned(
+                    top: 8,
+                    left: geometry.horizontalPadding,
+                    right: geometry.horizontalPadding,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (members.length > 1 && destination != null)
+                          Material(
+                            color: theme.cardColor,
+                            elevation: 8,
+                            shadowColor: Colors.black.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(geometry.listTitleBarRadius),
+                            clipBehavior: Clip.antiAlias,
+                            child: PopupMenuButton<String>(
+                              initialValue: destination.id,
+                              onSelected: (id) {
+                                setState(() => _destinationId = id);
+                                if (_quickAddQuery.trim().length >= 3) _rebuildSuggestions(_quickAddQuery);
+                              },
+                              itemBuilder: (context) => [
+                                for (final list in members)
+                                  PopupMenuItem<String>(
+                                    value: list.id,
+                                    child: Text(list.name, style: theme.textTheme.titleMedium),
+                                  ),
+                              ],
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(horizontal: geometry.horizontalPadding, vertical: 12),
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.format_list_bulleted_rounded, size: geometry.iconSize, color: toolColor),
+                                    SizedBox(width: geometry.interElementGap),
+                                    Expanded(
+                                      child: Text(
+                                        'Adding to ${destination.name}',
+                                        style: theme.textTheme.titleMedium,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    Icon(Icons.arrow_drop_down, color: toolColor),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        if (members.length > 1 && destination != null && _quickAddQuery.trim().isNotEmpty)
+                          const SizedBox(height: 8),
+                        if (_quickAddQuery.trim().isNotEmpty)
+                          QuickAddSuggestions(
+                            query: _quickAddQuery.trim(),
+                            suggestions: _liveSuggestions,
+                            geometry: geometry,
+                            onCreate: () => _commitQuickAdd(_quickAddQuery.trim(), 'Everything Else', 'Any', 'pcs'),
+                            onSuggestion: (item) => _commitQuickAdd(
+                              item.title,
+                              item.category,
+                              item.store,
+                              item.unit,
+                              item.tags,
+                              item.quantity,
+                              item.keepCategory,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+            right: geometry.horizontalPadding,
+            bottom: (lists.editItemId != null || _isQuickAdding)
+                ? -100.0
+                : safeBottom + AppConstants.listBottomClearance + geometry.horizontalPadding,
+            child: Container(
+              width: 56,
+              height: 56,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: AppSurfaces.accent,
+                boxShadow: AppSurfaces.accentLift,
+              ),
+              child: Material(
+                color: Colors.transparent,
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: _startQuickAdd,
+                  child: Icon(Icons.add, color: Colors.white, size: geometry.iconSize * 1.15),
+                ),
+              ),
+            ),
+          ),
+          const FluidEditSheet(),
+        ],
+      ),
     );
   }
 }

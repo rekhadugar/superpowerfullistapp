@@ -1,13 +1,23 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../engine/canonical_aisles.dart';
 import '../engine/combined_list.dart';
 import '../engine/completion_history.dart';
+import '../engine/item_reuse.dart';
+import '../engine/list_card_facts.dart';
+import '../engine/pending_items.dart';
+import '../engine/shopping_resolution.dart';
 import '../models/list_item.dart';
 import '../models/macro_list.dart';
 import '../services/active_item_count.dart';
+import '../services/auth_service.dart';
+import '../services/category_override_store.dart';
+import '../services/cloud_categorization_service.dart';
 
 /// Items from every list of one type. A check-off writes back to the item's list.
 class CombinedListProvider extends ChangeNotifier {
@@ -16,8 +26,26 @@ class CombinedListProvider extends ChangeNotifier {
   final Map<String, List<ListItem>> _byList = {};
   final Map<String, StreamSubscription<QuerySnapshot<Map<String, dynamic>>>> _subs = {};
   final Set<String> _ready = {};
+  final Map<String, Set<String>> _pending = {};
+  final Map<String, String> _lastAdd = {};
+  String? _flashKey;
+  Timer? _flashTimer;
+
+  CombinedListProvider() {
+    _loadLastAdd();
+  }
 
   bool get isReady => _subs.isEmpty || _ready.length == _subs.length;
+
+  /// `listId/itemId` of the row that should flash, or null.
+  String? get flashKey => _flashKey;
+
+  /// The list a quick add offers first, in the order of [memberIds].
+  String? destinationId(List<String> memberIds) {
+    return defaultAddList(memberIds, _typeId == null ? null : _lastAdd[_typeId]);
+  }
+
+  List<ListItem> itemsOn(String listId) => List<ListItem>.from(_byList[listId] ?? const []);
 
   List<SourcedListItem> get items {
     final rows = <SourcedListItem>[];
@@ -63,7 +91,14 @@ class CombinedListProvider extends ChangeNotifier {
           .collection('items')
           .snapshots()
           .listen((snapshot) {
-        _byList[list.id] = snapshot.docs.map((doc) => ListItem.fromMap(doc.data())).toList();
+        final incoming = snapshot.docs.map((doc) => ListItem.fromMap(doc.data())).toList();
+        final pending = _pending[list.id] ?? const <String>{};
+        _byList[list.id] = retainPendingItems(
+          incoming: incoming,
+          local: _byList[list.id] ?? const [],
+          pendingIds: pending,
+        );
+        _pending[list.id]?.removeWhere((id) => incoming.any((item) => item.id == id));
         _ready.add(list.id);
         notifyListeners();
       }, onError: (Object error) {
@@ -110,6 +145,190 @@ class CombinedListProvider extends ChangeNotifier {
     });
   }
 
+  void addItem({
+    required String listId,
+    required String title,
+    List<String> tags = const [],
+    String store = 'Any',
+    String category = fallbackAisleName,
+    double quantity = 0,
+    String unit = 'pcs',
+    List<String> storeNames = const [],
+    String fallbackAisle = fallbackAisleName,
+    bool categoryManuallyChosen = false,
+    bool storeManuallyChosen = false,
+    Map<String, String> overrides = const {},
+    Map<String, String> dictionary = const {},
+  }) {
+    final typeId = _typeId;
+    if (typeId == null || AuthService.currentUserId == null) return;
+
+    final shopping = typeId == shoppingTypeId;
+    final resolved = resolveShoppingInput(
+      rawTitle: title,
+      tags: tags,
+      store: store,
+      category: category,
+      quantity: quantity,
+      unit: unit,
+      shoppingList: shopping,
+      categoryManuallyChosen: categoryManuallyChosen,
+      storeManuallyChosen: storeManuallyChosen,
+      knownStores: storeNames,
+      fallbackAisle: fallbackAisle,
+      overrides: overrides,
+      dictionary: dictionary,
+    );
+    final plan = planCombinedAdd(
+      existing: itemsOn(listId),
+      newId: DateTime.now().millisecondsSinceEpoch.toString(),
+      title: resolved.title,
+      category: resolved.category,
+      store: resolved.store,
+      tags: resolved.tags,
+      quantity: resolved.quantity,
+      unit: resolved.unit,
+      categorizationSource: resolved.categorizationSource,
+    );
+
+    _lastAdd[typeId] = listId;
+    _persistLastAdd();
+    if (resolved.overrideKey != null) {
+      CategoryOverrideStore.instance.save(resolved.overrideKey!, resolved.category);
+    }
+
+    final item = plan.item;
+    if (plan.kind == ItemReuseKind.flash) {
+      _flash(listId, item.id);
+      return;
+    }
+    if (plan.kind == ItemReuseKind.reactivate) {
+      _replace(listId, item);
+      ActiveItemCount.adjust(listId, ListCountChange.reopened.active, totalDelta: ListCountChange.reopened.total);
+      _update(listId, item.id, {
+        'isCompleted': false,
+        'isDeleted': false,
+        'completedAt': null,
+        'completionLog': <Map<String, dynamic>>[],
+      });
+      _flash(listId, item.id);
+      return;
+    }
+
+    _replace(listId, item);
+    _pending.putIfAbsent(listId, () => {}).add(item.id);
+    ActiveItemCount.adjust(listId, ListCountChange.created.active, totalDelta: ListCountChange.created.total);
+    _flash(listId, item.id);
+
+    FirebaseFirestore.instance
+        .collection('lists')
+        .doc(listId)
+        .collection('items')
+        .doc(item.id)
+        .set(item.toMap())
+        .then((_) {
+      if (!shopping || resolved.categorizationSource != 'fallback_miss') return;
+      CloudCategorizationService.instance.applyIfStillMiss(
+        listId: listId,
+        itemId: item.id,
+        title: item.title,
+        knownStores: storeNames,
+        dictionaryKeys: dictionary.keys.toSet(),
+      ).then((updated) {
+        if (updated != null) _flash(listId, item.id);
+      });
+    }).catchError((Object error) {
+      debugPrint('Combined add failed: $error');
+      _pending[listId]?.remove(item.id);
+      _byList[listId]?.removeWhere((row) => row.id == item.id);
+      ActiveItemCount.adjust(listId, -ListCountChange.created.active, totalDelta: -ListCountChange.created.total);
+      notifyListeners();
+    });
+  }
+
+  void deleteItem(SourcedListItem row) {
+    if (row.item.isDeleted) return;
+    final next = row.item.copyWith(isDeleted: true);
+    _replace(row.listId, next);
+    final change = ListCountChange.deleted(
+      wasActive: !row.item.isCompleted,
+      wasDeleted: false,
+    );
+    ActiveItemCount.adjust(row.listId, change.active, totalDelta: change.total);
+    _update(row.listId, row.item.id, {'isDeleted': true});
+  }
+
+  void restoreDeleted(String listId, String itemId) {
+    final current = _byList[listId];
+    if (current == null) return;
+    final index = current.indexWhere((item) => item.id == itemId);
+    if (index == -1 || !current[index].isDeleted) return;
+    final next = current[index].copyWith(isDeleted: false);
+    current[index] = next;
+    final change = ListCountChange.broughtBack(wasDeleted: true, wasInactive: true);
+    ActiveItemCount.adjust(listId, change.active, totalDelta: change.total);
+    notifyListeners();
+    _update(listId, itemId, {'isDeleted': false});
+  }
+
+  void _replace(String listId, ListItem next) {
+    final current = _byList.putIfAbsent(listId, () => []);
+    final index = current.indexWhere((item) => item.id == next.id);
+    if (index == -1) {
+      current.add(next);
+    } else {
+      current[index] = next;
+    }
+    notifyListeners();
+  }
+
+  void _update(String listId, String itemId, Map<String, dynamic> fields) {
+    FirebaseFirestore.instance
+        .collection('lists')
+        .doc(listId)
+        .collection('items')
+        .doc(itemId)
+        .update(fields)
+        .catchError((Object error) {
+      debugPrint('Combined item update failed: $error');
+    });
+  }
+
+  void _flash(String listId, String itemId) {
+    _flashKey = '$listId/$itemId';
+    notifyListeners();
+    _flashTimer?.cancel();
+    _flashTimer = Timer(const Duration(seconds: 4), () {
+      _flashKey = null;
+      notifyListeners();
+    });
+  }
+
+  Future<void> _loadLastAdd() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('combined_last_add');
+      if (raw == null) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return;
+      decoded.forEach((key, value) {
+        if (value is String) _lastAdd[key.toString()] = value;
+      });
+      notifyListeners();
+    } catch (error) {
+      debugPrint('Combined last-add load failed: $error');
+    }
+  }
+
+  Future<void> _persistLastAdd() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('combined_last_add', jsonEncode(_lastAdd));
+    } catch (error) {
+      debugPrint('Combined last-add save failed: $error');
+    }
+  }
+
   void _stop() {
     for (final sub in _subs.values) {
       sub.cancel();
@@ -118,7 +337,10 @@ class CombinedListProvider extends ChangeNotifier {
     _byList.clear();
     _names.clear();
     _ready.clear();
+    _pending.clear();
     _typeId = null;
+    _flashTimer?.cancel();
+    _flashKey = null;
   }
 
   @override

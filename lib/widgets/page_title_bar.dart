@@ -32,6 +32,8 @@ class TitlePlate extends StatelessWidget {
 /// A page title in that same plate, centered between the side controls.
 class PageTitleBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
+  /// Replaces the centered title. Used while quick add owns the plate.
+  final Widget? titleChild;
   final Widget? leading;
   final Widget? trailing;
   final bool implyBack;
@@ -40,6 +42,7 @@ class PageTitleBar extends StatelessWidget implements PreferredSizeWidget {
   const PageTitleBar({
     super.key,
     required this.title,
+    this.titleChild,
     this.leading,
     this.trailing,
     this.implyBack = true,
@@ -78,18 +81,19 @@ class PageTitleBar extends StatelessWidget implements PreferredSizeWidget {
                   LayoutId(
                     id: _TitleBarDelegate.plate,
                     child: TitlePlate(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: AppConstants.horizontalPadding),
-                        child: Center(
-                          child: Text(
-                            title,
-                            style: theme.textTheme.titleLarge,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
+                      child: titleChild ??
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: AppConstants.horizontalPadding),
+                            child: Center(
+                              child: Text(
+                                title,
+                                style: theme.textTheme.titleLarge,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
                     ),
                   ),
                   LayoutId(id: _TitleBarDelegate.tail, child: trailing ?? const SizedBox.shrink()),

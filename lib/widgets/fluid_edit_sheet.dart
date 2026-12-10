@@ -188,7 +188,8 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
 
       final provider = context.read<ListProvider>();
       final settings = context.read<SettingsProvider>();
-      final typeId = context.read<MacroListProvider>().activeList?.typeId;
+      final macro = context.read<MacroListProvider>();
+      final typeId = macro.combinedTypeId ?? macro.activeList?.typeId;
       FocusManager.instance.primaryFocus?.unfocus();
 
       if (_hasModifications) {
@@ -420,7 +421,7 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
 
     final macroProvider = context.watch<MacroListProvider>();
     final settings = context.watch<SettingsProvider>();
-    final typeId = macroProvider.activeList?.typeId ?? 'sys_shopping';
+    final typeId = macroProvider.combinedTypeId ?? macroProvider.activeList?.typeId ?? 'sys_shopping';
 
     String axis1Label = 'Store';
     String axis2Label = 'Category';
