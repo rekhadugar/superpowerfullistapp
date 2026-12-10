@@ -16,7 +16,7 @@ import '../widgets/section_header.dart';
 import '../widgets/share_list_sheet.dart';
 import '../widgets/shared_avatars.dart';
 import 'create_list_screen.dart';
-import 'global_settings_screen.dart';
+import 'profile_screen.dart';
 
 /// The page the Lists tab opens over the current list.
 class ListSelectionScreen extends StatelessWidget {
@@ -95,7 +95,7 @@ class ListSelectionScreen extends StatelessWidget {
                   onPressed: () {
                     Navigator.push(
                       context,
-                      SlidePageRoute(builder: (_) => const GlobalSettingsScreen(), slide: PageSlide.fromRight),
+                      SlidePageRoute(builder: (_) => const ProfileScreen(showBack: true), slide: PageSlide.fromRight),
                     );
                   },
                   icon: Icon(Icons.settings_outlined, color: theme.textTheme.titleMedium?.color),

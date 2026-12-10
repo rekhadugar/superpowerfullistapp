@@ -44,6 +44,7 @@ The product contract for the combined list, settings, sharing, Shop Mode, voice,
 - Spelled grocery units are parsed with the quantity. `grams` stays `grams`, `of` after a unit is dropped from the title, and a number with no unit stays `pcs`.
 - The shopping miss callable `categorizeShoppingItem` is implemented and unit-tested. It is not deployed. It needs the `GEMINI_API_KEY` secret first.
 - The selection page puts All Shopping, All Movies & TV, and the same name for every other type under that type's heading when the type has more than one list. One list does not show All. The card opens the active items from those lists. The source list is a pill beside the store or category pill. A check-off collapses like a single list, then the item is recent on its own list. Recent items on that view are the recent items of those lists. Edit, delete, and quick add write back to one list. All Shopping shows Shop this, which opens the same trip as the Shop tab. Another type's combined view does not.
+- Profile is the settings page. The Lists gear opens that page. Light, dark, and match the phone are saved, and the text scale lives on that page. The separate Lists settings page is gone. Haptics is saved, and a long press follows it. The app-icon badge switch is gone. Notifications says alerts arrive with sharing.
 
 ## Active
 
@@ -53,7 +54,7 @@ The product contract for the combined list, settings, sharing, Shop Mode, voice,
 
 - Suggest a new shopping category when none of the 22 aisles fits. This is a plan only. The cloud still has to pick one of the 22 until this is built. Show it when the assignment is a poor fit, and also from the category selection screen. A bottom banner reads New Suggested Category. Tapping it opens a page with the product names, then two tappable category suggestions with one already selected. The shopper can confirm, dismiss, or leave one of those products uncategorized.
 - Continue the premium look on the edit sheet and the type-detail rows. Keep it minimal: soft depth, no extra chrome, and no change to scroll height.
-- Finish Profile as the only settings home, in the order that file gives. The Lists gear opens that same page. Light, dark, and match-the-phone ship with it. The custom theme engine waits until the phone apps are finished.
+- Finish the rest of the settings home in the order `PRODUCT_REQUIREMENTS.md` gives: unlink Google, delete the account, a default sort for each type, quick-add defaults, and a sync row that shows whether the last write succeeded. Export waits for sharing. Privacy, terms, and the Flutter license page are still placeholders. The custom theme engine waits until the phone apps are finished.
 - Finish sharing from that file: one household per account, edit invites, a read-only web link for someone without the app, push alerts, export, and a message copy. The current join link is a placeholder until that page exists.
 - Shared lists use one group order and one aisle route per store, stored in Firestore. Until that slice ships, both stay on the device.
 - Improve Shop Mode's entry and exit, including Shop this on a single shopping list, and open store and aisle management from the list. Both are specified in `PRODUCT_REQUIREMENTS.md`. All Shopping already opens that trip.

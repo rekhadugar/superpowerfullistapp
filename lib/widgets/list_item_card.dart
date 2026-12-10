@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart'; // NEW
 import '../providers/macro_list_provider.dart'; // NEW
 import '../providers/settings_provider.dart'; // NEW
+import '../providers/theme_provider.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../engine/item_layout_engine.dart';
@@ -137,7 +138,9 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
 
     _grabTimer = Timer(const Duration(milliseconds: 300), () {
       if (!_hasMoved && mounted) {
-        HapticFeedback.selectionClick();
+        if (context.read<ThemeProvider>().hapticsEnabled) {
+          HapticFeedback.selectionClick();
+        }
         setState(() => _isGrabbed = true);
       }
     });

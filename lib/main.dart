@@ -75,7 +75,7 @@ class ListicleApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system, // Adapts to device settings automatically
+      themeMode: themeProvider.themeMode,
       navigatorObservers: [PageSlideObserver()],
 
       // Override the global text scaler based on user preference

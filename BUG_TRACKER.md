@@ -148,3 +148,10 @@ Status values: `open`, `fixed`, `verified`.
 - Root cause: The combined view called `toggle` on the tap. The collapse queue lives on `CheckoffCue`, which only the open list was using.
 - Fix: All Shopping queues the check-off. The write happens when the row finishes collapsing. Undo before that write cancels it. Recent Items on that view lists the recent rows from each list.
 - Verification: `test/combined_list_test.dart` covers the recent merge. On the emulator, checking Milk off on All Shopping tinted the row green, collapsed it, and listed it under Recent Items as Today with the Groceries pill. Restoring it put Milk back on All Shopping. Status: `fixed`.
+
+## BT-021 Sign out from Profile stayed in the app
+
+- Symptom: Sign out on the Profile tab left the lists on screen.
+- Root cause: That button only called `FirebaseAuth.signOut` and popped to the first route. The first route is chosen once at launch and does not listen for auth changes, so it stayed the signed-in shell. Google's own session was also left signed in.
+- Fix: Sign out uses `AuthService.signOut` and replaces the stack with the sign-in page.
+- Verification: The navigation is the same path the old Lists settings page used. It was not run on a phone, because that signs the account out. Status: `fixed`.

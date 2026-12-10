@@ -1,7 +1,9 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../engine/appearance.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
+import '../widgets/google_link_row.dart';
 import '../widgets/page_title_bar.dart';
 import '../widgets/section_header.dart';
 import '../widgets/slide_page_route.dart';
@@ -9,22 +11,22 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/auth_service.dart';
 import 'package:provider/provider.dart';
 import '../providers/list_provider.dart';
+import '../providers/theme_provider.dart';
 import 'settings_screen.dart';
 import 'completed_items_screen.dart';
+import 'sign_in_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  /// The Lists gear pushes this page. The Profile tab does not show a back control.
+  final bool showBack;
+
+  const ProfileScreen({super.key, this.showBack = false});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  // Local state for interactive mock switches
-  bool _hapticEnabled = true;
-  bool _badgeEnabled = false;
-  // Compact layout state is now handled dynamically by ListProvider
-
   void _showComingSoon(String feature) {
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -160,13 +162,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  Future<void> _signOut() async {
+    await AuthService.signOut();
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      SlidePageRoute(builder: (_) => const SignInScreen(), slide: PageSlide.fromTop),
+      (route) => false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final preferences = context.watch<ThemeProvider>();
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: const PageTitleBar(title: 'Settings', implyBack: false),
+      appBar: PageTitleBar(title: 'Settings', implyBack: widget.showBack),
       body: ListView(
         physics: const BouncingScrollPhysics(),
         padding: EdgeInsets.only(
@@ -184,18 +196,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
             theme: theme,
             children: [
               _buildProfileCard(theme),
+              if (AuthService.isAnonymous) ...[
+                const Divider(height: 1, indent: 56),
+                GoogleLinkRow(onLinked: () => setState(() {})),
+              ],
               const Divider(height: 1, indent: 56),
               _buildActionTile(theme, icon: Icons.cloud_sync_outlined, title: 'Cloud Sync', onTap: () => _showComingSoon('Cloud Sync')),
               const Divider(height: 1, indent: 56),
               _buildActionTile(theme, icon: Icons.download_outlined, title: 'Export Data', onTap: () => _showComingSoon('Data Export')),
               const Divider(height: 1, indent: 56),
-              _buildActionTile(theme, icon: Icons.logout_rounded, title: 'Sign Out', color: AppColors.destructiveAction, onTap: () async {
-                await FirebaseAuth.instance.signOut();
-                // Pop the navigation stack completely to trigger the Auth Gate
-                if (context.mounted) {
-                  Navigator.of(context).popUntil((route) => route.isFirst);
-                }
-              }),
+              _buildActionTile(theme, icon: Icons.logout_rounded, title: 'Sign Out', color: AppColors.destructiveAction, onTap: _signOut),
             ],
           ),
           const SizedBox(height: 24),
@@ -208,13 +218,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _buildCardGroup(
             theme: theme,
             children: [
-              _buildActionTile(theme, icon: Icons.dark_mode_outlined, title: 'Appearance', trailingText: 'System', onTap: () => _showComingSoon('Theme Engine')),
+              _appearanceChoices(theme, preferences.appearance),
+              const Divider(height: 1),
+              _textScale(theme, preferences),
               const Divider(height: 1, indent: 56),
-              _buildSwitchTile(theme, icon: Icons.vibration_rounded, title: 'Haptic Feedback', value: _hapticEnabled, onChanged: (v) => setState(() => _hapticEnabled = v)),
+              _buildSwitchTile(
+                theme,
+                icon: Icons.vibration_rounded,
+                title: 'Haptic Feedback',
+                value: preferences.hapticsEnabled,
+                onChanged: preferences.setHapticsEnabled,
+              ),
               const Divider(height: 1, indent: 56),
-              _buildSwitchTile(theme, icon: Icons.looks_3_outlined, title: 'App Icon Badge', value: _badgeEnabled, onChanged: (v) => setState(() => _badgeEnabled = v)),
-              const Divider(height: 1, indent: 56),
-              _buildActionTile(theme, icon: Icons.notifications_none_rounded, title: 'Notifications', onTap: () => _showComingSoon('Notifications')),
+              _buildInfoTile(
+                theme,
+                icon: Icons.notifications_none_rounded,
+                title: 'Notifications',
+                subtitle: 'Alerts arrive with sharing.',
+              ),
             ],
           ),
 
@@ -290,10 +311,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U';
     final photoUrl = user?.photoURL;
 
-    return InkWell(
-      onTap: () => _showComingSoon('Account Management'),
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(AppConstants.surfaceRadius)),
-      child: Padding(
+    return Padding(
         padding: const EdgeInsets.all(16.0),
         child: Row(
           children: [
@@ -329,9 +347,109 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right_rounded, color: theme.dividerColor),
           ],
         ),
+    );
+  }
+
+  Widget _appearanceChoices(ThemeData theme, AppearanceChoice selected) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Row(
+        children: [
+          for (final choice in AppearanceChoice.values) ...[
+            if (choice != AppearanceChoice.values.first) const SizedBox(width: 8),
+            Expanded(child: _appearanceChoice(theme, choice, selected)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _appearanceChoice(ThemeData theme, AppearanceChoice choice, AppearanceChoice selected) {
+    final on = choice == selected;
+    return Material(
+      color: on ? AppColors.primaryAction : theme.cardColor,
+      borderRadius: BorderRadius.circular(AppConstants.editChipRadius),
+      child: InkWell(
+        onTap: () => context.read<ThemeProvider>().setAppearance(choice),
+        borderRadius: BorderRadius.circular(AppConstants.editChipRadius),
+        child: Container(
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppConstants.editChipRadius),
+            border: Border.all(color: on ? AppColors.primaryAction : theme.dividerColor),
+          ),
+          child: Text(
+            appearanceLabel(choice),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: on ? Colors.white : theme.textTheme.bodyMedium?.color,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _textScale(ThemeData theme, ThemeProvider preferences) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.format_size_rounded, size: 24, color: theme.hintColor),
+              const SizedBox(width: 16),
+              Expanded(child: Text('Text scale', style: theme.textTheme.titleMedium)),
+              Text(
+                '${(preferences.textScaleMultiplier * 100).toInt()}%',
+                style: theme.textTheme.titleMedium?.copyWith(color: AppColors.primaryAction),
+              ),
+            ],
+          ),
+          Slider(
+            value: preferences.textScaleMultiplier,
+            min: 0.5,
+            max: 1.5,
+            divisions: 10,
+            activeColor: AppColors.primaryAction,
+            inactiveColor: AppColors.primaryAction.withValues(alpha: 0.2),
+            onChanged: preferences.setFluidScale,
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 40),
+            child: Text(
+              'Adjusts text, margins, and component geometry.',
+              style: theme.textTheme.labelSmall,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoTile(ThemeData theme, {required IconData icon, required String title, required String subtitle}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
+        children: [
+          Icon(icon, size: 24, color: theme.hintColor),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: theme.textTheme.titleMedium),
+                const SizedBox(height: 2),
+                Text(subtitle, style: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor)),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

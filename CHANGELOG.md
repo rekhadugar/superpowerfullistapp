@@ -4,6 +4,7 @@
 
 ### Added
 
+- Profile is the settings page, and the Lists gear opens it. Appearance is light, dark, or match the phone. Text scale lives on that page. The separate settings page is gone. Haptics is remembered, and a long press on a row follows it. Notifications says alerts arrive with sharing.
 - All Shopping can start a trip with Shop this. That opens the same store trip as the Shop tab. Another type's combined view does not show it.
 - All Shopping, and the same view for every other type, checks an item off with the same collapse as a single list. View Recent Items shows the recent items from those lists, newest first, with each item's list on the row. Putting one back, or removing it from recent, saves on that list.
 - All Shopping, and the same view for every other type, can add an item. The item goes to the list of that type this person last added to, and they can pick another list before it saves. The new row shows that list. A row swipes like a list row: right to check off, left to edit or delete. Edit and delete save on the item's own list.
