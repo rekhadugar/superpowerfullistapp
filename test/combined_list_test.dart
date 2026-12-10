@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:listicle_v2/engine/combined_list.dart';
+import 'package:listicle_v2/engine/completion_history.dart';
 import 'package:listicle_v2/engine/item_reuse.dart';
 import 'package:listicle_v2/models/list_item.dart';
 import 'package:listicle_v2/models/macro_list.dart';
@@ -157,5 +158,46 @@ void main() {
     expect(created.item.id, 'eggs');
     expect(created.item.categoryOrder, 300);
     expect(created.item.attributeRows, ['large']);
+  });
+
+  test('recent items from every list sort newest first and skip active rows', () {
+    final now = DateTime(2026, 12, 10, 15);
+    final older = DateTime(2026, 12, 9, 8);
+    final newer = DateTime(2026, 12, 10, 9);
+    final milk = _item(id: 'Milk', listId: 'a', listName: 'Groceries', category: 'Dairy');
+    final done = SourcedListItem(
+      item: milk.item.copyWith(
+        isCompleted: true,
+        completedAt: older,
+        completionLog: [completionFromItem(milk.item, older)],
+      ),
+      listId: 'a',
+      listName: 'Groceries',
+    );
+    final kale = _item(id: 'Kale', listId: 'b', listName: 'Party', category: 'Produce');
+    final party = SourcedListItem(
+      item: kale.item.copyWith(
+        isCompleted: true,
+        completedAt: newer,
+        completionLog: [completionFromItem(kale.item, newer)],
+      ),
+      listId: 'b',
+      listName: 'Party',
+    );
+
+    final display = combinedRecentDisplay(
+      [
+        done,
+        _item(id: 'Eggs', listId: 'a', listName: 'Groceries', category: 'Dairy'),
+        party,
+      ],
+      now,
+    );
+
+    expect(display.whereType<String>(), ['Today', 'Yesterday']);
+    final rows = display.whereType<SourcedHistoryEntry>().toList();
+    expect(rows.map((row) => row.entry.item.title), ['Kale', 'Milk']);
+    expect(rows.first.listName, 'Party');
+    expect(rows.last.listName, 'Groceries');
   });
 }

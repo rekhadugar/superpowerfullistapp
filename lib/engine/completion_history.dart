@@ -49,6 +49,14 @@ CompletionEvent? latestCompletion(ListItem item) {
   return completionFromItem(item, item.completedAt!);
 }
 
+/// The newest check-off for one completed item, or null when it is not recent.
+CheckedHistoryEntry? latestCheckedEntry(ListItem item) {
+  if (item.isDeleted || !item.isCompleted) return null;
+  final event = latestCompletion(item);
+  if (event == null) return null;
+  return CheckedHistoryEntry(event: event, item: _displayItem(item, event));
+}
+
 /// Headers and one row per recent item, newest check-off first.
 /// Items on the open list are left out.
 List<dynamic> buildCheckedHistory({

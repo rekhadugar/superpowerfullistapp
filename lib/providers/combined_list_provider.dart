@@ -6,8 +6,10 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../engine/canonical_aisles.dart';
+import '../engine/checkoff_cue.dart';
 import '../engine/combined_list.dart';
 import '../engine/completion_history.dart';
+import '../models/completion_event.dart';
 import '../engine/item_reuse.dart';
 import '../engine/list_card_facts.dart';
 import '../engine/pending_items.dart';
@@ -30,6 +32,11 @@ class CombinedListProvider extends ChangeNotifier {
   final Map<String, String> _lastAdd = {};
   String? _flashKey;
   Timer? _flashTimer;
+  final CheckoffCue checkoffCue = CheckoffCue();
+  final Set<String> _queuedCheckoffs = {};
+  final Set<String> _committedCheckoffs = {};
+  Timer? _checkoffTimer;
+  DateTime? _checkoffClock;
 
   CombinedListProvider() {
     _loadLastAdd();
@@ -46,6 +53,14 @@ class CombinedListProvider extends ChangeNotifier {
   }
 
   List<ListItem> itemsOn(String listId) => List<ListItem>.from(_byList[listId] ?? const []);
+
+  bool isCheckingOff(String listId, String itemId) => checkoffCue.isTinted(_cueKey(listId, itemId));
+
+  double checkoffHeight(String listId, String itemId) => checkoffCue.heightFactor(_cueKey(listId, itemId));
+
+  List<dynamic> recentDisplay(DateTime now) => combinedRecentDisplay(items, now);
+
+  bool get hasRecent => recentDisplay(DateTime.now()).whereType<SourcedHistoryEntry>().isNotEmpty;
 
   List<SourcedListItem> get items {
     final rows = <SourcedListItem>[];
@@ -143,6 +158,187 @@ class CombinedListProvider extends ChangeNotifier {
     }).catchError((Object error) {
       debugPrint('Combined check-off failed: $error');
     });
+  }
+
+  void queueCheckoff(SourcedListItem row) {
+    if (row.item.isDeleted || row.item.isCompleted) return;
+    final key = _cueKey(row.listId, row.item.id);
+    final added = checkoffCue.queue([key]);
+    if (added.isEmpty) return;
+    _queuedCheckoffs.add(key);
+    if (_checkoffTimer == null) {
+      _checkoffClock = DateTime.now();
+      _checkoffTimer = Timer.periodic(const Duration(milliseconds: 16), (_) => _advanceCheckoff());
+    }
+    notifyListeners();
+  }
+
+  void cancelCheckoff(String listId, String itemId) {
+    final key = _cueKey(listId, itemId);
+    final cancelled = checkoffCue.cancel([key]);
+    if (cancelled.isNotEmpty) {
+      _queuedCheckoffs.remove(key);
+    } else if (_committedCheckoffs.remove(key)) {
+      restoreRecent(listId, itemId);
+    }
+    if (checkoffCue.isIdle) _stopCheckoff();
+    notifyListeners();
+  }
+
+  void restoreRecent(String listId, String itemId) {
+    final row = _row(listId, itemId);
+    if (row == null || AuthService.currentUserId == null) return;
+    final item = row.item;
+    if (!item.isCompleted && !item.isDeleted) {
+      if (item.completionLog.isNotEmpty) {
+        final cleared = item.copyWith(completionLog: const []);
+        _replace(listId, cleared);
+        _writeState(listId, cleared);
+      }
+      _flash(listId, itemId);
+      return;
+    }
+    final next = item.copyWith(
+      isDeleted: false,
+      isCompleted: false,
+      clearCompletedAt: true,
+      completionLog: const [],
+    );
+    _replace(listId, next);
+    final change = ListCountChange.broughtBack(
+      wasDeleted: item.isDeleted,
+      wasInactive: item.isDeleted || item.isCompleted,
+    );
+    ActiveItemCount.adjust(listId, change.active, totalDelta: change.total);
+    _writeState(listId, next);
+    _flash(listId, itemId);
+  }
+
+  void completeWithoutHistory(
+    String listId,
+    String itemId, {
+    List<CompletionEvent> log = const [],
+    DateTime? completedAt,
+  }) {
+    final row = _row(listId, itemId);
+    if (row == null || AuthService.currentUserId == null) return;
+    final item = row.item;
+    if (item.isCompleted && !item.isDeleted) return;
+
+    DateTime? at = completedAt;
+    for (final event in log) {
+      if (at == null || event.completedAt.isAfter(at)) at = event.completedAt;
+    }
+    final wasActive = !item.isDeleted && !item.isCompleted;
+    final next = item.copyWith(
+      isDeleted: false,
+      isCompleted: true,
+      completedAt: at ?? DateTime.now(),
+      completionLog: log,
+    );
+    _replace(listId, next);
+    ActiveItemCount.adjust(listId, wasActive ? -1 : 0, totalDelta: item.isDeleted ? 1 : 0);
+    _writeState(listId, next);
+  }
+
+  CombinedHistoryRemoval? deleteHistoryLine(String listId, String eventId) {
+    if (AuthService.currentUserId == null) return null;
+    final current = _byList[listId];
+    if (current == null) return null;
+    for (var i = 0; i < current.length; i++) {
+      final item = current[i];
+      final eventIndex = item.completionLog.indexWhere((event) => event.id == eventId);
+      if (eventIndex == -1) continue;
+      final event = item.completionLog[eventIndex];
+      final latest = isLatestCompletion(event, item.completionLog);
+      final log = [...item.completionLog]..removeAt(eventIndex);
+      var updated = item.copyWith(completionLog: log);
+      var itemRemoved = false;
+      if (latest && item.isCompleted && !item.isDeleted) {
+        updated = updated.copyWith(isDeleted: true);
+        itemRemoved = true;
+      }
+      current[i] = updated;
+      notifyListeners();
+      _writeState(listId, updated);
+      return CombinedHistoryRemoval(listId, HistoryLineRemoval(event, itemRemoved));
+    }
+    return null;
+  }
+
+  void undoDeleteHistoryLine(CombinedHistoryRemoval removal) {
+    if (AuthService.currentUserId == null) return;
+    final current = _byList[removal.listId];
+    if (current == null) return;
+    final index = current.indexWhere((item) => item.id == removal.removal.event.itemId);
+    if (index == -1) return;
+    var updated = current[index].copyWith(
+      completionLog: [...current[index].completionLog, removal.removal.event],
+    );
+    if (removal.removal.itemRemoved) {
+      updated = updated.copyWith(isDeleted: false);
+    }
+    current[index] = updated;
+    notifyListeners();
+    _writeState(removal.listId, updated);
+  }
+
+  void _advanceCheckoff() {
+    final now = DateTime.now();
+    final step = _checkoffClock == null ? const Duration(milliseconds: 16) : now.difference(_checkoffClock!);
+    _checkoffClock = now;
+    final done = checkoffCue.advance(step);
+    for (final key in done) {
+      _queuedCheckoffs.remove(key);
+      _committedCheckoffs.add(key);
+      _commitQueued(key);
+    }
+    if (checkoffCue.isIdle) _stopCheckoff();
+    notifyListeners();
+  }
+
+  void _commitQueued(String key) {
+    final split = key.split('/');
+    if (split.length != 2) return;
+    final row = _row(split[0], split[1]);
+    if (row == null || row.item.isCompleted || row.item.isDeleted) return;
+    toggle(row);
+  }
+
+  void _finishQueuedCheckoffs() {
+    final pending = _queuedCheckoffs.toList();
+    if (pending.isEmpty) return;
+    checkoffCue.cancel(pending);
+    _queuedCheckoffs.clear();
+    for (final key in pending) {
+      _committedCheckoffs.add(key);
+      _commitQueued(key);
+    }
+  }
+
+  SourcedListItem? _row(String listId, String itemId) {
+    final current = _byList[listId];
+    if (current == null) return null;
+    final index = current.indexWhere((item) => item.id == itemId);
+    if (index == -1) return null;
+    return SourcedListItem(item: current[index], listId: listId, listName: _names[listId] ?? '');
+  }
+
+  void _writeState(String listId, ListItem item) {
+    _update(listId, item.id, {
+      'isCompleted': item.isCompleted,
+      'isDeleted': item.isDeleted,
+      'completedAt': item.completedAt?.toIso8601String(),
+      'completionLog': item.completionLog.map((event) => event.toMap()).toList(),
+    });
+  }
+
+  String _cueKey(String listId, String itemId) => '$listId/$itemId';
+
+  void _stopCheckoff() {
+    _checkoffTimer?.cancel();
+    _checkoffTimer = null;
+    _checkoffClock = null;
   }
 
   void addItem({
@@ -334,6 +530,7 @@ class CombinedListProvider extends ChangeNotifier {
       sub.cancel();
     }
     _subs.clear();
+    _finishQueuedCheckoffs();
     _byList.clear();
     _names.clear();
     _ready.clear();
@@ -341,6 +538,7 @@ class CombinedListProvider extends ChangeNotifier {
     _typeId = null;
     _flashTimer?.cancel();
     _flashKey = null;
+    _stopCheckoff();
   }
 
   @override

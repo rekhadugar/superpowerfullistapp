@@ -1,5 +1,7 @@
+import '../models/completion_event.dart';
 import '../models/list_item.dart';
 import '../models/macro_list.dart';
+import 'completion_history.dart';
 import 'item_reuse.dart';
 
 /// The All card is useful only when the section has more than one list.
@@ -175,4 +177,49 @@ List<CombinedSection> combinedSections(
           }),
       ),
   ];
+}
+
+/// One recent row plus the list it is saved on.
+class SourcedHistoryEntry {
+  final CheckedHistoryEntry entry;
+  final String listId;
+  final String listName;
+
+  const SourcedHistoryEntry({
+    required this.entry,
+    required this.listId,
+    required this.listName,
+  });
+}
+
+/// Recent items from every list of one type, newest check-off first.
+/// Active items are left out. Headers match a single list's recent page.
+List<dynamic> combinedRecentDisplay(Iterable<SourcedListItem> rows, DateTime now) {
+  final dated = <SourcedHistoryEntry>[];
+  for (final row in rows) {
+    final entry = latestCheckedEntry(row.item);
+    if (entry == null) continue;
+    dated.add(SourcedHistoryEntry(entry: entry, listId: row.listId, listName: row.listName));
+  }
+  dated.sort((a, b) => b.entry.event.completedAt.compareTo(a.entry.event.completedAt));
+
+  final display = <dynamic>[];
+  String? header;
+  for (final row in dated) {
+    final title = completionHeader(row.entry.event.completedAt, now);
+    if (title != header) {
+      display.add(title);
+      header = title;
+    }
+    display.add(row);
+  }
+  return display;
+}
+
+/// A removed recent line, kept so undo can write it back to [listId].
+class CombinedHistoryRemoval {
+  final String listId;
+  final HistoryLineRemoval removal;
+
+  const CombinedHistoryRemoval(this.listId, this.removal);
 }

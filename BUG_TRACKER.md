@@ -141,3 +141,10 @@ Status values: `open`, `fixed`, `verified`.
 - Root cause: The combined view drew `ListItemCard` directly. The swipe actions live on `SwipeActionWrapper`, which only the open list and recent items were using.
 - Fix: All rows use `ListItemEntry`. Check-off, edit, and delete write to the item's own list.
 - Verification: The gesture was not run on a phone. `flutter test` covers the quick-add destination, not the drag. Status: `fixed`.
+
+## BT-020 All Shopping check-off skipped the collapse
+
+- Symptom: Checking an item off on All Shopping removed the row in the same frame. A single list turns the row green, collapses it, and then the item is recent.
+- Root cause: The combined view called `toggle` on the tap. The collapse queue lives on `CheckoffCue`, which only the open list was using.
+- Fix: All Shopping queues the check-off. The write happens when the row finishes collapsing. Undo before that write cancels it. Recent Items on that view lists the recent rows from each list.
+- Verification: `test/combined_list_test.dart` covers the recent merge. On the emulator, checking Milk off on All Shopping tinted the row green, collapsed it, and listed it under Recent Items as Today with the Groceries pill. Restoring it put Milk back on All Shopping. Status: `fixed`.

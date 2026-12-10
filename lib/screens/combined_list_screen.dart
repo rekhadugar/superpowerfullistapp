@@ -23,6 +23,8 @@ import '../widgets/list_item_entry.dart';
 import '../widgets/page_title_bar.dart';
 import '../widgets/quick_add_suggestions.dart';
 import '../widgets/section_header.dart';
+import '../widgets/slide_page_route.dart';
+import 'combined_recent_screen.dart';
 
 /// Every active item from the lists of one type.
 /// Quick add writes to one of those lists. A swipe writes back to the item's list.
@@ -215,6 +217,35 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
     );
   }
 
+  void _checkOff(SourcedListItem row) {
+    final combined = context.read<CombinedListProvider>();
+    if (combined.isCheckingOff(row.listId, row.item.id)) return;
+    combined.queueCheckoff(row);
+    ActionToast.show(
+      context,
+      '${row.item.title} checked off',
+      () => combined.cancelCheckoff(row.listId, row.item.id),
+    );
+  }
+
+  void _openRecent() {
+    Navigator.push(
+      context,
+      SlidePageRoute(builder: (_) => const CombinedRecentScreen(), slide: PageSlide.fromRight),
+    );
+  }
+
+  Widget _recentButton(ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      child: TextButton.icon(
+        onPressed: _openRecent,
+        icon: Icon(Icons.history_rounded, color: theme.textTheme.bodyMedium?.color),
+        label: Text('View Recent Items', style: theme.textTheme.bodyMedium),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final macro = context.watch<MacroListProvider>();
@@ -313,10 +344,16 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
                       ? const Center(child: CircularProgressIndicator())
                       : sections.isEmpty
                           ? Center(
-                              child: Text(
-                                'Nothing active on these lists.',
-                                style: theme.textTheme.bodyMedium,
-                                textAlign: TextAlign.center,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'Nothing active on these lists.',
+                                    style: theme.textTheme.bodyMedium,
+                                    textAlign: TextAlign.center,
+                                  ),
+                                  if (combined.hasRecent) _recentButton(theme),
+                                ],
                               ),
                             )
                           : ListView(
@@ -336,7 +373,9 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
                                       sourceListName: row.listName,
                                       isHighlighted: combined.flashKey == '${row.listId}/${row.item.id}',
                                       isEditing: lists.editItemId == row.item.id,
-                                      onCheck: () => context.read<CombinedListProvider>().toggle(row),
+                                      isCheckingOff: combined.isCheckingOff(row.listId, row.item.id),
+                                      collapse: combined.checkoffHeight(row.listId, row.item.id),
+                                      onCheck: () => _checkOff(row),
                                       onOpen: () {
                                         if (lists.openSwipeItemId.value != null) {
                                           lists.openSwipeItemId.value = null;
@@ -351,9 +390,10 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
                                       onEdit: () => _openEdit(row, full: true),
                                       onDelete: () => _delete(row),
                                     ),
-                                ],
-                              ],
-                            ),
+                            ],
+                            _recentButton(theme),
+                          ],
+                        ),
                 ),
                 if (_isQuickAdding) ...[
                   Positioned.fill(

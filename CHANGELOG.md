@@ -4,6 +4,7 @@
 
 ### Added
 
+- All Shopping, and the same view for every other type, checks an item off with the same collapse as a single list. View Recent Items shows the recent items from those lists, newest first, with each item's list on the row. Putting one back, or removing it from recent, saves on that list.
 - All Shopping, and the same view for every other type, can add an item. The item goes to the list of that type this person last added to, and they can pick another list before it saves. The new row shows that list. A row swipes like a list row: right to check off, left to edit or delete. Edit and delete save on the item's own list.
 - Each list type with more than one list starts with a combined card, named All plus the type, such as All Shopping or All Movies & TV. A section with one list does not show it. Opening it shows the active items from those lists, grouped like one list. The list an item belongs to is a pill beside the store or category pill. Checking an item off saves it on that list.
 - Every page change slides the way the open list and the Lists page do. A deeper page comes in from the right, a store or category choice comes up from the bottom, the app rises from sign-in, and sign-out drops the sign-in page in from the top. The Lists, Shop, and Profile tabs slide toward the tab that was tapped. Every page title sits in the same rectangular plate as the open list name.
