@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../engine/combined_list.dart';
 import '../engine/list_card_facts.dart';
 import '../models/macro_list.dart';
 import '../providers/macro_list_provider.dart';
@@ -20,10 +21,12 @@ import 'global_settings_screen.dart';
 /// The page the Lists tab opens over the current list.
 class ListSelectionScreen extends StatelessWidget {
   final ValueChanged<String> onOpenList;
+  final ValueChanged<String> onOpenCombined;
 
   const ListSelectionScreen({
     super.key,
     required this.onOpenList,
+    required this.onOpenCombined,
   });
 
   @override
@@ -35,26 +38,30 @@ class ListSelectionScreen extends StatelessWidget {
     final currentUserId = AuthService.currentUserId ?? '';
     final bottomInset = MediaQuery.of(context).padding.bottom + AppConstants.listBottomClearance;
 
-    final groups = <Widget>[
-      const SectionHeader(title: 'Everything', backgroundColor: Colors.transparent),
-      const ListSelectionCard(
-        title: 'Everything',
-        detail: 'Shopping items from every list',
-        leading: ListMark(icon: Icons.layers_rounded),
-      ),
-    ];
+    final groups = <Widget>[];
 
     for (final type in settings.allTypes) {
       final typeLists = lists.lists.where((list) => list.typeId == type.id).toList()
         ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
       if (typeLists.isEmpty) continue;
 
+      final counts = combinedCounts(typeLists);
+      final updated = latestListUpdate(typeLists);
+      final countLabel = listCardCounts(active: counts.active, total: counts.total);
       groups.add(SectionHeader(title: type.name, backgroundColor: Colors.transparent));
+      groups.add(ListSelectionCard(
+        title: combinedListTitle(type.name),
+        detail: countLabel.isEmpty ? null : countLabel,
+        caption: updated == null ? null : listUpdatedLabel(updated, DateTime.now()),
+        selected: lists.combinedTypeId == type.id,
+        onTap: () => onOpenCombined(type.id),
+        leading: ListMark(icon: type.icon),
+      ));
       for (final list in typeLists) {
         groups.add(_listCard(
           context,
           list,
-          activeId == list.id,
+          lists.combinedTypeId == null && activeId == list.id,
           currentUserId,
           type.icon,
         ));

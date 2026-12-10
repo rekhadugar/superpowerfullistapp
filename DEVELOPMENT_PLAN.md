@@ -43,6 +43,7 @@ The product contract for the combined list, settings, sharing, Shop Mode, voice,
 - Page changes slide. A deeper page comes from the right, a choice page comes from the bottom, the app rises after sign-in, and sign-in drops in from the top on sign-out. Tabs slide toward the tapped tab. The list and the Lists page keep their existing slide.
 - Spelled grocery units are parsed with the quantity. `grams` stays `grams`, `of` after a unit is dropped from the title, and a number with no unit stays `pcs`.
 - The shopping miss callable `categorizeShoppingItem` is implemented and unit-tested. It is not deployed. It needs the `GEMINI_API_KEY` secret first.
+- The selection page puts All Shopping, All Movies & TV, and the same name for every other type under that type's heading. The card opens the active items from those lists. A check-off writes back to the item's list. Quick add, edit, and Shop this are not on that view yet.
 
 ## Active
 
@@ -52,7 +53,7 @@ The product contract for the combined list, settings, sharing, Shop Mode, voice,
 
 - Suggest a new shopping category when none of the 22 aisles fits. This is a plan only. The cloud still has to pick one of the 22 until this is built. Show it when the assignment is a poor fit, and also from the category selection screen. A bottom banner reads New Suggested Category. Tapping it opens a page with the product names, then two tappable category suggestions with one already selected. The shopper can confirm, dismiss, or leave one of those products uncategorized.
 - Continue the premium look on the edit sheet and the type-detail rows. Keep it minimal: soft depth, no extra chrome, and no change to scroll height.
-- Build the combined list and the selection layout in `PRODUCT_REQUIREMENTS.md`. Each type shows its combined card first, then that type's lists. The card is named All plus the type name, as in All Shopping and All Movies. It is a view over those lists, not a new saved list. Shop Mode stays.
+- Finish the combined list from `PRODUCT_REQUIREMENTS.md`. The card and the check-off view are in. Still to build there: quick add onto a chosen list, editing an item, recent items, and Shop this from All Shopping.
 - Finish Profile as the only settings home, in the order that file gives. The Lists gear opens that same page. Light, dark, and match-the-phone ship with it. The custom theme engine waits until the phone apps are finished.
 - Finish sharing from that file: one household per account, edit invites, a read-only web link for someone without the app, push alerts, export, and a message copy. The current join link is a placeholder until that page exists.
 - Shared lists use one group order and one aisle route per store, stored in Firestore. Until that slice ships, both stay on the device.

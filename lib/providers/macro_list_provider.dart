@@ -12,6 +12,7 @@ import '../services/auth_service.dart';
 class MacroListProvider extends ChangeNotifier {
   List<MacroList> _lists = [];
   String? _activeListId;
+  String? _combinedTypeId;
   bool _isInitialized = false;
   StreamSubscription? _listSubscription;
   StreamSubscription<User?>? _authSubscription;
@@ -19,6 +20,7 @@ class MacroListProvider extends ChangeNotifier {
 
   List<MacroList> get lists => _lists;
   String? get activeListId => _activeListId;
+  String? get combinedTypeId => _combinedTypeId;
   bool get isInitialized => _isInitialized;
 
   MacroList? get activeList {
@@ -38,6 +40,7 @@ class MacroListProvider extends ChangeNotifier {
         _listSubscription = null;
         _lists = [];
         _activeListId = null;
+        _combinedTypeId = null;
         _isInitialized = false;
         notifyListeners();
         return;
@@ -62,6 +65,7 @@ class MacroListProvider extends ChangeNotifier {
     await _listSubscription?.cancel();
     final prefs = await SharedPreferences.getInstance();
     _activeListId = prefs.getString('active_list_id');
+    _combinedTypeId = prefs.getString('active_combined_type_id');
 
     _listSubscription = FirebaseFirestore.instance
         .collection('lists')
@@ -78,6 +82,10 @@ class MacroListProvider extends ChangeNotifier {
           _activeListId = _lists.first.id;
           prefs.setString('active_list_id', _activeListId!);
         }
+        if (_combinedTypeId != null && !_lists.any((list) => list.typeId == _combinedTypeId)) {
+          _combinedTypeId = null;
+          prefs.remove('active_combined_type_id');
+        }
 
         _isInitialized = true;
         notifyListeners();
@@ -91,9 +99,18 @@ class MacroListProvider extends ChangeNotifier {
 
   void setActiveList(String id) async {
     _activeListId = id;
+    _combinedTypeId = null;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('active_list_id', id);
+    await prefs.remove('active_combined_type_id');
+  }
+
+  void openCombined(String typeId) async {
+    _combinedTypeId = typeId;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('active_combined_type_id', typeId);
   }
 
   Future<void> addList(String name, String typeId) async {

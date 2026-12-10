@@ -28,6 +28,7 @@ import '../widgets/quick_add_suggestions.dart';
 import '../widgets/section_header.dart';
 import '../widgets/shared_avatars.dart';
 import '../widgets/sticky_phantom_header.dart';
+import 'combined_list_screen.dart';
 import 'completed_items_screen.dart';
 import 'create_list_screen.dart';
 import '../services/category_override_store.dart';
@@ -299,6 +300,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
     if (macroProvider.lists.isEmpty) {
       return const CreateListScreen(isFirstLaunch: true);
+    }
+
+    if (macroProvider.combinedTypeId != null) {
+      return CombinedListScreen(onBack: widget.onBackToSelection);
     }
 
     final activeId = macroProvider.activeListId!;

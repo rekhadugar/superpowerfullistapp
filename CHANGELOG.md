@@ -4,6 +4,7 @@
 
 ### Added
 
+- Each list type on the selection page starts with a combined card, named All plus the type, such as All Shopping or All Movies & TV. Opening it shows the active items from those lists, grouped like one list, with the source list named on each row. Checking an item off saves it on that list.
 - Every page change slides the way the open list and the Lists page do. A deeper page comes in from the right, a store or category choice comes up from the bottom, the app rises from sign-in, and sign-out drops the sign-in page in from the top. The Lists, Shop, and Profile tabs slide toward the tab that was tapped. Every page title sits in the same rectangular plate as the open list name.
 - Screen titles are centered, including the open list name, and they share one size and weight. Settings and form group labels use the same blue caption as an aisle heading. Store, category, and trip-store choices use the same floating card as a list on the Lists page.
 - Shopping dictionary build in `scripts/taxonomy/`. It maps USDA SR Legacy and the Shopify and Google taxonomies onto 22 aisles and writes a gitignored gzip. The hosted dictionary is version 2 at `app_assets/categorization/item_dictionary_v2.json.gz`. Version 1 stays in the bucket. Firestore and Storage rules cover `app_config/categorization_manifest`, `app_assets/categorization/`, and per-user category overrides.

@@ -238,6 +238,10 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
                     context.read<MacroListProvider>().setActiveList(id);
                     _hideSelection();
                   },
+                  onOpenCombined: (typeId) {
+                    context.read<MacroListProvider>().openCombined(typeId);
+                    _hideSelection();
+                  },
                 ),
               ),
             ),
