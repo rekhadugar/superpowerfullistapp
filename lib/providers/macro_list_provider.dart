@@ -122,9 +122,9 @@ class MacroListProvider extends ChangeNotifier {
     await prefs.setString('active_combined_type_id', typeId);
   }
 
-  Future<void> addList(String name, String typeId) async {
+  Future<String?> addList(String name, String typeId) async {
     final uid = AuthService.currentUserId;
-    if (uid == null) return;
+    if (uid == null) return null;
 
     // Fetch the current user's name for the profile cache
     final currentUser = FirebaseAuth.instance.currentUser;
@@ -152,6 +152,7 @@ class MacroListProvider extends ChangeNotifier {
         .collection('lists')
         .doc(newList.id)
         .set(newList.toMap());
+    return newList.id;
   }
 
   Future<void> leaveList(String id) async {

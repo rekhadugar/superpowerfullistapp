@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../engine/aisle_path.dart';
 import '../engine/canonical_aisles.dart';
+import '../engine/default_sort.dart';
+import '../engine/sort_mode_engine.dart';
 import '../models/settings_models.dart';
 import '../models/app_list_type.dart';
 
@@ -22,6 +24,12 @@ class SettingsProvider extends ChangeNotifier {
 
   /// typeId -> store key -> category names in walk order.
   Map<String, Map<String, List<String>>> _storeAislePaths = {};
+
+  /// typeId -> sort key. Missing means the original grouping.
+  Map<String, String> _typeDefaultSort = {};
+
+  /// listId -> sort key. Missing means the list has not chosen its own sort.
+  Map<String, String> _listSort = {};
 
   String _fallbackAisle = fallbackAisleName;
   String get fallbackAisle => _fallbackAisle;
@@ -50,6 +58,8 @@ class SettingsProvider extends ChangeNotifier {
     _anchorAxis1ToTop = _loadAnchorMap(prefs, 'map_anchor_axis1');
     _anchorAxis2ToTop = _loadAnchorMap(prefs, 'map_anchor_axis2');
     _storeAislePaths = _loadAislePaths(prefs);
+    _typeDefaultSort = _loadStringMap(prefs, 'default_sort_by_type');
+    _listSort = _loadStringMap(prefs, 'list_sort_by_id');
     _fallbackAisle = prefs.getString('fallback_aisle_sys_shopping') ?? fallbackAisleName;
 
     // 4. Factory Initialization
@@ -106,6 +116,8 @@ class SettingsProvider extends ChangeNotifier {
     await prefs.setString('map_anchor_axis1', jsonEncode(_anchorAxis1ToTop));
     await prefs.setString('map_anchor_axis2', jsonEncode(_anchorAxis2ToTop));
     await prefs.setString('map_store_aisle_paths', jsonEncode(_storeAislePaths));
+    await prefs.setString('default_sort_by_type', jsonEncode(_typeDefaultSort));
+    await prefs.setString('list_sort_by_id', jsonEncode(_listSort));
     await prefs.setString('fallback_aisle_sys_shopping', _fallbackAisle);
   }
 
@@ -115,6 +127,35 @@ class SettingsProvider extends ChangeNotifier {
     _fallbackAisle = trimmed;
     _saveSettings();
     notifyListeners();
+  }
+
+  Map<String, String> _loadStringMap(SharedPreferences prefs, String key) {
+    final jsonStr = prefs.getString(key);
+    if (jsonStr == null) return {};
+    final decoded = jsonDecode(jsonStr) as Map<String, dynamic>;
+    return decoded.map((id, value) => MapEntry(id, value.toString()));
+  }
+
+  SortMode defaultSortFor(String typeId) => sortModeFromKey(_typeDefaultSort[typeId]);
+
+  SortMode sortForOpenList(String listId) => openListSort(savedListKey: _listSort[listId]);
+
+  String? savedListSortKey(String listId) => _listSort[listId];
+
+  void setDefaultSort(String typeId, SortMode mode) {
+    final key = sortModeKey(mode);
+    if (_typeDefaultSort[typeId] == key) return;
+    _typeDefaultSort[typeId] = key;
+    notifyListeners();
+    _saveSettings();
+  }
+
+  void setListSort(String listId, SortMode mode) {
+    final key = sortModeKey(mode);
+    if (_listSort[listId] == key) return;
+    _listSort[listId] = key;
+    notifyListeners();
+    _saveSettings();
   }
 
   Map<String, Map<String, List<String>>> _loadAislePaths(SharedPreferences prefs) {

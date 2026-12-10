@@ -6,6 +6,7 @@ import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
+import '../engine/default_sort.dart';
 import '../engine/sort_mode_engine.dart';
 import '../screens/completed_items_screen.dart';
 import 'slide_page_route.dart';
@@ -21,6 +22,10 @@ class MainOptionsSheet extends StatelessWidget {
     return GestureDetector(
       onTap: () {
         provider.setSortMode(mode);
+        final listId = context.read<MacroListProvider>().activeListId;
+        if (listId != null) {
+          context.read<SettingsProvider>().setListSort(listId, mode);
+        }
         Navigator.pop(context);
       },
       child: Container(
@@ -115,10 +120,10 @@ class MainOptionsSheet extends StatelessWidget {
             child: Row(
               children: [
                 // FIXED: Inject dynamic taxonomy labels for the list grouping modes
-                _buildGroupButton(context, appType.axis2Label, SortMode.categories, provider.currentSortMode, provider),
-                _buildGroupButton(context, appType.axis1Label, SortMode.types, provider.currentSortMode, provider),
-                _buildGroupButton(context, 'A-Z', SortMode.az, provider.currentSortMode, provider),
-                _buildGroupButton(context, 'Custom Layout', SortMode.customFlat, provider.currentSortMode, provider),
+                _buildGroupButton(context, sortModeLabel(SortMode.categories, axis1Label: appType.axis1Label, axis2Label: appType.axis2Label), SortMode.categories, provider.currentSortMode, provider),
+                _buildGroupButton(context, sortModeLabel(SortMode.types, axis1Label: appType.axis1Label, axis2Label: appType.axis2Label), SortMode.types, provider.currentSortMode, provider),
+                _buildGroupButton(context, sortModeLabel(SortMode.az, axis1Label: appType.axis1Label, axis2Label: appType.axis2Label), SortMode.az, provider.currentSortMode, provider),
+                _buildGroupButton(context, sortModeLabel(SortMode.customFlat, axis1Label: appType.axis1Label, axis2Label: appType.axis2Label), SortMode.customFlat, provider.currentSortMode, provider),
               ],
             ),
           ),

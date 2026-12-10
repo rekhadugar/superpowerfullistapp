@@ -17,6 +17,7 @@ import 'package:provider/provider.dart';
 import '../providers/list_provider.dart';
 import '../providers/theme_provider.dart';
 import 'settings_screen.dart';
+import 'default_sort_screen.dart';
 import 'completed_items_screen.dart';
 import 'sign_in_screen.dart';
 
@@ -448,7 +449,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               _buildActionTile(theme, icon: Icons.account_tree_outlined, title: 'Organize List Categories', trailingText: 'Custom Types', onTap: () => Navigator.push(context, SlidePageRoute(builder: (_) => const SettingsScreen(), slide: PageSlide.fromRight))),
               const Divider(height: 1, indent: 56),
-              _buildActionTile(theme, icon: Icons.sort_rounded, title: 'Default Sort Mode', trailingText: 'By Store', onTap: () => _showComingSoon('Global Sort Options')),
+              _buildActionTile(
+                theme,
+                icon: Icons.sort_rounded,
+                title: 'Default sort',
+                onTap: () => Navigator.push(
+                  context,
+                  SlidePageRoute(builder: (_) => const DefaultSortScreen(), slide: PageSlide.fromRight),
+                ),
+              ),
               const Divider(height: 1, indent: 56),
               _buildActionTile(theme, icon: Icons.history_rounded, title: 'Recent Items', trailingText: 'View', onTap: () => Navigator.push(context, SlidePageRoute(builder: (_) => const CompletedItemsScreen(), slide: PageSlide.fromRight))),
               const Divider(height: 1, indent: 56),

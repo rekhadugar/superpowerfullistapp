@@ -432,12 +432,16 @@ class ListProvider extends ChangeNotifier {
     return _items.where((item) => !item.isDeleted && !item.isCompleted).toList();
   }
 
+  void applySort(SortMode mode) {
+    if (_currentSortMode == mode) return;
+    _currentSortMode = mode;
+    _buildDisplayList();
+  }
+
   void setSortMode(SortMode newMode) {
-    if (_currentSortMode != newMode) {
-      _currentSortMode = newMode;
-      _buildDisplayList();
-      notifyListeners();
-    }
+    if (_currentSortMode == newMode) return;
+    applySort(newMode);
+    notifyListeners();
   }
 
   String? _flashItemId;

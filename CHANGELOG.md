@@ -4,6 +4,7 @@
 
 ### Added
 
+- Each list type has a starting sort. Default sort on Profile sets it. A new list copies that sort, and changing the default later leaves lists that already exist as they are. Changing sort on an open list saves only that list, on this device. A list that has never chosen a sort stays grouped by its second axis, such as Categories on a shopping list.
 - Profile can unlink Google when another sign-in still opens that account. Google stays linked when it is the only way in. Delete account removes private lists and that person's settings. A list they own that other people use has to be passed to an editor, or deleted, first. Lists they only edit stay with those people.
 - Profile is the settings page, and the Lists gear opens it. Appearance is light, dark, or match the phone. Text scale lives on that page. The separate settings page is gone. Haptics is remembered, and a long press on a row follows it. Notifications says alerts arrive with sharing.
 - All Shopping can start a trip with Shop this. That opens the same store trip as the Shop tab. Another type's combined view does not show it.

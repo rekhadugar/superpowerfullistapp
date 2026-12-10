@@ -320,6 +320,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         settings.getAxis1Groups(typeId).map((group) => group.name).toList(),
         settings.getAxis2Groups(typeId).map((group) => group.name).toList(),
       );
+      listProvider.applySort(settings.sortForOpenList(activeId));
     }
     final displayList = listProvider.displayList;
     final theme = Theme.of(context);

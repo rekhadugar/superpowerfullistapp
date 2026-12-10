@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../engine/default_sort.dart';
 import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
 import '../theme/app_constants.dart';
@@ -37,7 +38,11 @@ class _CreateListScreenState extends State<CreateListScreen> {
   void _saveList() async {
     if (_formKey.currentState!.validate() && _selectedTypeId != null) {
       _formKey.currentState!.save();
-      context.read<MacroListProvider>().addList(_listName, _selectedTypeId!);
+      final settings = context.read<SettingsProvider>();
+      final id = await context.read<MacroListProvider>().addList(_listName, _selectedTypeId!);
+      if (id != null) {
+        settings.setListSort(id, sortForNewList(settings.defaultSortFor(_selectedTypeId!)));
+      }
 
       if (!widget.isFirstLaunch) {
         if (mounted) Navigator.pop(context);
