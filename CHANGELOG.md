@@ -4,6 +4,7 @@
 
 ### Added
 
+- Profile can unlink Google when another sign-in still opens that account. Google stays linked when it is the only way in. Delete account removes private lists and that person's settings. A list they own that other people use has to be passed to an editor, or deleted, first. Lists they only edit stay with those people.
 - Profile is the settings page, and the Lists gear opens it. Appearance is light, dark, or match the phone. Text scale lives on that page. The separate settings page is gone. Haptics is remembered, and a long press on a row follows it. Notifications says alerts arrive with sharing.
 - All Shopping can start a trip with Shop this. That opens the same store trip as the Shop tab. Another type's combined view does not show it.
 - All Shopping, and the same view for every other type, checks an item off with the same collapse as a single list. View Recent Items shows the recent items from those lists, newest first, with each item's list on the row. Putting one back, or removing it from recent, saves on that list.

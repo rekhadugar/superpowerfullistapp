@@ -71,7 +71,7 @@ The root collection housing all lists across the entire platform. Users query th
 ```
 
 * **`editors`:** Drives the read/write security rules and powers the native offline-cache queries.
-* **`ownerId`:** Enforces destructive permissions (only this UID can delete the document and its subcollections).
+* **`ownerId`:** Enforces destructive permissions. Only this UID can delete the document and its items. The owner can set `ownerId` to someone who is already an editor. That write changes nothing else. The previous owner stays an editor until they leave.
 * **`updatedAt`:** The last change to the list itself, such as a rename, a share, or a reorder. Adding or checking an item does not move it. A list written before this field uses `createdAt`.
 * **`totalItemCount`:** Items still on the list, including checked ones. `-1` means the count has not been stored yet. `activeItemCount` is the same set with checked items left out.
 
@@ -205,7 +205,8 @@ gcloud storage cp scripts/taxonomy/out/item_dictionary_v2.json.gz gs://listicle-
 ### 3.4. Lifecycle & Deletion Rules
 
 * **Editors (Non-Owners):** Can execute `leaveList()`, which safely removes their UID from the `editors` array via `FieldValue.arrayRemove`. The list vanishes from their device, but remains intact for everyone else.
-* **Owners:** Can execute `deleteList()`, which recursively wipes the `/items` subcollection via a `WriteBatch` and deletes the parent `/lists/{listId}` document entirely, destroying the list for all editors.
+* **Owners:** Can execute `deleteList()`, which deletes the `/items` subcollection first and then the parent `/lists/{listId}` document, destroying the list for all editors. An owner can also pass `ownerId` to an editor who is already on the list.
+* **Account deletion:** The person deletes lists they alone own, leaves lists someone else owns, and must pass or delete any list they own that other people still use. Their user document, invitations, and category overrides are then deleted. The signed-in auth user is deleted after that.
 
 ```
 

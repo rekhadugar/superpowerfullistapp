@@ -1,6 +1,10 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../engine/account_deletion.dart';
 import '../engine/appearance.dart';
+import '../models/macro_list.dart';
+import '../providers/macro_list_provider.dart';
+import '../services/account_deletion_service.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../widgets/google_link_row.dart';
@@ -27,6 +31,8 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  bool _accountBusy = false;
+
   void _showComingSoon(String feature) {
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -171,6 +177,185 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  AccountListShare _share(MacroList list) {
+    return AccountListShare(
+      id: list.id,
+      name: list.name,
+      ownerId: list.ownerId,
+      editors: list.editors,
+      editorNames: list.editorProfiles,
+    );
+  }
+
+  Future<void> _unlinkGoogle() async {
+    final result = await AuthService.unlinkGoogle();
+    if (!mounted) return;
+    if (result == GoogleUnlink.unlinked) {
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Google account unlinked')),
+      );
+      return;
+    }
+    if (result == GoogleUnlink.onlySignIn) {
+      final theme = Theme.of(context);
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Google stays linked', style: theme.textTheme.titleLarge),
+          content: const Text('Google is the only way into this account, so it stays linked. Sign out if you want a separate guest session.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+          ],
+        ),
+      );
+    }
+  }
+
+  Future<List<AccountListShare>?> _resolveHandoffs(String uid, List<AccountListShare> initial) {
+    var shares = initial;
+    return showModalBottomSheet<List<AccountListShare>>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheet) {
+            final plan = planAccountDeletion(uid: uid, lists: shares);
+            final theme = Theme.of(ctx);
+            return SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Pass these lists on first', style: theme.textTheme.titleLarge),
+                    const SizedBox(height: 8),
+                    Text(
+                      'You own lists other people use. Pass each one to an editor, or delete it, before deleting your account.',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    for (final decision in plan.blocked) ...[
+                      const SizedBox(height: 16),
+                      Text(decision.list.name, style: theme.textTheme.titleMedium),
+                      for (final editorId in decision.nextOwners)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton(
+                            onPressed: () async {
+                              await context.read<MacroListProvider>().passOwnership(decision.list.id, editorId);
+                              setSheet(() {
+                                shares = [
+                                  for (final share in shares)
+                                    if (share.id == decision.list.id) share.copyWith(ownerId: editorId) else share,
+                                ];
+                              });
+                            },
+                            child: Text('Pass to ${editorLabel(decision.list, editorId)}'),
+                          ),
+                        ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          onPressed: () async {
+                            await context.read<MacroListProvider>().deleteList(decision.list.id);
+                            setSheet(() {
+                              shares = [
+                                for (final share in shares)
+                                  if (share.id != decision.list.id) share,
+                              ];
+                            });
+                          },
+                          child: Text(
+                            'Delete list',
+                            style: theme.textTheme.titleMedium?.copyWith(color: AppColors.destructiveAction),
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primaryAction,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                        ),
+                        onPressed: plan.canDelete ? () => Navigator.pop(ctx, shares) : null,
+                        child: Text('Continue', style: theme.textTheme.titleMedium?.copyWith(color: Colors.white)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _deleteAccount() async {
+    final uid = AuthService.currentUserId;
+    if (uid == null || _accountBusy) return;
+    final macros = context.read<MacroListProvider>();
+    var shares = macros.lists.map(_share).toList();
+    var plan = planAccountDeletion(uid: uid, lists: shares);
+    if (!plan.canDelete) {
+      final cleared = await _resolveHandoffs(uid, shares);
+      if (cleared == null || !mounted) return;
+      shares = cleared;
+      plan = planAccountDeletion(uid: uid, lists: shares);
+      if (!plan.canDelete) return;
+    }
+
+    final theme = Theme.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete account?', style: theme.textTheme.titleLarge),
+        content: const Text(
+          'This removes your private lists and settings. Lists you only edit stay with the other people. You cannot undo this.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text('Delete account', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.destructiveAction)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _accountBusy = true);
+    try {
+      await AuthService.prepareAccountDeletion();
+      for (final decision in plan.decisions) {
+        if (decision.fate == AccountListFate.deletePrivate) {
+          await macros.deleteList(decision.list.id);
+        } else if (decision.fate == AccountListFate.leave) {
+          await macros.leaveList(decision.list.id);
+        }
+      }
+      await AccountDeletionService.deletePrivateData(uid);
+      await AuthService.deleteSignedInUser();
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        SlidePageRoute(builder: (_) => const SignInScreen(), slide: PageSlide.fromTop),
+        (route) => false,
+      );
+    } on AccountDeletionCancelled {
+      if (mounted) setState(() => _accountBusy = false);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _accountBusy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not delete the account.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -200,12 +385,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const Divider(height: 1, indent: 56),
                 GoogleLinkRow(onLinked: () => setState(() {})),
               ],
+              if (googleIsLinked(AuthService.providerIds)) ...[
+                const Divider(height: 1, indent: 56),
+                _buildActionTile(
+                  theme,
+                  icon: Icons.link_off_rounded,
+                  title: 'Unlink Google',
+                  onTap: _unlinkGoogle,
+                ),
+              ],
               const Divider(height: 1, indent: 56),
               _buildActionTile(theme, icon: Icons.cloud_sync_outlined, title: 'Cloud Sync', onTap: () => _showComingSoon('Cloud Sync')),
               const Divider(height: 1, indent: 56),
               _buildActionTile(theme, icon: Icons.download_outlined, title: 'Export Data', onTap: () => _showComingSoon('Data Export')),
               const Divider(height: 1, indent: 56),
               _buildActionTile(theme, icon: Icons.logout_rounded, title: 'Sign Out', color: AppColors.destructiveAction, onTap: _signOut),
+              const Divider(height: 1, indent: 56),
+              _buildActionTile(
+                theme,
+                icon: Icons.delete_forever_outlined,
+                title: 'Delete account',
+                color: AppColors.destructiveAction,
+                onTap: _accountBusy ? () {} : _deleteAccount,
+              ),
             ],
           ),
           const SizedBox(height: 24),

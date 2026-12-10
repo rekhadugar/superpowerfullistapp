@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../engine/combined_list.dart';
 import '../engine/reorder_engine.dart';
 import '../models/macro_list.dart';
+import '../services/account_deletion_service.dart';
 import '../services/auth_service.dart';
 
 class MacroListProvider extends ChangeNotifier {
@@ -175,6 +176,17 @@ class MacroListProvider extends ChangeNotifier {
     }
   }
 
+  /// The new owner is already an editor. This person stays an editor until they leave.
+  Future<void> passOwnership(String id, String newOwnerId) async {
+    final uid = AuthService.currentUserId;
+    if (uid == null || newOwnerId == uid) return;
+
+    await FirebaseFirestore.instance.collection('lists').doc(id).update({
+      'ownerId': newOwnerId,
+      'updatedAt': DateTime.now().toIso8601String(),
+    });
+  }
+
   Future<void> updateList(String id, String newName) async {
     final uid = AuthService.currentUserId;
     if (uid == null) return;
@@ -204,20 +216,11 @@ class MacroListProvider extends ChangeNotifier {
       return;
     }
 
+    // Item rules read the parent list, so the items go first.
+    await AccountDeletionService.deleteQuery(
+      FirebaseFirestore.instance.collection('lists').doc(id).collection('items'),
+    );
     await FirebaseFirestore.instance.collection('lists').doc(id).delete();
-    // ... rest of the delete function
-
-    final itemsSnapshot = await FirebaseFirestore.instance
-        .collection('lists')
-        .doc(id)
-        .collection('items')
-        .get();
-
-    final batch = FirebaseFirestore.instance.batch();
-    for (var doc in itemsSnapshot.docs) {
-      batch.delete(doc.reference);
-    }
-    await batch.commit();
 
     if (_activeListId == id) {
       _activeListId = _lists.where((l) => l.id != id).isNotEmpty ? _lists.where((l) => l.id != id).first.id : null;

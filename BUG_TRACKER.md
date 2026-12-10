@@ -155,3 +155,10 @@ Status values: `open`, `fixed`, `verified`.
 - Root cause: That button only called `FirebaseAuth.signOut` and popped to the first route. The first route is chosen once at launch and does not listen for auth changes, so it stayed the signed-in shell. Google's own session was also left signed in.
 - Fix: Sign out uses `AuthService.signOut` and replaces the stack with the sign-in page.
 - Verification: The navigation is the same path the old Lists settings page used. It was not run on a phone, because that signs the account out. Status: `fixed`.
+
+## BT-022 Deleting a list left its items behind
+
+- Symptom: Deleting EmulatorCheck logged a permission error while reading that list's items.
+- Root cause: `deleteList` deleted the list document first. Item rules read that parent document, so the cleanup query was denied and the items stayed.
+- Fix: The items are deleted while the list still exists. The list document is deleted after that.
+- Verification: The order is in `MacroListProvider.deleteList`. It was not run against a live list in this step. Status: `fixed`.

@@ -36,10 +36,20 @@ service cloud.firestore {
             .hasOnly(['editors', 'editorProfiles', 'updatedAt']);
     }
 
+    // The owner can hand a list to someone who is already an editor.
+    // Every other field stays put, including the editors array.
+    function ownershipHandoff() {
+      return isListOwner()
+        && request.resource.data.ownerId in resource.data.editors
+        && request.resource.data.ownerId != request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['ownerId', 'updatedAt']);
+    }
+
     match /users/{uid} {
       allow read: if signedIn();
       allow create, update: if signedIn() && request.auth.uid == uid;
-      allow delete: if false;
+      allow delete: if signedIn() && request.auth.uid == uid;
 
       match /invitations/{invitationId} {
         allow read, delete: if signedIn() && request.auth.uid == uid;
@@ -68,7 +78,8 @@ service cloud.firestore {
         && request.auth.uid in request.resource.data.editors;
       allow update: if ((isListOwner() || isEditor())
           && request.resource.data.ownerId == resource.data.ownerId)
-        || inviteAccept();
+        || inviteAccept()
+        || ownershipHandoff();
       allow delete: if isListOwner();
 
       match /items/{itemId} {
