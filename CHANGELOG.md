@@ -4,6 +4,7 @@
 
 ### Added
 
+- All Shopping can start a trip with Shop this. That opens the same store trip as the Shop tab. Another type's combined view does not show it.
 - All Shopping, and the same view for every other type, checks an item off with the same collapse as a single list. View Recent Items shows the recent items from those lists, newest first, with each item's list on the row. Putting one back, or removing it from recent, saves on that list.
 - All Shopping, and the same view for every other type, can add an item. The item goes to the list of that type this person last added to, and they can pick another list before it saves. The new row shows that list. A row swipes like a list row: right to check off, left to edit or delete. Edit and delete save on the item's own list.
 - Each list type with more than one list starts with a combined card, named All plus the type, such as All Shopping or All Movies & TV. A section with one list does not show it. Opening it shows the active items from those lists, grouped like one list. The list an item belongs to is a pill beside the store or category pill. Checking an item off saves it on that list.

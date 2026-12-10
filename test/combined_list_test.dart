@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:listicle_v2/engine/canonical_aisles.dart';
 import 'package:listicle_v2/engine/combined_list.dart';
 import 'package:listicle_v2/engine/completion_history.dart';
 import 'package:listicle_v2/engine/item_reuse.dart';
@@ -49,6 +50,12 @@ SourcedListItem _item({
 }
 
 void main() {
+  test('only a shopping combined view can start a trip', () {
+    expect(showsShopThis(shoppingTypeId), isTrue);
+    expect(showsShopThis('sys_movies'), isFalse);
+    expect(showsShopThis(null), isFalse);
+  });
+
   test('All is hidden until a section has two lists', () {
     expect(showsCombinedList(0), isFalse);
     expect(showsCombinedList(1), isFalse);

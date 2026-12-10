@@ -1,11 +1,15 @@
 import '../models/completion_event.dart';
 import '../models/list_item.dart';
 import '../models/macro_list.dart';
+import 'canonical_aisles.dart';
 import 'completion_history.dart';
 import 'item_reuse.dart';
 
 /// The All card is useful only when the section has more than one list.
 bool showsCombinedList(int listCount) => listCount > 1;
+
+/// All Shopping can start a trip. Another type's combined view cannot.
+bool showsShopThis(String? typeId) => typeId == shoppingTypeId;
 
 /// The list a quick add uses. [lastUsedId] wins while it is still a member.
 /// Otherwise the first member, which the caller passes in list order.

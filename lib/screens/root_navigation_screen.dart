@@ -56,7 +56,7 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
       reverseCurve: Curves.easeInCubic,
     );
     _screens = [
-      MainScreen(onBackToSelection: _showSelection),
+      MainScreen(onBackToSelection: _showSelection, onShopThis: _openShop),
       const ShoppingModeScreen(),
       const ProfileScreen(),
     ];
@@ -83,6 +83,16 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
   void _snapToList() {
     _pickerOpen = false;
     _pickerMotion.value = 0;
+  }
+
+  void _openShop() {
+    setState(() {
+      _beginTabSlide(1);
+      _snapToList();
+    });
+    context.read<ShoppingProvider>().initializeShoppingMode(
+      context.read<MacroListProvider>().lists,
+    );
   }
 
   void _beginTabSlide(int index) {
@@ -140,15 +150,15 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
             return;
           }
 
+          if (index == 1) {
+            _openShop();
+            return;
+          }
+
           setState(() {
             _beginTabSlide(index);
             _snapToList();
           });
-
-          if (index == 1) {
-            final macroLists = context.read<MacroListProvider>().lists;
-            context.read<ShoppingProvider>().initializeShoppingMode(macroLists);
-          }
         },
         behavior: HitTestBehavior.opaque,
         child: FittedBox(

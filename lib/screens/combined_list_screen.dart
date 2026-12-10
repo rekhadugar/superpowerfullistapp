@@ -30,8 +30,9 @@ import 'combined_recent_screen.dart';
 /// Quick add writes to one of those lists. A swipe writes back to the item's list.
 class CombinedListScreen extends StatefulWidget {
   final VoidCallback? onBack;
+  final VoidCallback? onShopThis;
 
-  const CombinedListScreen({super.key, this.onBack});
+  const CombinedListScreen({super.key, this.onBack, this.onShopThis});
 
   @override
   State<CombinedListScreen> createState() => _CombinedListScreenState();
@@ -289,6 +290,21 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
                   : widget.onBack == null
                       ? null
                       : AppBackButton(onPressed: widget.onBack!),
+              trailing: !_isQuickAdding && showsShopThis(typeId) && widget.onShopThis != null
+                  ? TextButton(
+                      onPressed: widget.onShopThis,
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.primaryAction,
+                        padding: const EdgeInsets.symmetric(horizontal: AppConstants.horizontalPadding / 2),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
+                        'Shop this',
+                        style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.primaryAction),
+                      ),
+                    )
+                  : null,
               titleChild: _isQuickAdding
                   ? Row(
                       children: [

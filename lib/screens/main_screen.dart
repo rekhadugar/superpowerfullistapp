@@ -36,8 +36,9 @@ import '../services/dictionary_service.dart';
 
 class MainScreen extends StatefulWidget {
   final VoidCallback? onBackToSelection;
+  final VoidCallback? onShopThis;
 
-  const MainScreen({super.key, this.onBackToSelection});
+  const MainScreen({super.key, this.onBackToSelection, this.onShopThis});
 
   @override
   State<MainScreen> createState() => _MainScreenState();
@@ -303,7 +304,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     }
 
     if (macroProvider.combinedTypeId != null) {
-      return CombinedListScreen(onBack: widget.onBackToSelection);
+      return CombinedListScreen(onBack: widget.onBackToSelection, onShopThis: widget.onShopThis);
     }
 
     final activeId = macroProvider.activeListId!;
