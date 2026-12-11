@@ -9,6 +9,7 @@ import '../providers/settings_provider.dart';
 import '../providers/shopping_provider.dart';
 import '../engine/canonical_aisles.dart';
 import '../engine/completion_history.dart';
+import '../engine/edit_sheet_drag.dart';
 import '../engine/quantity_format.dart';
 import '../engine/shopping_resolution.dart';
 import '../engine/store_brands.dart';
@@ -19,6 +20,7 @@ import '../services/dictionary_service.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../screens/axis_selector_screen.dart';
+import 'action_toast.dart';
 import 'slide_page_route.dart';
 import 'edit_sheet_controls.dart';
 
@@ -196,58 +198,99 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
 
   void _saveAndClose() {
     try {
-      if (_draftItem == null || _originalItem == null) return;
-
-      if (_editingTag != null) {
-        _draftItem = _draftItem!.copyWith(
-          attributeRows: EditChoiceEngine.replaceTag(
-            _draftItem!.attributeRows,
-            _editingTag!,
-            _tagEditController.text,
-          ),
-        );
-        _editingTag = null;
-      }
-
-      if (_tagInputController.text.trim().isNotEmpty) {
-        _addTag(_tagInputController.text);
-      }
-
-      final provider = context.read<ListProvider>();
-      final settings = context.read<SettingsProvider>();
-      final macro = context.read<MacroListProvider>();
-      final typeId = macro.combinedTypeId ?? macro.activeList?.typeId;
       FocusManager.instance.primaryFocus?.unfocus();
-
-      if (_hasModifications) {
-        provider.editItem(
-          _originalItem!.id,
-          _draftItem!.title.trim().isEmpty ? _originalItem!.title : _draftItem!.title.trim(),
-          _draftItem!.attributeRows,
-          _draftItem!.type,
-          _draftItem!.category,
-          _draftItem!.quantity,
-          _draftItem!.unit,
-          listTypeId: typeId,
-          storeNames: typeId == null
-              ? const []
-              : settings.getAxis1Groups(typeId).map((group) => group.name).toList(),
-          fallbackAisle: settings.fallbackAisle,
-          categoryManuallyChosen: _originalItem!.category != _draftItem!.category,
-          storeManuallyChosen: _originalItem!.type != _draftItem!.type,
-        );
-      }
+      _pendingEdit()?.write(context);
     } finally {
-      // Guaranteed execution prevents the sheet from getting stuck
-      context.read<ListProvider>().setFullEditRequest(false);
-      context.read<ListProvider>().setEditItem(null);
+      _closeSheet();
     }
   }
 
   void _discardAndClose() {
     FocusManager.instance.primaryFocus?.unfocus();
+    _closeSheet();
+  }
+
+  /// A swipe down is not Done. The draft stays off the item, and Save on the
+  /// toast writes the draft that was on the sheet.
+  void _closeWithoutSaving() {
+    _PendingEdit? pending;
+    try {
+      FocusManager.instance.primaryFocus?.unfocus();
+      pending = _pendingEdit();
+    } finally {
+      _closeSheet();
+    }
+    final edit = pending;
+    if (edit == null || !mounted) return;
+    ActionToast.show(
+      context,
+      'Changes not saved',
+      () {
+        if (!mounted) return;
+        edit.write(context);
+      },
+      actionLabel: 'Save',
+    );
+  }
+
+  void _closeSheet() {
     context.read<ListProvider>().setFullEditRequest(false);
     context.read<ListProvider>().setEditItem(null);
+  }
+
+  _PendingEdit? _pendingEdit() {
+    final original = _originalItem;
+    final draft = _draftItem;
+    if (original == null || draft == null) return null;
+
+    var tags = List<String>.from(draft.attributeRows);
+    if (_editingTag != null) {
+      tags = EditChoiceEngine.replaceTag(tags, _editingTag!, _tagEditController.text);
+    }
+    final typed = _tagInputController.text.trim().toLowerCase();
+    if (typed.isNotEmpty && !tags.contains(typed)) {
+      tags = [...tags, typed];
+    }
+
+    final title = draft.title.trim().isEmpty ? original.title : draft.title.trim();
+    final tagsChanged = !_sameTagSet(original.attributeRows, tags);
+    final changed = title != original.title ||
+        draft.quantity != original.quantity ||
+        draft.unit != original.unit ||
+        draft.category != original.category ||
+        draft.type != original.type ||
+        tagsChanged;
+    if (!changed) return null;
+
+    final settings = context.read<SettingsProvider>();
+    final macro = context.read<MacroListProvider>();
+    final typeId = macro.combinedTypeId ?? macro.activeList?.typeId;
+    return _PendingEdit(
+      id: original.id,
+      title: title,
+      tags: tags,
+      type: draft.type,
+      category: draft.category,
+      quantity: draft.quantity,
+      unit: draft.unit,
+      listTypeId: typeId,
+      storeNames: typeId == null
+          ? const []
+          : settings.getAxis1Groups(typeId).map((group) => group.name).toList(),
+      fallbackAisle: settings.fallbackAisle,
+      categoryManuallyChosen: original.category != draft.category,
+      storeManuallyChosen: original.type != draft.type,
+    );
+  }
+
+  bool _sameTagSet(List<String> left, List<String> right) {
+    final a = List<String>.from(left)..sort();
+    final b = List<String>.from(right)..sort();
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   void _handleVerticalDragUpdate(DragUpdateDetails details) {
@@ -259,32 +302,23 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
   void _handleVerticalDragEnd(DragEndDetails details, double minHeight, double maxHeight, double screenHeight) {
     final velocity = details.primaryVelocity ?? 0.0;
     final currentHeight = (_isFullScreen ? maxHeight : minHeight) + _dragHeightDelta;
-    final bool startedFullScreen = _isFullScreen;
-
+    final startedFullScreen = _isFullScreen;
+    final result = resolveEditSheetDrag(
+      velocity: velocity,
+      startedFullScreen: startedFullScreen,
+      currentHeight: currentHeight,
+      minHeight: minHeight,
+      maxHeight: maxHeight,
+      screenHeight: screenHeight,
+    );
+    if (result == EditSheetDrag.dismiss) {
+      setState(() => _dragHeightDelta = 0.0);
+      _closeWithoutSaving();
+      return;
+    }
     setState(() {
       _dragHeightDelta = 0.0;
-
-      if (velocity < -500) {
-        _isFullScreen = true;
-      } else if (velocity > 500) {
-        _saveAndClose();
-      } else {
-        if (startedFullScreen) {
-          if (currentHeight < maxHeight - 50.0) {
-            _saveAndClose();
-          } else {
-            _isFullScreen = true;
-          }
-        } else {
-          if (currentHeight > screenHeight * 0.70) {
-            _isFullScreen = true;
-          } else if (currentHeight < minHeight - 50) {
-            _saveAndClose();
-          } else {
-            _isFullScreen = false;
-          }
-        }
-      }
+      _isFullScreen = result == EditSheetDrag.expand || startedFullScreen;
     });
   }
 
@@ -961,5 +995,52 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
         ],
       ),
     );
+  }
+}
+
+class _PendingEdit {
+  final String id;
+  final String title;
+  final List<String> tags;
+  final String type;
+  final String category;
+  final double quantity;
+  final String unit;
+  final String? listTypeId;
+  final List<String> storeNames;
+  final String fallbackAisle;
+  final bool categoryManuallyChosen;
+  final bool storeManuallyChosen;
+
+  const _PendingEdit({
+    required this.id,
+    required this.title,
+    required this.tags,
+    required this.type,
+    required this.category,
+    required this.quantity,
+    required this.unit,
+    required this.listTypeId,
+    required this.storeNames,
+    required this.fallbackAisle,
+    required this.categoryManuallyChosen,
+    required this.storeManuallyChosen,
+  });
+
+  void write(BuildContext context) {
+    context.read<ListProvider>().editItem(
+          id,
+          title,
+          tags,
+          type,
+          category,
+          quantity,
+          unit,
+          listTypeId: listTypeId,
+          storeNames: storeNames,
+          fallbackAisle: fallbackAisle,
+          categoryManuallyChosen: categoryManuallyChosen,
+          storeManuallyChosen: storeManuallyChosen,
+        );
   }
 }

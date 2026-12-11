@@ -36,6 +36,7 @@
 
 ### Fixed
 
+- Swiping the edit sheet down no longer writes the draft. When something changed, a toast says Changes not saved and Save writes that draft. Done still saves immediately.
 - The phone status bar keeps dark icons on the light paper and light icons on the dark paper, including pages whose title bar is transparent.
 - A cloud tag that repeats the product name is dropped. `Pod Juice Berry Blast Salt Nic` keeps `Salt Nic` in the name, and `55 mg` stays the tag.
 - Adding an item in guest mode updates the open list immediately. List loading starts after sign-in instead of before it.

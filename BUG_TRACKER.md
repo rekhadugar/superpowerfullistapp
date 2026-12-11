@@ -162,3 +162,10 @@ Status values: `open`, `fixed`, `verified`.
 - Root cause: `deleteList` deleted the list document first. Item rules read that parent document, so the cleanup query was denied and the items stayed.
 - Fix: The items are deleted while the list still exists. The list document is deleted after that.
 - Verification: The order is in `MacroListProvider.deleteList`. It was not run against a live list in this step. Status: `fixed`.
+
+## BT-023 A swipe down saved an edit the shopper had not confirmed
+
+- Symptom: Tapping the selected store, then swiping the edit sheet down, wrote that change onto the item.
+- Root cause: A downward swipe and a drag past the close line called the same path as Done, so the draft was written before the shopper confirmed it.
+- Fix: Those drags close the sheet without writing. When the draft changed, the toast says Changes not saved and Save writes that draft. Done still writes immediately. `resolveEditSheetDrag` decides expand, stay, or dismiss.
+- Verification: `test/edit_sheet_drag_test.dart`. The toast was not opened on a phone. Status: `fixed`.

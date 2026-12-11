@@ -4,7 +4,12 @@ import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 
 class ActionToast {
-  static void show(BuildContext context, String message, VoidCallback? onUndo) {
+  static void show(
+    BuildContext context,
+    String message,
+    VoidCallback? onAction, {
+    String actionLabel = 'Undo',
+  }) {
     final theme = Theme.of(context);
     final messenger = ScaffoldMessenger.of(context);
     messenger.clearSnackBars();
@@ -28,13 +33,13 @@ class ActionToast {
                     style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onInverseSurface),
                   ),
                 ),
-                if (onUndo != null)
+                if (onAction != null)
                   TextButton(
                     onPressed: () {
                       messenger.hideCurrentSnackBar();
-                      onUndo();
+                      onAction();
                     },
-                    child: Text('Undo', style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.primaryAction)),
+                    child: Text(actionLabel, style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.primaryAction)),
                   ),
               ],
             ),
