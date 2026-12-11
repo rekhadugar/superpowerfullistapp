@@ -18,6 +18,7 @@ import '../providers/list_provider.dart';
 import '../providers/theme_provider.dart';
 import 'settings_screen.dart';
 import 'default_sort_screen.dart';
+import 'quick_add_defaults_screen.dart';
 import 'completed_items_screen.dart';
 import 'sign_in_screen.dart';
 
@@ -463,7 +464,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const Divider(height: 1, indent: 56),
               _buildSwitchTile(theme, icon: Icons.compress_rounded, title: 'Compact List Layout', value: context.watch<ListProvider>().isCompactView, onChanged: (v) => context.read<ListProvider>().toggleCompactView()),
               const Divider(height: 1, indent: 56),
-              _buildActionTile(theme, icon: Icons.flash_on_rounded, title: 'Quick Add Defaults', onTap: () => _showComingSoon('Quick Add Defaults')),
+              _buildActionTile(
+                theme,
+                icon: Icons.flash_on_rounded,
+                title: 'Quick add',
+                onTap: () => Navigator.push(
+                  context,
+                  SlidePageRoute(builder: (_) => const QuickAddDefaultsScreen(), slide: PageSlide.fromRight),
+                ),
+              ),
             ],
           ),
 

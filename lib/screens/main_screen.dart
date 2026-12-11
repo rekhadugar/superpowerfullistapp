@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../engine/canonical_aisles.dart';
+import '../engine/quick_add_defaults.dart';
 import '../engine/quick_add_merge.dart';
 import '../engine/sort_mode_engine.dart';
 import '../engine/sticky_header_engine.dart';
@@ -254,6 +255,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     Future.delayed(const Duration(milliseconds: 450), forceHeaderSync);
   }
 
+  String _unitDefault() {
+    final typeId = context.read<MacroListProvider>().activeList?.typeId;
+    if (typeId == null) return unsaidUnit;
+    return context.read<SettingsProvider>().defaultUnitFor(typeId);
+  }
+
   // FIXED: Now also accepts the unit parameter to fully reconstruct items from the dictionary
   void _commitQuickAdd([
     String? specificName,
@@ -275,7 +282,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           store ?? 'Any',
           category ?? settings.fallbackAisle,
           quantity,
-          unit ?? 'pcs',
+          unit ?? _unitDefault(),
           listTypeId: typeId,
           storeNames: typeId == null
               ? const []
@@ -663,7 +670,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                         query: _quickAddQuery.trim(),
                         suggestions: _liveSuggestions,
                         geometry: geometry,
-                        onCreate: () => _commitQuickAdd(_quickAddQuery.trim(), 'Everything Else', 'Any', 'pcs'),
+                        onCreate: () => _commitQuickAdd(_quickAddQuery.trim(), 'Everything Else', 'Any', _unitDefault()),
                         onSuggestion: (item) => _commitQuickAdd(
                           item.title,
                           item.category,

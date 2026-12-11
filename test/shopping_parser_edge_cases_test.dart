@@ -179,7 +179,6 @@ void main() {
       '2 12-pack Diet Coke',
       title: '12-pack Diet Coke',
       quantity: 2,
-      unit: '',
       category: 'Everything Else',
       source: 'fallback_miss',
     );
@@ -229,7 +228,6 @@ void main() {
       '16 oz cottage cheese x2',
       title: '16 oz cottage cheese',
       quantity: 2,
-      unit: '',
       category: 'Dairy & Eggs',
       source: 'dictionary',
     );

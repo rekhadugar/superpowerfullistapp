@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../engine/canonical_aisles.dart';
 import '../engine/checkoff_cue.dart';
 import '../engine/combined_list.dart';
+import '../engine/quick_add_defaults.dart';
 import '../engine/completion_history.dart';
 import '../models/completion_event.dart';
 import '../engine/item_reuse.dart';
@@ -48,9 +49,16 @@ class CombinedListProvider extends ChangeNotifier {
   String? get flashKey => _flashKey;
 
   /// The list a quick add offers first, in the order of [memberIds].
-  String? destinationId(List<String> memberIds) {
-    return defaultAddList(memberIds, _typeId == null ? null : _lastAdd[_typeId]);
+  /// [preferredId] is the list chosen in settings. It wins while it still exists.
+  String? destinationId(List<String> memberIds, {String? preferredId}) {
+    return destinationWhenUnsaid(
+      memberIds: memberIds,
+      preferredId: preferredId,
+      lastUsedId: _typeId == null ? null : _lastAdd[_typeId],
+    );
   }
+
+  String? lastAddedListId(String typeId) => _lastAdd[typeId];
 
   List<ListItem> itemsOn(String listId) => List<ListItem>.from(_byList[listId] ?? const []);
 

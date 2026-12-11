@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../engine/aisle_path.dart';
 import '../engine/canonical_aisles.dart';
 import '../engine/default_sort.dart';
+import '../engine/quick_add_defaults.dart';
 import '../engine/sort_mode_engine.dart';
 import '../models/settings_models.dart';
 import '../models/app_list_type.dart';
@@ -30,6 +31,12 @@ class SettingsProvider extends ChangeNotifier {
 
   /// listId -> sort key. Missing means the list has not chosen its own sort.
   Map<String, String> _listSort = {};
+
+  /// typeId -> unit used when a typed item does not name one.
+  Map<String, String> _quickAddUnit = {};
+
+  /// typeId -> listId used when a typed item does not name a list.
+  Map<String, String> _quickAddList = {};
 
   String _fallbackAisle = fallbackAisleName;
   String get fallbackAisle => _fallbackAisle;
@@ -60,6 +67,8 @@ class SettingsProvider extends ChangeNotifier {
     _storeAislePaths = _loadAislePaths(prefs);
     _typeDefaultSort = _loadStringMap(prefs, 'default_sort_by_type');
     _listSort = _loadStringMap(prefs, 'list_sort_by_id');
+    _quickAddUnit = _loadStringMap(prefs, 'quick_add_unit_by_type');
+    _quickAddList = _loadStringMap(prefs, 'quick_add_list_by_type');
     _fallbackAisle = prefs.getString('fallback_aisle_sys_shopping') ?? fallbackAisleName;
 
     // 4. Factory Initialization
@@ -118,6 +127,8 @@ class SettingsProvider extends ChangeNotifier {
     await prefs.setString('map_store_aisle_paths', jsonEncode(_storeAislePaths));
     await prefs.setString('default_sort_by_type', jsonEncode(_typeDefaultSort));
     await prefs.setString('list_sort_by_id', jsonEncode(_listSort));
+    await prefs.setString('quick_add_unit_by_type', jsonEncode(_quickAddUnit));
+    await prefs.setString('quick_add_list_by_type', jsonEncode(_quickAddList));
     await prefs.setString('fallback_aisle_sys_shopping', _fallbackAisle);
   }
 
@@ -154,6 +165,33 @@ class SettingsProvider extends ChangeNotifier {
     final key = sortModeKey(mode);
     if (_listSort[listId] == key) return;
     _listSort[listId] = key;
+    notifyListeners();
+    _saveSettings();
+  }
+
+  String defaultUnitFor(String typeId) {
+    final saved = _quickAddUnit[typeId]?.trim();
+    if (saved == null || saved.isEmpty) return unsaidUnit;
+    return saved;
+  }
+
+  String? preferredAddList(String typeId) => _quickAddList[typeId];
+
+  void setDefaultUnit(String typeId, String unit) {
+    final chosen = unit.trim();
+    if (chosen.isEmpty || _quickAddUnit[typeId] == chosen) return;
+    _quickAddUnit[typeId] = chosen;
+    notifyListeners();
+    _saveSettings();
+  }
+
+  void setPreferredAddList(String typeId, String? listId) {
+    if (listId == null) {
+      if (_quickAddList.remove(typeId) == null) return;
+    } else {
+      if (_quickAddList[typeId] == listId) return;
+      _quickAddList[typeId] = listId;
+    }
     notifyListeners();
     _saveSettings();
   }

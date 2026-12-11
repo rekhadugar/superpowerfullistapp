@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../engine/canonical_aisles.dart';
 import '../engine/combined_list.dart';
+import '../engine/quick_add_defaults.dart';
 import '../engine/quick_add_merge.dart';
 import '../engine/sort_mode_engine.dart';
 import '../models/macro_list.dart';
@@ -91,7 +92,11 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
 
   String? _chosenDestination(List<String> ids, CombinedListProvider combined) {
     if (_destinationId != null && ids.contains(_destinationId)) return _destinationId;
-    return combined.destinationId(ids);
+    final typeId = context.read<MacroListProvider>().combinedTypeId;
+    final preferred = typeId == null
+        ? null
+        : context.read<SettingsProvider>().preferredAddList(typeId);
+    return combined.destinationId(ids, preferredId: preferred);
   }
 
   void _onQueryChanged() {
@@ -156,6 +161,11 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
     _quickAddFocus.unfocus();
   }
 
+  String _unitDefault(String? typeId) {
+    if (typeId == null) return unsaidUnit;
+    return context.read<SettingsProvider>().defaultUnitFor(typeId);
+  }
+
   void _commitQuickAdd([
     String? specificName,
     String? category,
@@ -188,7 +198,7 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
           store: store ?? 'Any',
           category: category ?? settings.fallbackAisle,
           quantity: quantity,
-          unit: unit ?? 'pcs',
+          unit: unit ?? _unitDefault(typeId),
           storeNames: settings.getAxis1Groups(typeId).map((group) => group.name).toList(),
           fallbackAisle: settings.fallbackAisle,
           categoryManuallyChosen: categoryManuallyChosen,
@@ -474,7 +484,7 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
                             query: _quickAddQuery.trim(),
                             suggestions: _liveSuggestions,
                             geometry: geometry,
-                            onCreate: () => _commitQuickAdd(_quickAddQuery.trim(), 'Everything Else', 'Any', 'pcs'),
+                            onCreate: () => _commitQuickAdd(_quickAddQuery.trim(), 'Everything Else', 'Any', _unitDefault(context.read<MacroListProvider>().combinedTypeId)),
                             onSuggestion: (item) => _commitQuickAdd(
                               item.title,
                               item.category,

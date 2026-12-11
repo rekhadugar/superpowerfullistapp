@@ -1,5 +1,6 @@
 import 'dictionary_key.dart';
 import 'item_parser.dart';
+import 'quick_add_defaults.dart';
 
 class ShoppingResolution {
   final String title;
@@ -96,7 +97,7 @@ ShoppingResolution resolveShoppingInput({
     return ShoppingResolution(
       title: rawTitle.trim(),
       quantity: quantity,
-      unit: unit.trim().isEmpty ? 'pcs' : unit.trim(),
+      unit: unitWhenUnsaid(null, fallback: unit),
       store: store.trim().isEmpty ? 'Any' : store.trim(),
       category: category.trim().isEmpty ? fallbackAisle : category.trim(),
       tags: tags,
@@ -112,7 +113,7 @@ ShoppingResolution resolveShoppingInput({
   );
   final title = parsed.title.trim().isEmpty ? rawTitle.trim() : parsed.title.trim();
   final resolvedQuantity = parsed.quantity ?? quantity;
-  final resolvedUnit = parsed.unit ?? (unit.trim().isEmpty ? 'pcs' : unit.trim());
+  final resolvedUnit = unitWhenUnsaid(parsed.unit, fallback: unit);
   final resolvedStore = (!storeManuallyChosen && parsed.store != null)
       ? parsed.store!
       : (store.trim().isEmpty ? 'Any' : store.trim());
