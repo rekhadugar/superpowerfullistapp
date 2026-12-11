@@ -20,6 +20,7 @@ import '../engine/quick_add_merge.dart';
 import '../services/list_write_report.dart';
 import '../engine/reorder_engine.dart';
 import '../engine/shopping_resolution.dart';
+import '../engine/store_offer.dart';
 import '../engine/sort_mode_engine.dart';
 import '../engine/sticky_header_engine.dart';
 import '../engine/suggestion_ranker.dart';
@@ -493,7 +494,7 @@ class ListProvider extends ChangeNotifier {
     );
   }
 
-  void addItem(
+  String? addItem(
     String title,
     List<String> attributes,
     String type,
@@ -506,9 +507,9 @@ class ListProvider extends ChangeNotifier {
     bool categoryManuallyChosen = false,
     bool storeManuallyChosen = false,
   }) {
-    if (_currentListId == null) return;
+    if (_currentListId == null) return null;
     final uid = AuthService.currentUserId;
-    if (uid == null) return;
+    if (uid == null) return null;
 
     final resolved = _resolve(
       title: title,
@@ -545,7 +546,7 @@ class ListProvider extends ChangeNotifier {
     );
     if (decision.kind == ItemReuseKind.flash && decision.item != null) {
       _flashItem(decision.item!.id);
-      return;
+      return null;
     }
     if (decision.kind == ItemReuseKind.reactivate && decision.item != null) {
       final index = _items.indexWhere((item) => item.id == decision.item!.id);
@@ -561,7 +562,7 @@ class ListProvider extends ChangeNotifier {
         _writeHistory(_items[index]);
         _flashItem(_items[index].id);
       }
-      return;
+      return null;
     }
 
     double maxCat = 0.0, maxType = 0.0, maxGlobal = 0.0;
@@ -624,6 +625,52 @@ class ListProvider extends ChangeNotifier {
       _buildDisplayList();
       notifyListeners();
     });
+    return newItem.id;
+  }
+
+  /// Moves [offer] onto the item as its store, using the name the shopper confirmed.
+  void acceptStoreOffer({
+    required String id,
+    required StoreOffer offer,
+    required String storeName,
+  }) {
+    if (_currentListId == null) return;
+    final index = _items.indexWhere((item) => item.id == id);
+    if (index == -1) return;
+    final current = _items[index];
+    final applied = applyStoreOffer(
+      title: current.title,
+      tags: current.attributeRows,
+      offer: offer,
+      confirmedName: storeName,
+    );
+    var typeOrder = current.typeOrder;
+    if (current.type != applied.store) {
+      var maxType = 0.0;
+      for (final item in _items) {
+        if (item.type == applied.store && item.typeOrder > maxType) maxType = item.typeOrder;
+      }
+      typeOrder = maxType + 100.0;
+    }
+    _items[index] = current.copyWith(
+      title: applied.title,
+      attributeRows: applied.tags,
+      type: applied.store,
+      typeOrder: typeOrder,
+    );
+    _buildDisplayList();
+    notifyListeners();
+    trackListWrite(FirebaseFirestore.instance
+        .collection('lists')
+        .doc(_currentListId)
+        .collection('items')
+        .doc(id)
+        .update({
+      'title': applied.title,
+      'attributeRows': applied.tags,
+      'type': applied.store,
+      'typeOrder': typeOrder,
+    }));
   }
 
   void _requestCloudIfMiss({

@@ -7,6 +7,7 @@ import '../engine/canonical_aisles.dart';
 import '../engine/combined_list.dart';
 import '../engine/quick_add_defaults.dart';
 import '../engine/quick_add_merge.dart';
+import '../engine/store_offer.dart';
 import '../engine/sort_mode_engine.dart';
 import '../models/macro_list.dart';
 import '../providers/combined_list_provider.dart';
@@ -24,6 +25,7 @@ import '../widgets/list_item_entry.dart';
 import '../widgets/page_title_bar.dart';
 import '../widgets/quick_add_suggestions.dart';
 import '../widgets/section_header.dart';
+import '../widgets/store_offer_prompt.dart';
 import '../widgets/slide_page_route.dart';
 import 'combined_recent_screen.dart';
 
@@ -175,7 +177,8 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
     double quantity = 0,
     bool categoryManuallyChosen = false,
   ]) {
-    final text = specificName ?? _quickAddController.text.trim();
+    final typed = _quickAddQuery.trim();
+    final text = specificName ?? typed;
     if (text.isEmpty) {
       _closeQuickAdd();
       return;
@@ -191,7 +194,7 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
 
     final settings = context.read<SettingsProvider>();
     final shopping = typeId == shoppingTypeId;
-    context.read<CombinedListProvider>().addItem(
+    final createdId = context.read<CombinedListProvider>().addItem(
           listId: listId,
           title: text,
           tags: tags ?? const [],
@@ -205,6 +208,32 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
           overrides: shopping ? CategoryOverrideStore.instance.current : const {},
           dictionary: shopping ? DictionaryService.entries : const {},
         );
+    if (shopping && createdId != null) {
+      final offer = proposeStoreOffer(
+        rawTitle: typed.isEmpty ? text : typed,
+        knownStores: settings.getAxis1Groups(typeId).map((group) => group.name).toList(),
+        dictionaryKeys: DictionaryService.entries.keys.toSet(),
+      );
+      if (offer != null) {
+        promptForStoreOffer(
+          context: context,
+          offer: offer,
+          onSave: (typedName) {
+            if (!mounted) return;
+            final groups = settings.getAxis1Groups(typeId).map((group) => group.name).toList();
+            final name = confirmedStoreName(typedName, groups);
+            if (name.isEmpty) return;
+            if (!groups.contains(name)) settings.addGroup(typeId, name, '', isAxis1: true);
+            context.read<CombinedListProvider>().acceptStoreOffer(
+              listId: listId,
+              itemId: createdId,
+              offer: offer,
+              storeName: name,
+            );
+          },
+        );
+      }
+    }
     _quickAddController.clear();
     setState(() => _quickAddQuery = '');
     _quickAddFocus.requestFocus();

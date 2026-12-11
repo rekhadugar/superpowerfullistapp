@@ -20,6 +20,7 @@ The product contract for the combined list, settings, sharing, Shop Mode, voice,
 - Every text role is one size larger: screen title 20, row title 18, body 16, caption 14. A wrapped item name uses that taller line.
 - Store and category pages use Search or Add plus the axis name as the title. Tapping it turns that plate into the search field.
 - Shopping quick add treats a grocery catalog chain as the store. `2% Milk from Aldi` saves `2% Milk` at Aldi even when Aldi is not yet one of the list's stores.
+- An unknown shop in a shopping name, such as `from Prabhu Groceries`, asks with a 10-second toast. Yes opens a dialog so the name can be edited, then saves that store on the item. `from scratch` and other common phrases do not ask.
 - Swiping the edit sheet down leaves the item unchanged. A toast offers Save when the draft changed. Done still writes immediately.
 - The edit sheet outlines text fields and aligns Cancel with the name and the section titles. Store and category rows show five choices plus View all. Words in the name, then this account's check-offs, choose those five. A tag can be renamed on the item.
 - An item whose store is Any does not show that pill. The scroll cache omits the same row, and the name sits in the middle of that shorter row.

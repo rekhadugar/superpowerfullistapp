@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../engine/canonical_aisles.dart';
 import '../engine/quick_add_defaults.dart';
 import '../engine/quick_add_merge.dart';
+import '../engine/store_offer.dart';
 import '../engine/sort_mode_engine.dart';
 import '../engine/sticky_header_engine.dart';
 import '../models/list_item.dart';
@@ -27,6 +28,7 @@ import '../widgets/list_item_entry.dart';
 import '../widgets/main_options_sheet.dart';
 import '../widgets/quick_add_suggestions.dart';
 import '../widgets/section_header.dart';
+import '../widgets/store_offer_prompt.dart';
 import '../widgets/shared_avatars.dart';
 import '../widgets/sticky_phantom_header.dart';
 import 'combined_list_screen.dart';
@@ -262,6 +264,22 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   // FIXED: Now also accepts the unit parameter to fully reconstruct items from the dictionary
+  void _promptForStore(String typeId, String itemId, StoreOffer offer) {
+    promptForStoreOffer(
+      context: context,
+      offer: offer,
+      onSave: (typedName) {
+        if (!mounted) return;
+        final settings = context.read<SettingsProvider>();
+        final groups = settings.getAxis1Groups(typeId).map((group) => group.name).toList();
+        final name = confirmedStoreName(typedName, groups);
+        if (name.isEmpty) return;
+        if (!groups.contains(name)) settings.addGroup(typeId, name, '', isAxis1: true);
+        context.read<ListProvider>().acceptStoreOffer(id: itemId, offer: offer, storeName: name);
+      },
+    );
+  }
+
   void _commitQuickAdd([
     String? specificName,
     String? category,
@@ -271,12 +289,16 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     double quantity = 0,
     bool categoryManuallyChosen = false,
   ]) {
-    final text = specificName ?? _quickAddController.text.trim();
+    final typed = _quickAddQuery.trim();
+    final text = specificName ?? typed;
     if (text.isNotEmpty) {
       final settings = context.read<SettingsProvider>();
       final list = context.read<MacroListProvider>().activeList;
       final typeId = list?.typeId;
-      context.read<ListProvider>().addItem(
+      final storeNames = typeId == null
+          ? const <String>[]
+          : settings.getAxis1Groups(typeId).map((group) => group.name).toList();
+      final createdId = context.read<ListProvider>().addItem(
           text,
           tags ?? const [],
           store ?? 'Any',
@@ -284,12 +306,20 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           quantity,
           unit ?? _unitDefault(),
           listTypeId: typeId,
-          storeNames: typeId == null
-              ? const []
-              : settings.getAxis1Groups(typeId).map((group) => group.name).toList(),
+          storeNames: storeNames,
           fallbackAisle: settings.fallbackAisle,
           categoryManuallyChosen: categoryManuallyChosen,
       );
+      if (typeId != null && typeId == shoppingTypeId && createdId != null) {
+        final listType = typeId;
+        final itemId = createdId;
+        final offer = proposeStoreOffer(
+          rawTitle: typed.isEmpty ? text : typed,
+          knownStores: storeNames,
+          dictionaryKeys: DictionaryService.entries.keys.toSet(),
+        );
+        if (offer != null) _promptForStore(listType, itemId, offer);
+      }
       _quickAddController.clear();
       setState(() => _quickAddQuery = '');
       _quickAddFocus.requestFocus();

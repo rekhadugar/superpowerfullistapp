@@ -15,6 +15,7 @@ import '../engine/item_reuse.dart';
 import '../engine/list_card_facts.dart';
 import '../engine/pending_items.dart';
 import '../engine/shopping_resolution.dart';
+import '../engine/store_offer.dart';
 import '../models/list_item.dart';
 import '../models/macro_list.dart';
 import '../services/active_item_count.dart';
@@ -350,7 +351,7 @@ class CombinedListProvider extends ChangeNotifier {
     _checkoffClock = null;
   }
 
-  void addItem({
+  String? addItem({
     required String listId,
     required String title,
     List<String> tags = const [],
@@ -366,7 +367,7 @@ class CombinedListProvider extends ChangeNotifier {
     Map<String, String> dictionary = const {},
   }) {
     final typeId = _typeId;
-    if (typeId == null || AuthService.currentUserId == null) return;
+    if (typeId == null || AuthService.currentUserId == null) return null;
 
     final shopping = typeId == shoppingTypeId;
     final resolved = resolveShoppingInput(
@@ -405,7 +406,7 @@ class CombinedListProvider extends ChangeNotifier {
     final item = plan.item;
     if (plan.kind == ItemReuseKind.flash) {
       _flash(listId, item.id);
-      return;
+      return null;
     }
     if (plan.kind == ItemReuseKind.reactivate) {
       _replace(listId, item);
@@ -417,7 +418,7 @@ class CombinedListProvider extends ChangeNotifier {
         'completionLog': <Map<String, dynamic>>[],
       });
       _flash(listId, item.id);
-      return;
+      return null;
     }
 
     _replace(listId, item);
@@ -448,6 +449,48 @@ class CombinedListProvider extends ChangeNotifier {
       _byList[listId]?.removeWhere((row) => row.id == item.id);
       ActiveItemCount.adjust(listId, -ListCountChange.created.active, totalDelta: -ListCountChange.created.total);
       notifyListeners();
+    });
+    return item.id;
+  }
+
+  /// Moves [offer] onto the item as its store, using the name the shopper confirmed.
+  void acceptStoreOffer({
+    required String listId,
+    required String itemId,
+    required StoreOffer offer,
+    required String storeName,
+  }) {
+    final current = _byList[listId];
+    if (current == null) return;
+    final index = current.indexWhere((item) => item.id == itemId);
+    if (index == -1) return;
+    final item = current[index];
+    final applied = applyStoreOffer(
+      title: item.title,
+      tags: item.attributeRows,
+      offer: offer,
+      confirmedName: storeName,
+    );
+    var typeOrder = item.typeOrder;
+    if (item.type != applied.store) {
+      var maxType = 0.0;
+      for (final row in current) {
+        if (row.type == applied.store && row.typeOrder > maxType) maxType = row.typeOrder;
+      }
+      typeOrder = maxType + 100.0;
+    }
+    current[index] = item.copyWith(
+      title: applied.title,
+      attributeRows: applied.tags,
+      type: applied.store,
+      typeOrder: typeOrder,
+    );
+    notifyListeners();
+    _update(listId, itemId, {
+      'title': applied.title,
+      'attributeRows': applied.tags,
+      'type': applied.store,
+      'typeOrder': typeOrder,
     });
   }
 
