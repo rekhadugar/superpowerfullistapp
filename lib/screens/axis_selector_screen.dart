@@ -27,19 +27,55 @@ class AxisSelectorScreen extends StatefulWidget {
   State<AxisSelectorScreen> createState() => _AxisSelectorScreenState();
 }
 
-class _AxisSelectorScreenState extends State<AxisSelectorScreen> {
+class _AxisSelectorScreenState extends State<AxisSelectorScreen> with WidgetsBindingObserver {
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
+  bool _searching = false;
+  bool _keyboardWasOpen = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _searchController.addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _searchController.dispose();
+    _searchFocus.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeMetrics() {
+    super.didChangeMetrics();
+    final bottomInset = WidgetsBinding.instance.platformDispatcher.views.first.viewInsets.bottom;
+    if (bottomInset > 0) {
+      _keyboardWasOpen = true;
+    } else if (bottomInset == 0 && _searching && _keyboardWasOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _searching) _closeSearch();
+      });
+    }
+  }
+
+  void _startSearch() {
+    setState(() {
+      _searching = true;
+      _keyboardWasOpen = false;
+    });
+    _searchFocus.requestFocus();
+  }
+
+  void _closeSearch() {
+    setState(() {
+      _searching = false;
+      _keyboardWasOpen = false;
+      _searchController.clear();
+    });
+    _searchFocus.unfocus();
   }
 
   void _choose(String value) {
@@ -55,6 +91,8 @@ class _AxisSelectorScreenState extends State<AxisSelectorScreen> {
     final settings = context.watch<SettingsProvider>();
     final appType = settings.getTypeById(widget.typeId);
     final axisName = widget.isAxis1 ? appType.axis1Label : appType.axis2Label;
+    final title = 'Search or Add $axisName';
+    final geometry = FluidGeometry(MediaQuery.textScalerOf(context).scale(1));
     final ordered = EditChoiceEngine.axisRow(
       previous: widget.choices,
       available: widget.choices,
@@ -70,27 +108,60 @@ class _AxisSelectorScreenState extends State<AxisSelectorScreen> {
       decoration: BoxDecoration(gradient: AppSurfaces.canvas(theme.brightness)),
       child: Scaffold(
       backgroundColor: Colors.transparent,
-      appBar: PageTitleBar(title: axisName),
+      appBar: PageTitleBar(
+        title: title,
+        leading: _searching ? const SizedBox.shrink() : null,
+        titleChild: _searching
+            ? TextField(
+                controller: _searchController,
+                focusNode: _searchFocus,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => FocusScope.of(context).unfocus(),
+                textAlignVertical: TextAlignVertical.center,
+                style: theme.textTheme.titleMedium,
+                decoration: InputDecoration(
+                  border: InputBorder.none,
+                  isDense: true,
+                  hintText: title,
+                  hintStyle: theme.textTheme.titleMedium?.copyWith(color: theme.hintColor),
+                  contentPadding: EdgeInsets.only(left: geometry.horizontalPadding),
+                ),
+              )
+            : GestureDetector(
+                onTap: _startSearch,
+                behavior: HitTestBehavior.opaque,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: geometry.horizontalPadding),
+                  child: Center(
+                    child: Text(
+                      title,
+                      style: theme.textTheme.titleLarge,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+              ),
+      ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppConstants.horizontalPadding,
-              8,
-              AppConstants.horizontalPadding,
-              AppConstants.headerBottomPadding,
-            ),
-            child: _SearchField(
-              controller: _searchController,
-              hint: 'Search $axisName',
-            ),
-          ),
           Expanded(
-            child: ListView(
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (notification) {
+                if (notification is ScrollUpdateNotification &&
+                    notification.dragDetails != null &&
+                    _searching) {
+                  _closeSearch();
+                }
+                return false;
+              },
+              child: ListView(
               physics: const BouncingScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(
                 AppConstants.horizontalPadding,
-                0,
+                8,
                 AppConstants.horizontalPadding,
                 24,
               ),
@@ -109,6 +180,7 @@ class _AxisSelectorScreenState extends State<AxisSelectorScreen> {
                   ),
               ],
             ),
+            ),
           ),
         ],
       ),
@@ -121,50 +193,6 @@ class _AxisSelectorScreenState extends State<AxisSelectorScreen> {
     return StoreBrands.match(label)?.primary ??
         theme.textTheme.titleMedium?.color ??
         theme.colorScheme.onSurface;
-  }
-}
-
-class _SearchField extends StatelessWidget {
-  final TextEditingController controller;
-  final String hint;
-
-  const _SearchField({
-    required this.controller,
-    required this.hint,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      height: AppConstants.editFieldHeight,
-      padding: const EdgeInsets.symmetric(horizontal: AppConstants.editFieldHorizontalPadding),
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(AppConstants.surfaceRadius),
-        boxShadow: AppSurfaces.card(theme.brightness),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.search, color: theme.hintColor, size: AppConstants.checkSlotWidth),
-          const SizedBox(width: AppConstants.checkTitleGap),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              style: theme.textTheme.titleMedium,
-              textInputAction: TextInputAction.done,
-              decoration: InputDecoration(
-                hintText: hint,
-                hintStyle: theme.textTheme.titleMedium?.copyWith(color: theme.hintColor.withValues(alpha: 0.5)),
-                border: InputBorder.none,
-                isDense: true,
-              ),
-              onSubmitted: (_) => FocusScope.of(context).unfocus(),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 
