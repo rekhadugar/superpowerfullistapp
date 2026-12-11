@@ -9,6 +9,7 @@ import '../engine/combined_list.dart';
 import '../engine/reorder_engine.dart';
 import '../models/macro_list.dart';
 import '../services/account_deletion_service.dart';
+import '../services/list_write_report.dart';
 import '../services/auth_service.dart';
 
 class MacroListProvider extends ChangeNotifier {
@@ -148,10 +149,10 @@ class MacroListProvider extends ChangeNotifier {
       editorProfiles: {uid: displayName}, // NEW: Initialize the profile map
     );
 
-    await FirebaseFirestore.instance
+    await trackListWrite(FirebaseFirestore.instance
         .collection('lists')
         .doc(newList.id)
-        .set(newList.toMap());
+        .set(newList.toMap()));
     return newList.id;
   }
 
@@ -160,11 +161,11 @@ class MacroListProvider extends ChangeNotifier {
     if (uid == null) return;
 
     // FIXED: Remove the user from the editors array AND wipe their profile from the cache map
-    await FirebaseFirestore.instance.collection('lists').doc(id).update({
+    await trackListWrite(FirebaseFirestore.instance.collection('lists').doc(id).update({
       'editors': FieldValue.arrayRemove([uid]),
       'editorProfiles.$uid': FieldValue.delete(),
       'updatedAt': DateTime.now().toIso8601String(),
-    });
+    }));
 
     if (_activeListId == id) {
       _activeListId = _lists.where((l) => l.id != id).isNotEmpty ? _lists.where((l) => l.id != id).first.id : null;
@@ -182,23 +183,23 @@ class MacroListProvider extends ChangeNotifier {
     final uid = AuthService.currentUserId;
     if (uid == null || newOwnerId == uid) return;
 
-    await FirebaseFirestore.instance.collection('lists').doc(id).update({
+    await trackListWrite(FirebaseFirestore.instance.collection('lists').doc(id).update({
       'ownerId': newOwnerId,
       'updatedAt': DateTime.now().toIso8601String(),
-    });
+    }));
   }
 
   Future<void> updateList(String id, String newName) async {
     final uid = AuthService.currentUserId;
     if (uid == null) return;
 
-    await FirebaseFirestore.instance
+    await trackListWrite(FirebaseFirestore.instance
         .collection('lists')
         .doc(id)
         .update({
       'name': newName.trim(),
       'updatedAt': DateTime.now().toIso8601String(),
-    });
+    }));
   }
 
   Future<void> deleteList(String id) async {
@@ -221,7 +222,7 @@ class MacroListProvider extends ChangeNotifier {
     await AccountDeletionService.deleteQuery(
       FirebaseFirestore.instance.collection('lists').doc(id).collection('items'),
     );
-    await FirebaseFirestore.instance.collection('lists').doc(id).delete();
+    await trackListWrite(FirebaseFirestore.instance.collection('lists').doc(id).delete());
 
     if (_activeListId == id) {
       _activeListId = _lists.where((l) => l.id != id).isNotEmpty ? _lists.where((l) => l.id != id).first.id : null;
@@ -264,7 +265,7 @@ class MacroListProvider extends ChangeNotifier {
 
     _lists = updated;
     notifyListeners();
-    if (writes > 0) await batch.commit();
+    if (writes > 0) await trackListWrite(batch.commit());
   }
 
   Future<void> deleteAllListsOfType(String typeId) async {
@@ -285,7 +286,7 @@ class MacroListProvider extends ChangeNotifier {
         batch.delete(doc.reference);
       }
     }
-    await batch.commit();
+    await trackListWrite(batch.commit());
 
     if (listsToDelete.any((l) => l.id == _activeListId)) {
       final remaining = _lists.where((l) => l.typeId != typeId).toList();

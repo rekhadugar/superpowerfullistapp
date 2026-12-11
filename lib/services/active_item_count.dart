@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'auth_service.dart';
+import 'list_write_report.dart';
 
 /// Keeps a list's active-item counter in step with adds, checks, and deletes.
 class ActiveItemCount {
@@ -12,10 +13,10 @@ class ActiveItemCount {
     if (delta != 0) data['activeItemCount'] = FieldValue.increment(delta);
     if (totalDelta != 0) data['totalItemCount'] = FieldValue.increment(totalDelta);
 
-    FirebaseFirestore.instance
+    trackListWrite(FirebaseFirestore.instance
         .collection('lists')
         .doc(listId)
-        .set(data, SetOptions(merge: true));
+        .set(data, SetOptions(merge: true)));
   }
 
   /// Fills a count that has never been stored. A later item change uses [adjust].
@@ -32,6 +33,6 @@ class ActiveItemCount {
     if (storedTotal < 0) data['totalItemCount'] = total;
     if (data.isEmpty) return;
 
-    FirebaseFirestore.instance.collection('lists').doc(listId).set(data, SetOptions(merge: true));
+    trackListWrite(FirebaseFirestore.instance.collection('lists').doc(listId).set(data, SetOptions(merge: true)));
   }
 }

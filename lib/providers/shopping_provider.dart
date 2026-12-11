@@ -9,6 +9,7 @@ import '../models/list_item.dart';
 import '../models/macro_list.dart';
 import '../services/active_item_count.dart';
 import '../services/auth_service.dart';
+import '../services/list_write_report.dart';
 import 'list_provider.dart';
 
 /// One shopping trip. It owns the merged items and writes each change back to
@@ -140,12 +141,12 @@ class ShoppingProvider extends ChangeNotifier {
     if (listId == null) return;
     if (AuthService.currentUserId == null) return;
 
-    await FirebaseFirestore.instance
+    await trackListWrite(FirebaseFirestore.instance
         .collection('lists')
         .doc(listId)
         .collection('items')
         .doc(itemId)
-        .update(updatedItem.toMap());
+        .update(updatedItem.toMap()));
 
     _lists.syncOpenListItem(listId, updatedItem);
   }

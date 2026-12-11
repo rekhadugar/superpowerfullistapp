@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'list_write_report.dart';
+
 /// Deletes the signed-in person's private Firestore data.
 /// Shared lists are not touched here. The caller leaves or deletes those first.
 class AccountDeletionService {
@@ -36,7 +38,7 @@ class AccountDeletionService {
       for (final ref in refs.sublist(start, end)) {
         batch.delete(ref);
       }
-      await batch.commit();
+      await trackListWrite(batch.commit());
     }
   }
 }

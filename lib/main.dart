@@ -12,6 +12,7 @@ import 'providers/combined_list_provider.dart';
 import 'providers/list_provider.dart';
 import 'providers/shopping_provider.dart';
 import 'providers/theme_provider.dart';
+import 'services/list_write_report.dart';
 
 // Firebase Foundation Imports
 import 'package:firebase_core/firebase_core.dart';
@@ -57,6 +58,7 @@ void main() async {
           update: (_, lists, shopping) => shopping!..attach(lists),
         ),
         ChangeNotifierProvider(create: (_) => SettingsProvider()),
+        ChangeNotifierProvider<WriteStatus>.value(value: WriteStatus.instance),
       ],
       child: const ListicleApp(),
     ),

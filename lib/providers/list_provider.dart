@@ -17,6 +17,7 @@ import '../engine/item_reuse.dart';
 import '../engine/item_variant.dart';
 import '../engine/pending_items.dart';
 import '../engine/quick_add_merge.dart';
+import '../services/list_write_report.dart';
 import '../engine/reorder_engine.dart';
 import '../engine/shopping_resolution.dart';
 import '../engine/sort_mode_engine.dart';
@@ -336,7 +337,7 @@ class ListProvider extends ChangeNotifier {
       }
     }
 
-    if (changed) batch.commit();
+    if (changed) trackListWrite(batch.commit());
     clearSelection();
   }
 
@@ -382,7 +383,7 @@ class ListProvider extends ChangeNotifier {
         'globalCustomOrder': update.globalCustomOrder,
       });
     }
-    batch.commit();
+    trackListWrite(batch.commit());
   }
 
   void _persistOrderRepairs(List<ListItem> before, List<ListItem> after) {
@@ -406,7 +407,7 @@ class ListProvider extends ChangeNotifier {
       });
       writes++;
     }
-    if (writes > 0) batch.commit();
+    if (writes > 0) trackListWrite(batch.commit());
   }
 
   /// Copies the open list type's section order into the display builder.
@@ -606,7 +607,7 @@ class ListProvider extends ChangeNotifier {
     final createdSource = resolved.categorizationSource;
     final createdTypeId = listTypeId;
     final createdListId = _currentListId!;
-    listRef.doc(newItem.id).set(newItem.toMap()).then((_) {
+    trackListWrite(listRef.doc(newItem.id).set(newItem.toMap())).then((_) {
       _requestCloudIfMiss(
         listId: createdListId,
         itemId: createdId,
@@ -721,12 +722,12 @@ class ListProvider extends ChangeNotifier {
       ActiveItemCount.adjust(_currentListId!, change.active, totalDelta: change.total);
 
       // FIXED: Synced with the shared collection path
-      FirebaseFirestore.instance
+      trackListWrite(FirebaseFirestore.instance
           .collection('lists')
           .doc(_currentListId)
           .collection('items')
           .doc(id)
-          .update({'isDeleted': true});
+          .update({'isDeleted': true}));
     }
     return id;
   }
@@ -807,7 +808,7 @@ class ListProvider extends ChangeNotifier {
           'unit': newUnit,
         });
         batch.update(listRef.doc(id), {'isDeleted': true});
-        batch.commit();
+        trackListWrite(batch.commit());
         triggerSequentialFlash(existingItem.id);
         return;
       }
@@ -840,7 +841,7 @@ class ListProvider extends ChangeNotifier {
       final editedTitle = newTitle;
       final editedSource = resolved.categorizationSource;
       final editedTypeId = listTypeId;
-      listRef.doc(id).update({
+      trackListWrite(listRef.doc(id).update({
         'title': newTitle,
         'attributeRows': newAttributes,
         'type': safeType,
@@ -853,7 +854,7 @@ class ListProvider extends ChangeNotifier {
         'isCompleted': false,
         'completedAt': null,
         'completionLog': <Map<String, dynamic>>[],
-      }).then((_) {
+      })).then((_) {
         _requestCloudIfMiss(
           listId: editedListId,
           itemId: id,
@@ -1048,12 +1049,12 @@ class ListProvider extends ChangeNotifier {
 
   void _writeHistory(ListItem item) {
     if (_currentListId == null) return;
-    FirebaseFirestore.instance
+    trackListWrite(FirebaseFirestore.instance
         .collection('lists')
         .doc(_currentListId)
         .collection('items')
         .doc(item.id)
-        .update(_historyFields(item))
+        .update(_historyFields(item)))
         .catchError((Object error) {
       debugPrint('item history update failed: $error');
     });
@@ -1068,7 +1069,7 @@ class ListProvider extends ChangeNotifier {
         'completionLog': item.completionLog.map((event) => event.toMap()).toList(),
       });
     }
-    batch.commit();
+    trackListWrite(batch.commit());
   }
 
   void _flashItem(String itemId) {
@@ -1263,7 +1264,7 @@ class ListProvider extends ChangeNotifier {
     }
 
     ActiveItemCount.adjust(_currentListId!, removed.active, totalDelta: removed.total);
-    batch.commit();
+    trackListWrite(batch.commit());
     clearSelection();
     _buildDisplayList();
     _buildCheckedDisplayList();
@@ -1295,7 +1296,7 @@ class ListProvider extends ChangeNotifier {
     }
     if (restored.active != 0 || restored.total != 0) {
       ActiveItemCount.adjust(_currentListId!, restored.active, totalDelta: restored.total);
-      batch.commit();
+      trackListWrite(batch.commit());
       _buildDisplayList();
       _buildCheckedDisplayList();
       notifyListeners();
@@ -1331,7 +1332,7 @@ class ListProvider extends ChangeNotifier {
     ActiveItemCount.adjust(_currentListId!, -moved.active, totalDelta: -moved.total);
     ActiveItemCount.adjust(targetListId, moved.active, totalDelta: moved.total);
 
-    await batch.commit();
+    await trackListWrite(batch.commit());
     clearSelection();
     notifyListeners();
   }
@@ -1366,7 +1367,7 @@ class ListProvider extends ChangeNotifier {
 
     ActiveItemCount.adjust(targetListId, copied.active, totalDelta: copied.total);
 
-    await batch.commit();
+    await trackListWrite(batch.commit());
     clearSelection();
     notifyListeners();
   }
@@ -1401,7 +1402,7 @@ class ListProvider extends ChangeNotifier {
       ActiveItemCount.adjust(_currentListId!, copied.active, totalDelta: copied.total);
 
       _items.addAll(newItems);
-      batch.commit();
+      trackListWrite(batch.commit());
       clearSelection();
       _buildDisplayList();
       _buildCheckedDisplayList();
@@ -1436,7 +1437,7 @@ class ListProvider extends ChangeNotifier {
     }
     if (changed) {
       ActiveItemCount.adjust(_currentListId!, removed.active, totalDelta: removed.total);
-      batch.commit();
+      trackListWrite(batch.commit());
       _buildDisplayList();
       _buildCheckedDisplayList();
       notifyListeners();
@@ -1453,12 +1454,12 @@ class ListProvider extends ChangeNotifier {
       final newQuantity = (_items[index].quantity + delta).clamp(0, 99).toDouble();
       if (_items[index].quantity != newQuantity) {
         // FIXED: Synced with the shared collection path
-        FirebaseFirestore.instance
+        trackListWrite(FirebaseFirestore.instance
             .collection('lists')
             .doc(_currentListId)
             .collection('items')
             .doc(id)
-            .update({'quantity': newQuantity});
+            .update({'quantity': newQuantity}));
       }
     }
   }

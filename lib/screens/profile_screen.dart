@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../engine/account_deletion.dart';
 import '../engine/appearance.dart';
+import '../engine/write_status.dart';
 import '../models/macro_list.dart';
 import '../providers/macro_list_provider.dart';
 import '../services/account_deletion_service.dart';
@@ -13,6 +14,7 @@ import '../widgets/section_header.dart';
 import '../widgets/slide_page_route.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/auth_service.dart';
+import '../services/list_write_report.dart';
 import 'package:provider/provider.dart';
 import '../providers/list_provider.dart';
 import '../providers/theme_provider.dart';
@@ -397,7 +399,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ],
               const Divider(height: 1, indent: 56),
-              _buildActionTile(theme, icon: Icons.cloud_sync_outlined, title: 'Cloud Sync', onTap: () => _showComingSoon('Cloud Sync')),
+              _buildInfoTile(
+                theme,
+                icon: Icons.cloud_sync_outlined,
+                title: 'Sync',
+                subtitle: writeStatusLabel(context.watch<WriteStatus>().outcome),
+              ),
               const Divider(height: 1, indent: 56),
               _buildActionTile(theme, icon: Icons.download_outlined, title: 'Export Data', onTap: () => _showComingSoon('Data Export')),
               const Divider(height: 1, indent: 56),

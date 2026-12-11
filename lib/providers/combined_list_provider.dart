@@ -21,6 +21,7 @@ import '../services/active_item_count.dart';
 import '../services/auth_service.dart';
 import '../services/category_override_store.dart';
 import '../services/cloud_categorization_service.dart';
+import '../services/list_write_report.dart';
 
 /// Items from every list of one type. A check-off writes back to the item's list.
 class CombinedListProvider extends ChangeNotifier {
@@ -153,7 +154,7 @@ class CombinedListProvider extends ChangeNotifier {
     notifyListeners();
 
     ActiveItemCount.adjust(row.listId, next.isCompleted ? -1 : 1);
-    FirebaseFirestore.instance
+    trackListWrite(FirebaseFirestore.instance
         .collection('lists')
         .doc(row.listId)
         .collection('items')
@@ -163,7 +164,7 @@ class CombinedListProvider extends ChangeNotifier {
       'isDeleted': next.isDeleted,
       'completedAt': next.completedAt?.toIso8601String(),
       'completionLog': next.completionLog.map((event) => event.toMap()).toList(),
-    }).catchError((Object error) {
+    })).catchError((Object error) {
       debugPrint('Combined check-off failed: $error');
     });
   }
@@ -424,12 +425,12 @@ class CombinedListProvider extends ChangeNotifier {
     ActiveItemCount.adjust(listId, ListCountChange.created.active, totalDelta: ListCountChange.created.total);
     _flash(listId, item.id);
 
-    FirebaseFirestore.instance
+    trackListWrite(FirebaseFirestore.instance
         .collection('lists')
         .doc(listId)
         .collection('items')
         .doc(item.id)
-        .set(item.toMap())
+        .set(item.toMap()))
         .then((_) {
       if (!shopping || resolved.categorizationSource != 'fallback_miss') return;
       CloudCategorizationService.instance.applyIfStillMiss(
@@ -487,12 +488,12 @@ class CombinedListProvider extends ChangeNotifier {
   }
 
   void _update(String listId, String itemId, Map<String, dynamic> fields) {
-    FirebaseFirestore.instance
+    trackListWrite(FirebaseFirestore.instance
         .collection('lists')
         .doc(listId)
         .collection('items')
         .doc(itemId)
-        .update(fields)
+        .update(fields))
         .catchError((Object error) {
       debugPrint('Combined item update failed: $error');
     });
