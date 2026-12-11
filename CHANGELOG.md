@@ -4,6 +4,7 @@
 
 ### Added
 
+- Every text role is one size larger. Screen titles are 20, row titles 18, body text 16, and captions 14. A wrapped item name uses that taller line.
 - Sync on Profile shows whether the last list save succeeded. A save that is still sending says Saving. One that landed says Saved. One that did not says Not saved. The row follows the writes lists already send.
 - Quick add uses a saved unit and list when the typed name leaves them out. Shopping starts at pieces and the last shopping list. A unit written in the name, such as pounds, is kept. Profile sets both, on this device.
 - Each list type has a starting sort. Default sort on Profile sets it. A new list copies that sort, and changing the default later leaves lists that already exist as they are. Changing sort on an open list saves only that list, on this device. A list that has never chosen a sort stays grouped by its second axis, such as Categories on a shopping list.

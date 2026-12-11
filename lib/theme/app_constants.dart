@@ -6,7 +6,7 @@ class AppConstants {
   static const double listTitleBarHeight = 44.0;
   static const double listTitleBarRadius = 2.0;
   static const double attributeRowHeight = 25.0; // Increased to 25px for visual breathing room
-  static const double nameWrapHeightStep = 20.0;
+  static const double nameWrapHeightStep = 22.5;
   static const double topBarHeight = 76.0;
 
   // Padding & Margins
@@ -25,9 +25,9 @@ class AppConstants {
   static const double attributeIconSize = 14.0;
 
   // --- Sticky Header Constants ---
-  static const double screenTitleFontSize = 18.0;
-  static const double bodyFontSize = 14.0;
-  static const double captionFontSize = 12.0;
+  static const double screenTitleFontSize = 20.0;
+  static const double bodyFontSize = 16.0;
+  static const double captionFontSize = 14.0;
   static const double headerFontSize = titleFontSize;
   static const double headerBottomPadding = 8.0;
   // Aisle headings sit near the left edge of the row.
@@ -40,7 +40,7 @@ class AppConstants {
   static const double nameRowVerticalPadding = 12.0;
   static const double borderWidth = 1.0;
   static const int maxTitleLines = 6;
-  static const double titleFontSize = 16.0;
+  static const double titleFontSize = 18.0;
   static const double titleLineHeight = 1.25;
 
   // --- Badge Layout ---
