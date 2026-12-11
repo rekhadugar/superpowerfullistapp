@@ -1,5 +1,6 @@
 import 'dictionary_key.dart';
 import 'quantity_format.dart';
+import 'store_brands.dart';
 import 'store_match.dart';
 
 class ParsedShoppingInput {
@@ -654,6 +655,26 @@ class _TextWord {
   final int end;
 
   const _TextWord(this.text, this.start, this.end);
+}
+
+/// Stores a shopping name may name.
+///
+/// The list's saved stores are always included. Chains from the grocery
+/// catalog are included too. Until the dictionary is loaded, a catalog chain
+/// is included only when the name cues it with `from`, `at`, or `only`.
+List<String> shoppingKnownStores({
+  required String text,
+  required List<String> configured,
+  required Set<String> dictionaryKeys,
+}) {
+  if (dictionaryKeys.isNotEmpty) return StoreBrands.merge(configured);
+  final seen = configured.map(StoreBrands.normalize).toSet();
+  final next = List<String>.from(configured);
+  for (final hit in findStoreHits(text, StoreBrands.names)) {
+    if (!_hasStoreCue(text, hit)) continue;
+    if (seen.add(StoreBrands.normalize(hit.configuredName))) next.add(hit.configuredName);
+  }
+  return next;
 }
 
 /// Longest safe store in [text]. A dictionary phrase such as `apple juice`

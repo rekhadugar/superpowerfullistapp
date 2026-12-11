@@ -2,6 +2,7 @@ import '../models/list_item.dart';
 import 'canonical_aisles.dart';
 import 'dictionary_key.dart';
 import 'item_parser.dart';
+import 'store_brands.dart';
 import 'store_match.dart';
 
 class CloudCategoryResult {
@@ -50,7 +51,7 @@ ListItem applyCloudResult(
   final promoted = _promoteStoreTag(
     _mergeTags(item.attributeRows, _tagsOutsideTitle(result.extractedTags, nextTitle)),
     item.type,
-    knownStores,
+    StoreBrands.merge(knownStores),
     dictionaryKeys,
   );
   return item.copyWith(

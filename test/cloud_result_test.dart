@@ -155,6 +155,22 @@ void main() {
     expect(phrase.attributeRows, ['cold pressed']);
   });
 
+  test('a cloud tag that names a catalog chain becomes the store', () {
+    final updated = applyCloudResult(
+      item(tags: const ['gift']),
+      const CloudCategoryResult(
+        applied: true,
+        dictionaryKey: '2% milk',
+        category: 'Dairy & Eggs',
+        cleanTitle: '2% Milk',
+        extractedTags: ['Aldi'],
+      ),
+      knownStores: const ['Costco'],
+    );
+    expect(updated.type, 'Aldi');
+    expect(updated.attributeRows, ['gift']);
+  });
+
   test('a cloud tag that repeats the product name is dropped', () {
     final updated = applyCloudResult(
       item(

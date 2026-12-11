@@ -203,6 +203,18 @@ void main() {
     final yogurt = yogurts.first;
     expect(yogurt.title, 'Yogurt');
     expect(yogurt.store, 'Costco');
+
+    final aldi = buildQuickAddSuggestions(
+      rawQuery: '2% Milk from Aldi',
+      personal: const [],
+      dictionary: const {'2% milk': 'Dairy & Eggs'},
+      overrides: const {},
+      knownStores: const ['Costco'],
+      shoppingList: true,
+    );
+    expect(aldi.single.title, '2% Milk');
+    expect(aldi.single.store, 'Aldi');
+    expect(aldi.single.tags, isEmpty);
     final savedYogurt = resolveShoppingInput(
       rawTitle: yogurt.title,
       tags: yogurt.tags,

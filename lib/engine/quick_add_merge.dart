@@ -137,10 +137,17 @@ List<QuickAddSuggestion> buildQuickAddSuggestions({
   required bool shoppingList,
   int limit = SuggestionRanker.correctionLimit,
 }) {
+  final dictionaryKeys = shoppingList ? dictionary.keys.toSet() : const <String>{};
   final parsed = parseShoppingInput(
     rawQuery,
-    knownStores: knownStores,
-    dictionaryKeys: shoppingList ? dictionary.keys.toSet() : const {},
+    knownStores: shoppingList
+        ? shoppingKnownStores(
+            text: rawQuery,
+            configured: knownStores,
+            dictionaryKeys: dictionaryKeys,
+          )
+        : knownStores,
+    dictionaryKeys: dictionaryKeys,
   );
   final itemQuery = parsed.title.trim();
   if (itemQuery.length < SuggestionRanker.minLengthForCorrection) return const <QuickAddSuggestion>[];

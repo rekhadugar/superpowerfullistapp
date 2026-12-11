@@ -163,6 +163,13 @@ Status values: `open`, `fixed`, `verified`.
 - Fix: The items are deleted while the list still exists. The list document is deleted after that.
 - Verification: The order is in `MacroListProvider.deleteList`. It was not run against a live list in this step. Status: `fixed`.
 
+## BT-024 A catalog store in the name was saved as a tag
+
+- Symptom: `2% Milk from Aldi` saved as `2% Milk` with Aldi in the tags and the store left at Any.
+- Root cause: Quick add only treated a store saved on the list as a store. Aldi is in the grocery catalog, not in the default list stores, so the words after `from` were filed as a tag.
+- Fix: Shopping parse includes the catalog with the list's stores. `shoppingKnownStores` does that. Before the dictionary has loaded, a catalog chain is used only when the name says `from`, `at`, or `only`. A spelling already saved on the list is kept. A cloud tag that is only a catalog chain becomes the store.
+- Verification: `test/shopping_parser_test.dart`, `test/quick_add_merge_test.dart`, and `test/cloud_result_test.dart`. Not typed on a phone. Status: `fixed`.
+
 ## BT-023 A swipe down saved an edit the shopper had not confirmed
 
 - Symptom: Tapping the selected store, then swiping the edit sheet down, wrote that change onto the item.

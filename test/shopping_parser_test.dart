@@ -376,6 +376,56 @@ void main() {
     expect(cuedInside.store, 'Sprouts');
   });
 
+  test('a catalog chain is the store when the list has not saved it', () {
+    final aldi = resolve('2% Milk from Aldi');
+    expect(aldi.title, '2% Milk');
+    expect(aldi.store, 'Aldi');
+    expect(aldi.tags, isEmpty);
+    expect(aldi.category, 'Dairy & Eggs');
+
+    final leading = resolve('Aldi 2% Milk');
+    expect(leading.title, '2% Milk');
+    expect(leading.store, 'Aldi');
+    expect(leading.tags, isEmpty);
+
+    final beforeDictionary = resolve(
+      'Brussels sprouts',
+      knownStores: const ['Any', 'Costco'],
+      dictionary: const {},
+    );
+    expect(beforeDictionary.title, 'Brussels sprouts');
+    expect(beforeDictionary.store, 'Any');
+
+    final cuedBeforeDictionary = resolve('Milk from Aldi', dictionary: const {});
+    expect(cuedBeforeDictionary.title, 'Milk');
+    expect(cuedBeforeDictionary.store, 'Aldi');
+    expect(cuedBeforeDictionary.tags, isEmpty);
+
+    final savedSpelling = resolve(
+      '2% Milk from Aldi',
+      knownStores: const ['Any', 'ALDI'],
+    );
+    expect(savedSpelling.store, 'ALDI');
+    expect(savedSpelling.tags, isEmpty);
+
+    final sproutsOnlyInCatalog = resolve(
+      'Brussels sprouts',
+      knownStores: const ['Any', 'Costco'],
+      dictionary: const {'sprout': 'Produce', 'brussel sprout': 'Produce'},
+    );
+    expect(sproutsOnlyInCatalog.title, 'Brussels sprouts');
+    expect(sproutsOnlyInCatalog.store, 'Any');
+
+    final fromCatalog = resolve(
+      'Milk from Sprouts',
+      knownStores: const ['Any', 'Costco'],
+      dictionary: const {'sprout': 'Produce', 'milk': 'Dairy & Eggs'},
+    );
+    expect(fromCatalog.title, 'Milk');
+    expect(fromCatalog.store, 'Sprouts');
+    expect(fromCatalog.tags, isEmpty);
+  });
+
   test('gibberish skips the dictionary and uses the fallback aisle', () {
     final smash = resolve('asdfghjkl', dictionary: const {'asdfghjkl': 'Produce'});
     expect(smash.category, 'Pantry & Dry Goods');

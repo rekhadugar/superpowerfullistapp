@@ -106,10 +106,15 @@ ShoppingResolution resolveShoppingInput({
     );
   }
 
+  final dictionaryKeys = dictionary.keys.toSet();
   final parsed = parseShoppingInput(
     rawTitle,
-    knownStores: knownStores,
-    dictionaryKeys: dictionary.keys.toSet(),
+    knownStores: shoppingKnownStores(
+      text: rawTitle,
+      configured: knownStores,
+      dictionaryKeys: dictionaryKeys,
+    ),
+    dictionaryKeys: dictionaryKeys,
   );
   final title = parsed.title.trim().isEmpty ? rawTitle.trim() : parsed.title.trim();
   final resolvedQuantity = parsed.quantity ?? quantity;
