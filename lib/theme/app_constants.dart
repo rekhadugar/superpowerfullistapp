@@ -5,12 +5,14 @@ class AppConstants {
   // The list title bar is shorter than a row. Both the name and the add field use it.
   static const double listTitleBarHeight = 44.0;
   static const double listTitleBarRadius = 2.0;
-  static const double attributeRowHeight = 25.0; // Increased to 25px for visual breathing room
+  static const double attributeRowHeight =
+      25.0; // Increased to 25px for visual breathing room
   static const double nameWrapHeightStep = 22.5;
   static const double topBarHeight = 76.0;
 
   // Padding & Margins
-  static const double cardMargin = 0.0; // Must remain 0px to preserve O(1) scroll math
+  static const double cardMargin =
+      0.0; // Must remain 0px to preserve O(1) scroll math
   static const double horizontalPadding = 16.0;
 
   // Internal Card Geometry
@@ -57,8 +59,10 @@ class AppConstants {
 
   // --- Viewport Clearance ---
   static const double listTopPadding = 0.0;
-  static const double listBottomClearance = 100.0; // Standard clearance for bottom nav
-  static const double batchModeBottomClearance = 300.0; // Extended clearance when batch menu is open
+  static const double listBottomClearance =
+      100.0; // Standard clearance for bottom nav
+  static const double batchModeBottomClearance =
+      300.0; // Extended clearance when batch menu is open
   static const double snackbarBottomMargin = 16.0;
   static const double actionToastHeight = baseCardHeight * 1.5;
   static const double actionToastHorizontalPadding = horizontalPadding;
@@ -85,6 +89,9 @@ class AppConstants {
   static const double editFieldRadius = 12.0;
   // Selection cards float. Edit fields keep the tighter radius above.
   static const double surfaceRadius = 18.0;
+  // Quick add suggestions. Shorter than a list row. The name stays the row title and the pills stay captions.
+  static const double suggestionRowVerticalPadding = 4.0;
+  static const double suggestionAddIconPadding = 2.0;
   // The bottom bar floats above the screen edge. Its three actions stay the same.
   static const double navBarHeight = 64.0;
   static const double navBarRadius = 22.0;
@@ -95,9 +102,11 @@ class AppConstants {
 
 class AppPhysics {
   // 1. Core Layout & Thresholds (TWEAK THESE)
-  static const double menuWidth = 0.45;              // How far the menu opens initially
-  static const double swipeExecuteThreshold = 0.60;  // Distance required to trigger left-swipe Delete
-  static const double checkoutThreshold = 0.45;      // Distance required to trigger right-swipe Checkout
+  static const double menuWidth = 0.45; // How far the menu opens initially
+  static const double swipeExecuteThreshold =
+      0.60; // Distance required to trigger left-swipe Delete
+  static const double checkoutThreshold =
+      0.45; // Distance required to trigger right-swipe Checkout
   // A reverse swipe closes when more than this share of the open color is showing.
   static const double reverseCloseFraction = 0.20;
   // The right side is edit and delete together. 15% of that combined strip closes instead of checking off.
@@ -105,12 +114,14 @@ class AppPhysics {
   // The close then shows this share of the other side before snapping shut.
   static const double reversePeekFraction = 0.15;
 
-  static const double deleteSlotRatio = 0.30;        // Initial size of the Red box
-  static const double editSlotRatio = 0.70;          // Initial size of the Blue box
+  static const double deleteSlotRatio = 0.30; // Initial size of the Red box
+  static const double editSlotRatio = 0.70; // Initial size of the Blue box
 
   // 2. Friction & Resistance (TWEAK THESE)
-  static const double frictionYield = 0.50;          // Rubber-banding when dragged past thresholds (1.0 = slippery, 0.1 = stiff)
-  static const double momentumMultiplier = 0.06;     // Translates flick velocity into projected distance
+  static const double frictionYield =
+      0.50; // Rubber-banding when dragged past thresholds (1.0 = slippery, 0.1 = stiff)
+  static const double momentumMultiplier =
+      0.06; // Translates flick velocity into projected distance
 
   // 3. Elastic Spring Physics (For snapping back or opening menu)
   static const double springMass = 1.0;
@@ -130,7 +141,8 @@ class FluidGeometry {
 
   // Core Heights
   double get headerHeight => AppConstants.headerHeight * scale;
-  double get sectionHeaderHorizontalPadding => AppConstants.sectionHeaderHorizontalPadding * scale;
+  double get sectionHeaderHorizontalPadding =>
+      AppConstants.sectionHeaderHorizontalPadding * scale;
   double get baseCardHeight => AppConstants.baseCardHeight * scale;
   double get listTitleBarHeight => AppConstants.listTitleBarHeight * scale;
   double get listTitleBarRadius => AppConstants.listTitleBarRadius * scale;
@@ -138,10 +150,12 @@ class FluidGeometry {
   double get nameWrapHeightStep => AppConstants.nameWrapHeightStep * scale;
   double get cardTopPadding => AppConstants.cardTopPadding * scale;
   double get titleBadgeGap => AppConstants.titleBadgeGap * scale;
-  double get nameRowVerticalPadding => AppConstants.nameRowVerticalPadding * scale;
+  double get nameRowVerticalPadding =>
+      AppConstants.nameRowVerticalPadding * scale;
 
   double titleTextHeight(int nWrap) =>
-      (AppConstants.titleFontSize * AppConstants.titleLineHeight * scale) + (nWrap * nameWrapHeightStep);
+      (AppConstants.titleFontSize * AppConstants.titleLineHeight * scale) +
+      (nWrap * nameWrapHeightStep);
 
   double titleRowHeight(int nWrap) {
     final textHeight = titleTextHeight(nWrap);
@@ -149,15 +163,18 @@ class FluidGeometry {
   }
 
   /// Space above the name, the name row, and the short gap before the shop or category pill.
-  double itemNameBandHeight(int nWrap) => cardTopPadding + titleRowHeight(nWrap) + titleBadgeGap;
+  double itemNameBandHeight(int nWrap) =>
+      cardTopPadding + titleRowHeight(nWrap) + titleBadgeGap;
 
   /// Top inset while pills ease between the compact row and the open row.
   /// [reveal] is 1 when the pills are open and 0 when they are compact.
   double revealedNameTop(double reveal) =>
-      nameRowVerticalPadding + (cardTopPadding - nameRowVerticalPadding) * reveal;
+      nameRowVerticalPadding +
+      (cardTopPadding - nameRowVerticalPadding) * reveal;
 
   /// Bottom inset for that same ease. It grows as the pills close.
-  double revealedNameBottom(double reveal) => nameRowVerticalPadding * (1 - reveal);
+  double revealedNameBottom(double reveal) =>
+      nameRowVerticalPadding * (1 - reveal);
 
   /// Painted card height. [pillReveal] is 1 when pills are open and 0 when compact.
   /// A row with nothing under the name stays one height.
@@ -168,8 +185,13 @@ class FluidGeometry {
     required int nTagRows,
     double pillReveal = 1,
   }) {
-    final reveal = (showContextBadge || showTagRows) ? pillReveal.clamp(0.0, 1.0) : 0.0;
-    var height = revealedNameTop(reveal) + titleRowHeight(nWrap) + revealedNameBottom(reveal);
+    final reveal = (showContextBadge || showTagRows)
+        ? pillReveal.clamp(0.0, 1.0)
+        : 0.0;
+    var height =
+        revealedNameTop(reveal) +
+        titleRowHeight(nWrap) +
+        revealedNameBottom(reveal);
     height += titleBadgeGap * reveal;
     if (showContextBadge) height += attributeRowHeight * reveal;
     if (showTagRows) height += nTagRows * attributeRowHeight * reveal;
@@ -177,26 +199,34 @@ class FluidGeometry {
   }
 
   // Layout Blocks & Margins
+  double get suggestionRowVerticalPadding =>
+      AppConstants.suggestionRowVerticalPadding * scale;
+  double get suggestionAddIconPadding =>
+      AppConstants.suggestionAddIconPadding * scale;
   double get horizontalPadding => AppConstants.horizontalPadding * scale;
   double get leadingBlockWidth => AppConstants.leadingBlockWidth * scale;
   double get trailingBlockWidth => AppConstants.trailingBlockWidth * scale;
   double get interElementGap => AppConstants.interElementGap * scale;
   double get checkSlotWidth => AppConstants.checkSlotWidth * scale;
   double get checkTitleGap => AppConstants.checkTitleGap * scale;
-  double get checkHitTargetWidth => checkSlotWidth * AppConstants.checkHitTargetScale;
+  double get checkHitTargetWidth =>
+      checkSlotWidth * AppConstants.checkHitTargetScale;
 
-  double checkHitTargetHeight(int nWrap) => titleRowHeight(nWrap) * AppConstants.checkHitTargetScale;
+  double checkHitTargetHeight(int nWrap) =>
+      titleRowHeight(nWrap) * AppConstants.checkHitTargetScale;
 
   // Badges & Icons
   double get badgeHeight => AppConstants.badgeHeight * scale;
-  double get badgeHorizontalPadding => AppConstants.badgeHorizontalPadding * scale;
+  double get badgeHorizontalPadding =>
+      AppConstants.badgeHorizontalPadding * scale;
   double get badgeIconSize => AppConstants.badgeIconSize * scale;
   double get badgeIconGap => AppConstants.badgeIconGap * scale;
   double get attributeIconSize => AppConstants.attributeIconSize * scale;
   double get iconSize => 24.0 * scale;
 
   /// How far a pill must move right so its icon starts on the item name's first letter.
-  double get pillIconNameOffset => checkSlotWidth + checkTitleGap - badgeHorizontalPadding;
+  double get pillIconNameOffset =>
+      checkSlotWidth + checkTitleGap - badgeHorizontalPadding;
 
   double titleAvailableWidth(double viewportWidth) {
     return viewportWidth -
@@ -209,4 +239,3 @@ class FluidGeometry {
     return viewportWidth - (horizontalPadding * 2) - pillIconNameOffset;
   }
 }
-

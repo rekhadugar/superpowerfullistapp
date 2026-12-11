@@ -47,13 +47,25 @@ class AppSurfaces {
   static List<BoxShadow> card(Brightness brightness, {bool selected = false}) {
     if (brightness == Brightness.dark) {
       return const [
-        BoxShadow(color: Color(0x80000000), blurRadius: 18, offset: Offset(0, 8)),
+        BoxShadow(
+          color: Color(0x80000000),
+          blurRadius: 18,
+          offset: Offset(0, 8),
+        ),
       ];
     }
     if (selected) {
       return const [
-        BoxShadow(color: Color(0x243B82F6), blurRadius: 18, offset: Offset(0, 8)),
-        BoxShadow(color: Color(0x140F172A), blurRadius: 2, offset: Offset(0, 1)),
+        BoxShadow(
+          color: Color(0x243B82F6),
+          blurRadius: 18,
+          offset: Offset(0, 8),
+        ),
+        BoxShadow(
+          color: Color(0x140F172A),
+          blurRadius: 2,
+          offset: Offset(0, 1),
+        ),
       ];
     }
     return const [
@@ -65,18 +77,30 @@ class AppSurfaces {
   static List<BoxShadow> bar(Brightness brightness) {
     if (brightness == Brightness.dark) {
       return const [
-        BoxShadow(color: Color(0x99000000), blurRadius: 24, offset: Offset(0, -8)),
+        BoxShadow(
+          color: Color(0x99000000),
+          blurRadius: 24,
+          offset: Offset(0, -8),
+        ),
       ];
     }
     return const [
-      BoxShadow(color: Color(0x140F172A), blurRadius: 24, offset: Offset(0, -8)),
+      BoxShadow(
+        color: Color(0x140F172A),
+        blurRadius: 24,
+        offset: Offset(0, -8),
+      ),
     ];
   }
 
   static List<BoxShadow> plate(Brightness brightness) {
     if (brightness == Brightness.dark) {
       return const [
-        BoxShadow(color: Color(0x66000000), blurRadius: 10, offset: Offset(0, 3)),
+        BoxShadow(
+          color: Color(0x66000000),
+          blurRadius: 10,
+          offset: Offset(0, 3),
+        ),
       ];
     }
     return const [
@@ -88,15 +112,38 @@ class AppSurfaces {
     BoxShadow(color: Color(0x403B82F6), blurRadius: 16, offset: Offset(0, 8)),
   ];
 
+  /// Quick add suggestions. A step off the white list rows and off the paper behind them.
+  static Color suggestionFill(Brightness brightness) {
+    final light = brightness == Brightness.light;
+    return Color.alphaBlend(
+      AppColors.primaryAction.withValues(alpha: light ? 0.08 : 0.18),
+      light ? AppColors.surfaceLight : AppColors.surfaceDark,
+    );
+  }
+
   /// The sheet that slides up from the bottom. Same radius on every screen.
   static BoxDecoration sheet(Brightness brightness) {
     final light = brightness == Brightness.light;
     return BoxDecoration(
       color: light ? AppColors.surfaceLight : AppColors.surfaceDark,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(AppConstants.editSheetTopRadius)),
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(AppConstants.editSheetTopRadius),
+      ),
       boxShadow: light
-          ? const [BoxShadow(color: Color(0x1A0F172A), blurRadius: 24, offset: Offset(0, -8))]
-          : const [BoxShadow(color: Color(0x99000000), blurRadius: 24, offset: Offset(0, -8))],
+          ? const [
+              BoxShadow(
+                color: Color(0x1A0F172A),
+                blurRadius: 24,
+                offset: Offset(0, -8),
+              ),
+            ]
+          : const [
+              BoxShadow(
+                color: Color(0x99000000),
+                blurRadius: 24,
+                offset: Offset(0, -8),
+              ),
+            ],
     );
   }
 }
@@ -115,22 +162,22 @@ class AppTheme {
   }
 
   static ThemeData get lightTheme => _theme(
-        brightness: Brightness.light,
-        background: AppColors.backgroundLight,
-        surface: AppColors.surfaceLight,
-        divider: AppColors.borderLight,
-        primary: AppColors.textPrimaryLight,
-        secondary: AppColors.textSecondaryLight,
-      );
+    brightness: Brightness.light,
+    background: AppColors.backgroundLight,
+    surface: AppColors.surfaceLight,
+    divider: AppColors.borderLight,
+    primary: AppColors.textPrimaryLight,
+    secondary: AppColors.textSecondaryLight,
+  );
 
   static ThemeData get darkTheme => _theme(
-        brightness: Brightness.dark,
-        background: AppColors.backgroundDark,
-        surface: AppColors.surfaceDark,
-        divider: AppColors.borderDark,
-        primary: AppColors.textPrimaryDark,
-        secondary: AppColors.textSecondaryDark,
-      );
+    brightness: Brightness.dark,
+    background: AppColors.backgroundDark,
+    surface: AppColors.surfaceDark,
+    divider: AppColors.borderDark,
+    primary: AppColors.textPrimaryDark,
+    secondary: AppColors.textSecondaryDark,
+  );
 
   static ThemeData _theme({
     required Brightness brightness,
@@ -189,7 +236,9 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(AppConstants.editSheetTopRadius)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppConstants.editSheetTopRadius),
+          ),
         ),
       ),
       pageTransitionsTheme: const PageTransitionsTheme(

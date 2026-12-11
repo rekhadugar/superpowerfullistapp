@@ -20,6 +20,7 @@ The product contract for the combined list, settings, sharing, Shop Mode, voice,
 - Every text role is one size larger: screen title 20, row title 18, body 16, caption 14. A wrapped item name uses that taller line.
 - Store and category pages use Search or Add plus the axis name as the title. Tapping it turns that plate into the search field.
 - Shopping quick add treats a grocery catalog chain as the store. `2% Milk from Aldi` saves `2% Milk` at Aldi even when Aldi is not yet one of the list's stores.
+- Quick add suggestions sit on a tinted, outlined card so they do not blend into the list. The rows are shorter than a list row and still show the name, category, and store at the same sizes.
 - Quick add suggestions keep a long category and store inside the card. The pills shrink instead of painting an overflow warning while the name is typed.
 - An unknown shop in a shopping name, such as `from Prabhu Groceries`, asks with a 10-second toast. Yes opens a dialog with the name in an outlined field, then saves that store on the item. `from scratch` and other common phrases do not ask.
 - Swiping the edit sheet down leaves the item unchanged. A toast offers Save when the draft changed. Done still writes immediately.

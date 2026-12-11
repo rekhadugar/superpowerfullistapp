@@ -38,6 +38,7 @@
 
 ### Fixed
 
+- The quick add suggestion card is tinted and outlined so it does not blend into the list. Each suggestion is a shorter row and still shows the name, category, and store at the same sizes.
 - Typing in the add field no longer paints an overflow warning. A long category or store on a suggestion shrinks instead of running past the card.
 - The keyboard Done key closes the keyboard after a quick add, so the store toast is not covered.
 - The store confirmation shows the name in an outlined field, the same hairline as the edit sheet, so the name can be edited before Save.
