@@ -38,6 +38,7 @@
 
 ### Fixed
 
+- The keyboard Done key closes the keyboard after a quick add, so the store toast is not covered.
 - A grocery chain from the store catalog is saved as the store. `2% Milk from Aldi` is `2% Milk` at Aldi, including when that list has not saved Aldi yet. A chain the list already saved keeps that list's spelling.
 - Swiping the edit sheet down no longer writes the draft. When something changed, a toast says Changes not saved and Save writes that draft. Done still saves immediately.
 - The phone status bar keeps dark icons on the light paper and light icons on the dark paper, including pages whose title bar is transparent.

@@ -168,6 +168,10 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
     return context.read<SettingsProvider>().defaultUnitFor(typeId);
   }
 
+  void _submitQuickAddFromKeyboard() {
+    _commitQuickAdd(null, null, null, null, null, 0, false, true);
+  }
+
   void _commitQuickAdd([
     String? specificName,
     String? category,
@@ -176,6 +180,7 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
     List<String>? tags,
     double quantity = 0,
     bool categoryManuallyChosen = false,
+    bool dismissKeyboard = false,
   ]) {
     final typed = _quickAddQuery.trim();
     final text = specificName ?? typed;
@@ -236,7 +241,11 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
     }
     _quickAddController.clear();
     setState(() => _quickAddQuery = '');
-    _quickAddFocus.requestFocus();
+    if (dismissKeyboard) {
+      _quickAddFocus.unfocus();
+    } else {
+      _quickAddFocus.requestFocus();
+    }
   }
 
   Future<void> _openEdit(SourcedListItem row, {required bool full}) async {
@@ -353,7 +362,7 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
                             focusNode: _quickAddFocus,
                             textCapitalization: TextCapitalization.words,
                             textInputAction: TextInputAction.done,
-                            onSubmitted: (_) => _commitQuickAdd(),
+                            onSubmitted: (_) => _submitQuickAddFromKeyboard(),
                             textAlignVertical: TextAlignVertical.center,
                             style: theme.textTheme.titleMedium,
                             decoration: InputDecoration(

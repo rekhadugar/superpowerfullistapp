@@ -280,6 +280,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     );
   }
 
+  void _submitQuickAddFromKeyboard() {
+    _commitQuickAdd(null, null, null, null, null, 0, false, true);
+  }
+
   void _commitQuickAdd([
     String? specificName,
     String? category,
@@ -288,6 +292,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     List<String>? tags,
     double quantity = 0,
     bool categoryManuallyChosen = false,
+    bool dismissKeyboard = false,
   ]) {
     final typed = _quickAddQuery.trim();
     final text = specificName ?? typed;
@@ -322,7 +327,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       }
       _quickAddController.clear();
       setState(() => _quickAddQuery = '');
-      _quickAddFocus.requestFocus();
+      if (dismissKeyboard) {
+        _quickAddFocus.unfocus();
+      } else {
+        _quickAddFocus.requestFocus();
+      }
     } else {
       _closeQuickAdd();
     }
@@ -452,7 +461,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                             textAlign: TextAlign.left,
                             textCapitalization: TextCapitalization.words,
                             textInputAction: TextInputAction.done,
-                            onSubmitted: (_) => _commitQuickAdd(),
+                            onSubmitted: (_) => _submitQuickAddFromKeyboard(),
                             textAlignVertical: TextAlignVertical.center,
                             style: theme.textTheme.titleMedium,
                             decoration: InputDecoration(

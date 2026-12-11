@@ -163,6 +163,13 @@ Status values: `open`, `fixed`, `verified`.
 - Fix: The items are deleted while the list still exists. The list document is deleted after that.
 - Verification: The order is in `MacroListProvider.deleteList`. It was not run against a live list in this step. Status: `fixed`.
 
+## BT-025 The store toast sat behind the keyboard
+
+- Symptom: After typing `Sukhi Samosa from Prabhu Groceries` and pressing Enter, the keyboard stayed open and hid the store toast.
+- Root cause: Quick add put focus back on the text field after every add, including the keyboard Done key, so the keyboard never closed.
+- Fix: Done unfocuses the field. A suggestion tap still leaves the keyboard open for the next item. Closing the keyboard also leaves quick add, which was already what a keyboard dismiss did.
+- Verification: Not pressed on a phone in this step. Status: `fixed`.
+
 ## BT-024 A catalog store in the name was saved as a tag
 
 - Symptom: `2% Milk from Aldi` saved as `2% Milk` with Aldi in the tags and the store left at Any.
