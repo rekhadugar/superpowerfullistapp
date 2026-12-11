@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../engine/store_offer.dart';
+import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import 'action_toast.dart';
 
@@ -45,7 +46,6 @@ class _StoreNameDialog extends StatefulWidget {
 class _StoreNameDialogState extends State<_StoreNameDialog> {
   late final TextEditingController _controller = TextEditingController(text: widget.initial);
   final FocusNode _focus = FocusNode();
-  bool _editing = false;
 
   @override
   void initState() {
@@ -65,11 +65,6 @@ class _StoreNameDialogState extends State<_StoreNameDialog> {
     super.dispose();
   }
 
-  void _edit() {
-    setState(() => _editing = true);
-    _focus.requestFocus();
-  }
-
   void _save() {
     final name = _controller.text.trim();
     if (name.isEmpty) return;
@@ -80,23 +75,32 @@ class _StoreNameDialogState extends State<_StoreNameDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final name = _controller.text.trim();
+    final radius = BorderRadius.circular(AppConstants.editFieldRadius);
+    final outline = BorderSide(color: theme.dividerColor);
     return AlertDialog(
       title: Text('Add store', style: theme.textTheme.titleLarge),
-      content: _editing
-          ? TextField(
-              controller: _controller,
-              focusNode: _focus,
-              textCapitalization: TextCapitalization.words,
-              autofocus: true,
-              style: theme.textTheme.titleMedium,
-              decoration: const InputDecoration(isDense: true),
-              onSubmitted: (_) => _save(),
-            )
-          : GestureDetector(
-              onTap: _edit,
-              behavior: HitTestBehavior.opaque,
-              child: Text(widget.initial, style: theme.textTheme.titleMedium),
-            ),
+      content: TextField(
+        controller: _controller,
+        focusNode: _focus,
+        textCapitalization: TextCapitalization.words,
+        style: theme.textTheme.titleMedium,
+        decoration: InputDecoration(
+          isDense: true,
+          filled: true,
+          fillColor: theme.cardColor,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppConstants.editSheetFieldPadding,
+            vertical: 14,
+          ),
+          enabledBorder: OutlineInputBorder(borderRadius: radius, borderSide: outline),
+          border: OutlineInputBorder(borderRadius: radius, borderSide: outline),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: radius,
+            borderSide: const BorderSide(color: AppColors.primaryAction, width: 2),
+          ),
+        ),
+        onSubmitted: (_) => _save(),
+      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),

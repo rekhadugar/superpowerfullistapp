@@ -4,7 +4,7 @@
 
 ### Added
 
-- After a shopping item is added, a place named with `from` or `at` can become a store. The toast says the item was added and offers that place for 10 seconds. A downward swipe dismisses it. Yes opens a dialog. Tapping the name edits it, and Save creates the store and moves the phrase onto that item. Phrases such as `from scratch`, `from the back`, and `from California` stay as they are.
+- After a shopping item is added, a place named with `from` or `at` can become a store. The toast says the item was added and offers that place for 10 seconds. A downward swipe dismisses it. Yes opens a dialog with the name in an outlined field, and Save creates the store and moves the phrase onto that item. Phrases such as `from scratch`, `from the back`, and `from California` stay as they are.
 - The store page titles its plate Search or Add Stores, and the category page titles it Search or Add Categories. Tapping the title turns that plate into the search field, the way a list title turns into quick add.
 - The edit sheet outlines each text field, lines Cancel up with the item name and the section titles, and uses the row-title size for Stores, Categories, and Tags. Suggestion chips in the short sheet sit above the gesture bar. Each row shows at most five choices and then View all. The current choice stays first, and clearing it leaves that pill in place. Words in the name fill the row, then this account's check-offs of that item, then the choices this person uses most. Tapping a tag's words renames it on this item.
 - Every text role is one size larger. Screen titles are 20, row titles 18, body text 16, and captions 14. A wrapped item name uses that taller line.
@@ -39,6 +39,7 @@
 ### Fixed
 
 - The keyboard Done key closes the keyboard after a quick add, so the store toast is not covered.
+- The store confirmation shows the name in an outlined field, the same hairline as the edit sheet, so the name can be edited before Save.
 - A grocery chain from the store catalog is saved as the store. `2% Milk from Aldi` is `2% Milk` at Aldi, including when that list has not saved Aldi yet. A chain the list already saved keeps that list's spelling.
 - Swiping the edit sheet down no longer writes the draft. When something changed, a toast says Changes not saved and Save writes that draft. Done still saves immediately.
 - The phone status bar keeps dark icons on the light paper and light icons on the dark paper, including pages whose title bar is transparent.

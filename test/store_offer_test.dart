@@ -79,6 +79,8 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.text('Add store'), findsOneWidget);
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.decoration?.enabledBorder, isA<OutlineInputBorder>());
     await tester.tap(find.text('Prabhu Groceries'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Patel Brothers');
