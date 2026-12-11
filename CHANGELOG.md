@@ -4,6 +4,7 @@
 
 ### Added
 
+- The edit sheet outlines each text field, lines Cancel up with the item name and the section titles, and uses the row-title size for Stores, Categories, and Tags. Suggestion chips in the short sheet sit above the gesture bar. Each row shows at most five choices and then View all. The current choice stays first, and clearing it leaves that pill in place. Words in the name fill the row, then this account's check-offs of that item, then the choices this person uses most. Tapping a tag's words renames it on this item.
 - Every text role is one size larger. Screen titles are 20, row titles 18, body text 16, and captions 14. A wrapped item name uses that taller line.
 - Sync on Profile shows whether the last list save succeeded. A save that is still sending says Saving. One that landed says Saved. One that did not says Not saved. The row follows the writes lists already send.
 - Quick add uses a saved unit and list when the typed name leaves them out. Shopping starts at pieces and the last shopping list. A unit written in the name, such as pounds, is kept. Profile sets both, on this device.

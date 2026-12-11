@@ -18,6 +18,7 @@ The product contract for the combined list, settings, sharing, Shop Mode, voice,
 - List section headings use the same blue caption style and left inset as a shop aisle heading.
 - An item name sits closer to its store or category pill. The scroll cache uses that shorter name band.
 - Every text role is one size larger: screen title 20, row title 18, body 16, caption 14. A wrapped item name uses that taller line.
+- The edit sheet outlines text fields and aligns Cancel with the name and the section titles. Store and category rows show five choices plus View all. Words in the name, then this account's check-offs, choose those five. A tag can be renamed on the item.
 - An item whose store is Any does not show that pill. The scroll cache omits the same row, and the name sits in the middle of that shorter row.
 - Pills start at the circle, and the pill icon is centered on that circle. Tag wrap uses that wider line, and the scroll cache uses the resulting row count.
 - A check-off shows a green check and tint immediately, then collapses. Queued check-offs collapse one at a time, and the scroll cache follows the shrinking row.

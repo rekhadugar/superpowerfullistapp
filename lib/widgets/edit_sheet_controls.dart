@@ -30,12 +30,14 @@ class EditFloatingField extends StatelessWidget {
         builder: (context, child) {
           final isActive = controller.text.isNotEmpty || focusNode.hasFocus;
 
+          final borderColor = focusNode.hasFocus ? AppColors.primaryAction : theme.dividerColor;
           return Container(
             height: AppConstants.editFieldHeight,
-            padding: const EdgeInsets.symmetric(horizontal: AppConstants.editFieldHorizontalPadding),
+            padding: const EdgeInsets.symmetric(horizontal: AppConstants.editSheetFieldPadding),
             decoration: BoxDecoration(
               color: theme.cardColor,
               borderRadius: BorderRadius.circular(AppConstants.editFieldRadius),
+              border: Border.all(color: borderColor, width: focusNode.hasFocus ? 2 : 1),
             ),
             child: Stack(
               alignment: Alignment.centerLeft,
@@ -127,9 +129,16 @@ class EditChoiceChip extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: fill,
-          border: isAction
-              ? Border.all(color: AppColors.primaryAction.withValues(alpha: 0.5))
-              : (brand != null && isSelected ? Border.all(color: ink, width: 2) : null),
+          border: Border.all(
+            color: isAction
+                ? AppColors.primaryAction.withValues(alpha: 0.5)
+                : (brand != null && isSelected)
+                    ? ink
+                    : (isSelected || isFlashing)
+                        ? fill
+                        : theme.dividerColor,
+            width: (brand != null && isSelected) ? 2 : 1,
+          ),
           borderRadius: BorderRadius.circular(AppConstants.editChipRadius),
         ),
         child: Text(

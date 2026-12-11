@@ -76,7 +76,9 @@ class AppConstants {
   static const double editSuggestionChipFontSize = captionFontSize;
   static const double editSuggestionChipHorizontalPadding = 10.0;
   static const double editSuggestionChipVerticalPadding = 6.0;
-  static const double editSheetMinBodyHeight = 340.0;
+  static const double editSheetMinBodyHeight = 380.0;
+  static const double editSheetFieldPadding = 12.0;
+  static const double editSheetGestureClearance = 16.0;
   static const double editSheetMaxHeightFraction = 0.90;
   static const double editSheetTopRadius = 24.0;
   static const double editFieldHeight = 64.0;

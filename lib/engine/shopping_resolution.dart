@@ -225,6 +225,57 @@ String? dictionaryAisle(String key, Map<String, String> dictionary) {
   return null;
 }
 
+/// Aisles the words in [title] can support, longest match first.
+/// A full-title override or dictionary hit leads. A longer phrase outranks a
+/// word inside it. Words that point at different aisles each keep a place.
+List<String> applicableAisles({
+  required String title,
+  required Map<String, String> dictionary,
+  Map<String, String> overrides = const {},
+}) {
+  final key = dictionaryKey(title);
+  if (key.isEmpty) return const [];
+  final result = <String>[];
+
+  void add(String? aisle) {
+    final clean = aisle?.trim() ?? '';
+    if (clean.isEmpty || clean.toLowerCase() == 'everything else') return;
+    if (result.any((existing) => existing.toLowerCase() == clean.toLowerCase())) return;
+    result.add(clean);
+  }
+
+  add(overrides[key]);
+  add(dictionary[key]);
+
+  final words = key.split(' ').where((word) => word.isNotEmpty).toList();
+  if (words.any(_petWords.contains) && words.any(_petHeads.contains)) {
+    add('Pet Supplies');
+  }
+  for (final word in words) {
+    add(_stateAisles[word]);
+  }
+
+  for (var length = words.length - 1; length >= 2; length--) {
+    for (var start = 0; start + length <= words.length; start++) {
+      final phrase = words.sublist(start, start + length).join(' ');
+      final hit = dictionary[phrase];
+      if (hit == 'Produce' && _hasLaterNonFood(words, start)) continue;
+      add(hit);
+    }
+  }
+
+  for (var i = 0; i < words.length; i++) {
+    final word = words[i];
+    if (word.length < 3 || _modifierTokens.contains(word)) continue;
+    if (word == 'island' && words.contains('1000')) continue;
+    final hit = dictionary[word];
+    if (hit == 'Produce' && _hasLaterNonFood(words, i)) continue;
+    add(hit);
+  }
+
+  return result;
+}
+
 bool _hasLaterNonFood(List<String> words, int index) {
   for (var i = index + 1; i < words.length; i++) {
     if (_nonFoodHeads.contains(words[i])) return true;
