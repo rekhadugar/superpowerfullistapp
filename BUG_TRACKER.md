@@ -163,6 +163,13 @@ Status values: `open`, `fixed`, `verified`.
 - Fix: The items are deleted while the list still exists. The list document is deleted after that.
 - Verification: The order is in `MacroListProvider.deleteList`. It was not run against a live list in this step. Status: `fixed`.
 
+## BT-026 Typing in quick add showed an overflow warning
+
+- Symptom: Typing `sukhi` in the add-item field painted a yellow overflow warning of 16 pixels.
+- Root cause: The suggestion under that field puts the category pill and the store pill in a row that cannot shrink. Those pills are wider than the space beside the history icon, so the row paints past the card. The amount depends on the aisle, the store, and the phone width. The add field itself fits in the title plate.
+- Fix: Each pill can shrink, and a long label ends in an ellipsis. The suggestion title does the same.
+- Verification: `test/quick_add_overflow_test.dart`. A long aisle and store fit a narrow card, and short labels stay whole. Not rechecked on a phone. Status: `fixed`.
+
 ## BT-025 The store toast sat behind the keyboard
 
 - Symptom: After typing `Sukhi Samosa from Prabhu Groceries` and pressing Enter, the keyboard stayed open and hid the store toast.

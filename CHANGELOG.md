@@ -38,6 +38,7 @@
 
 ### Fixed
 
+- Typing in the add field no longer paints an overflow warning. A long category or store on a suggestion shrinks instead of running past the card.
 - The keyboard Done key closes the keyboard after a quick add, so the store toast is not covered.
 - The store confirmation shows the name in an outlined field, the same hairline as the edit sheet, so the name can be edited before Save.
 - A grocery chain from the store catalog is saved as the store. `2% Milk from Aldi` is `2% Milk` at Aldi, including when that list has not saved Aldi yet. A chain the list already saved keeps that list's spelling.

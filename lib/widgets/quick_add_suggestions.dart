@@ -85,13 +85,19 @@ class QuickAddSuggestions extends StatelessWidget {
                             Text(
                               item.title,
                               style: theme.textTheme.titleMedium,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 6.0),
                             Row(
                               children: [
-                                _MiniBadge(theme: theme, text: item.category, icon: Icons.category_outlined),
+                                Flexible(
+                                  child: _MiniBadge(theme: theme, text: item.category, icon: Icons.category_outlined),
+                                ),
                                 const SizedBox(width: 8.0),
-                                _MiniBadge(theme: theme, text: item.store, icon: Icons.storefront_outlined),
+                                Flexible(
+                                  child: _MiniBadge(theme: theme, text: item.store, icon: Icons.storefront_outlined),
+                                ),
                               ],
                             ),
                           ],
@@ -130,7 +136,14 @@ class _MiniBadge extends StatelessWidget {
         children: [
           Icon(icon, size: 10, color: theme.textTheme.bodyMedium?.color),
           const SizedBox(width: 4),
-          Text(text, style: theme.textTheme.labelSmall),
+          Flexible(
+            child: Text(
+              text,
+              style: theme.textTheme.labelSmall,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
     );
