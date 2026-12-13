@@ -149,7 +149,7 @@ The placeholder `listicle.app/join` link is replaced by this token link. It is n
 
 The tabs are Lists, Recipes, Meal Planner, and Profile. Recipes and Meal Planner are placeholders until those sections are built.
 
-Profile, under List settings, has a Lists transition choice: Slide, Slide up, Slide down, Flip, Zoom in, Zoom out, and From card. It changes only the move between the open list and the Lists selection page. Slide is the default and is the existing side motion. From card grows the tapped list card, or the All Shopping card, into the open-list header, and the chevron shrinks that header back into the same card. If that card is not on screen, the move falls back to Zoom out. Other page changes keep their own slides.
+Profile, under List settings, has a Lists transition choice: Slide, Slide up, Slide down, Flip, Zoom in, Zoom out, and From card. It changes only the move between the open list and the Lists selection page. Slide is the default and is the existing side motion. From card grows the tapped list card, or the All Shopping card, into the full list page, and the chevron shrinks that page back into the same card. If that card is not on screen, the move falls back to Zoom out. Other page changes keep their own slides.
 
 Shop Mode is off the current app. Its trip code stays for a later rebuild:
 

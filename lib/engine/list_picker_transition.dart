@@ -103,7 +103,7 @@ ListPickerPose listPickerListPose(ListPickerTransition kind, double t) {
     case ListPickerTransition.zoomOut:
       return ListPickerPose(scale: 1 - listPickerZoom * p, opacity: 1 - p);
     case ListPickerTransition.cardZoom:
-      return ListPickerPose(opacity: 1 - p);
+      return const ListPickerPose();
   }
 }
 
@@ -126,7 +126,7 @@ ListPickerPose listPickerSelectionPose(ListPickerTransition kind, double t) {
     case ListPickerTransition.zoomOut:
       return ListPickerPose(scale: 1 + listPickerZoom * (1 - p), opacity: p);
     case ListPickerTransition.cardZoom:
-      return ListPickerPose(opacity: p);
+      return const ListPickerPose();
   }
 }
 
@@ -164,5 +164,23 @@ class ListPickerBox {
   }
 }
 
-/// Header progress while the Lists page is open at `t`. 0 is the card.
+/// Page progress while the Lists page is open at `t`. 0 is the card, 1 is the full page.
 double listPickerCardProgress(double t) => 1 - t.clamp(0.0, 1.0);
+
+/// The list page box while it grows from the card to the full page.
+ListPickerBox listPickerCardPageBox({
+  required ListPickerBox card,
+  required double pageWidth,
+  required double pageHeight,
+  required double t,
+}) {
+  const radius = 0.0;
+  final full = ListPickerBox(
+    left: 0,
+    top: 0,
+    width: pageWidth,
+    height: pageHeight,
+    radius: radius,
+  );
+  return card.lerp(full, listPickerCardProgress(t));
+}

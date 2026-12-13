@@ -80,23 +80,34 @@ void main() {
     expect(listPickerListPose(ListPickerTransition.zoomOut, 1).scale, 1 - listPickerZoom);
   });
 
-  test('From card fades the pages and moves the plate from the card to the header', () {
+  test('From card grows the list page from the selection card to the full page', () {
     expect(listPickerListPose(ListPickerTransition.cardZoom, 0).opacity, 1);
     expect(listPickerSelectionPose(ListPickerTransition.cardZoom, 1).opacity, 1);
-    expect(listPickerListPose(ListPickerTransition.cardZoom, 1).opacity, 0);
-    expect(listPickerSelectionPose(ListPickerTransition.cardZoom, 0).opacity, 0);
+    expect(listPickerListPose(ListPickerTransition.cardZoom, 1).opacity, 1);
+    expect(listPickerSelectionPose(ListPickerTransition.cardZoom, 0).opacity, 1);
     expect(listPickerCardProgress(1), 0);
     expect(listPickerCardProgress(0), 1);
     expect(listPickerCardId(combinedTypeId: 'sys_shopping'), 'combined:sys_shopping');
     expect(listPickerCardId(listId: 'groceries'), 'groceries');
 
     const card = ListPickerBox(left: 16, top: 200, width: 320, height: 88, radius: 18);
-    const header = ListPickerBox(left: 56, top: 48, width: 248, height: 44, radius: 2);
-    expect(card.lerp(header, 0).top, 200);
-    expect(card.lerp(header, 1).top, 48);
-    expect(card.lerp(header, 0.5).left, 36);
-    expect(card.lerp(header, 0.5).height, 66);
-    expect(card.lerp(header, 0.5).radius, 10);
+    final open = listPickerCardPageBox(card: card, pageWidth: 400, pageHeight: 800, t: 1);
+    final shut = listPickerCardPageBox(card: card, pageWidth: 400, pageHeight: 800, t: 0);
+    final mid = listPickerCardPageBox(card: card, pageWidth: 400, pageHeight: 800, t: 0.5);
+    expect(open.left, 16);
+    expect(open.top, 200);
+    expect(open.width, 320);
+    expect(open.height, 88);
+    expect(shut.left, 0);
+    expect(shut.top, 0);
+    expect(shut.width, 400);
+    expect(shut.height, 800);
+    expect(shut.radius, 0);
+    expect(mid.left, 8);
+    expect(mid.top, 100);
+    expect(mid.width, 360);
+    expect(mid.height, 444);
+    expect(mid.radius, 9);
   });
 
   testWidgets('a hidden Lists page does not take taps', (tester) async {

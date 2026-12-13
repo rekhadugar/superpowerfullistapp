@@ -4,8 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 
-import '../engine/combined_list.dart';
-import '../models/app_list_type.dart';
 import '../engine/list_picker_transition.dart';
 import '../engine/list_selection.dart';
 import '../engine/lists_tab_destination.dart';
@@ -152,22 +150,14 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
     _flight.headerBox = null;
     if (!cardZoom) return;
     if (_flight.sourceId.isEmpty) _flight.sourceId = _openCardId();
-    _flight.title = _flightTitle();
     _measureFlight();
-  }
-
-  String _flightTitle() {
-    final macros = context.read<MacroListProvider>();
-    if (macros.combinedTypeId != null) return combinedListTitle(AppListType.shopping.name);
-    return macros.activeList?.name ?? '';
   }
 
   void _captureFlightAfterFrame() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_flight.cardZoom) return;
-      _flight.title = _flightTitle();
       _measureFlight();
-      if (_flight.cardBox == null || _flight.headerBox == null) {
+      if (_flight.cardBox == null) {
         _flight.cardZoom = false;
         _cardZoomFallback = true;
         setState(() {});
@@ -179,9 +169,7 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
   void _measureFlight() {
     final ancestor = _stackKey.currentContext?.findRenderObject();
     if (ancestor is! RenderBox) return;
-    final geometry = FluidGeometry(MediaQuery.textScalerOf(context).scale(1));
     _flight.cardBox = _boxOf(_flight.cardKey(_flight.sourceId), ancestor, AppConstants.surfaceRadius) ?? _flight.cardBox;
-    _flight.headerBox = _boxOf(_flight.headerKey, ancestor, geometry.listTitleBarRadius) ?? _flight.headerBox;
   }
 
   ListPickerBox? _boxOf(GlobalKey key, RenderBox ancestor, double radius) {
@@ -194,6 +182,34 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
       width: box.size.width,
       height: box.size.height,
       radius: radius,
+    );
+  }
+
+  Widget _selectionLayer(ListPickerTransition pickerTransition) {
+    return Positioned.fill(
+      child: AnimatedBuilder(
+        animation: _pickerCurve,
+        builder: (context, child) {
+          return IgnorePointer(
+            ignoring: pickerTransition == ListPickerTransition.cardZoom && _pickerCurve.value < 1,
+            child: ListPickerMotion(
+              pose: listPickerSelectionPose(pickerTransition, _pickerCurve.value),
+              child: child!,
+            ),
+          );
+        },
+        child: ListSelectionScreen(
+          currentUserId: AuthService.currentUserId ?? '',
+          onOpenList: (id) {
+            context.read<MacroListProvider>().setActiveList(id);
+            _hideSelection(sourceId: id);
+          },
+          onOpenCombined: (typeId) {
+            context.read<MacroListProvider>().openCombined(typeId);
+            _hideSelection(sourceId: listPickerCardId(combinedTypeId: typeId));
+          },
+        ),
+      ),
     );
   }
 
@@ -322,6 +338,8 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
       body: Stack(
         key: _stackKey,
         children: [
+          if (pickerTransition == ListPickerTransition.cardZoom && _currentIndex == 0 && _pickerOpen)
+            _selectionLayer(pickerTransition),
           NotificationListener<ScrollNotification>(
             onNotification: _handleScroll,
             child: AnimatedBuilder(
@@ -337,10 +355,15 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
                           child: FractionalTranslation(
                             translation: _tabOffset(index),
                             child: index == 0
-                                ? ListPickerMotion(
-                                    pose: listPickerListPose(pickerTransition, _pickerCurve.value),
-                                    child: _screens[0],
-                                  )
+                                ? (pickerTransition == ListPickerTransition.cardZoom && _pickerOpen
+                                    ? ListPickerCardExpand(
+                                        flight: _flight,
+                                        child: _screens[0],
+                                      )
+                                    : ListPickerMotion(
+                                        pose: listPickerListPose(pickerTransition, _pickerCurve.value),
+                                        child: _screens[0],
+                                      ))
                                 : _screens[index],
                           ),
                         ),
@@ -350,30 +373,8 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
               },
             ),
           ),
-          if (_currentIndex == 0 && _pickerOpen)
-            Positioned.fill(
-              child: AnimatedBuilder(
-                animation: _pickerCurve,
-                builder: (context, child) {
-                  return ListPickerMotion(
-                    pose: listPickerSelectionPose(pickerTransition, _pickerCurve.value),
-                    child: child!,
-                  );
-                },
-                child: ListSelectionScreen(
-                  currentUserId: AuthService.currentUserId ?? '',
-                  onOpenList: (id) {
-                    context.read<MacroListProvider>().setActiveList(id);
-                    _hideSelection(sourceId: id);
-                  },
-                  onOpenCombined: (typeId) {
-                    context.read<MacroListProvider>().openCombined(typeId);
-                    _hideSelection(sourceId: listPickerCardId(combinedTypeId: typeId));
-                  },
-                ),
-              ),
-            ),
-          ListPickerFlightPlate(flight: _flight),
+          if (pickerTransition != ListPickerTransition.cardZoom && _currentIndex == 0 && _pickerOpen)
+            _selectionLayer(pickerTransition),
           AnimatedPositioned(
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeOutCubic,

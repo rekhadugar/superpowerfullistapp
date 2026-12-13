@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../engine/list_picker_transition.dart';
-import '../theme/app_constants.dart';
-import '../theme/app_theme.dart';
 
 /// Keys and measured plates for the From card Lists zoom.
 class ListPickerFlight extends ChangeNotifier {
@@ -20,7 +18,7 @@ class ListPickerFlight extends ChangeNotifier {
 
   bool get flying {
     final t = motion?.value ?? 0;
-    return cardZoom && t > 0 && t < 1 && cardBox != null && headerBox != null;
+    return cardZoom && t > 0 && t < 1 && cardBox != null;
   }
 
   bool hidesCard(String id) => flying && id == sourceId;
@@ -40,48 +38,73 @@ class ListPickerFlightScope extends InheritedNotifier<ListPickerFlight> {
   }
 }
 
-/// The plate that grows from the list card into the open-list header.
-class ListPickerFlightPlate extends StatelessWidget {
+/// Grows the open list from the selection card to the full page, and shrinks it back.
+class ListPickerCardExpand extends StatelessWidget {
   final ListPickerFlight flight;
+  final Widget child;
 
-  const ListPickerFlightPlate({super.key, required this.flight});
+  const ListPickerCardExpand({
+    super.key,
+    required this.flight,
+    required this.child,
+  });
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: flight.motion ?? kAlwaysCompleteAnimation,
-      builder: (context, _) {
-        if (!flight.flying) return const SizedBox.shrink();
-        final card = flight.cardBox!;
-        final header = flight.headerBox!;
-        final box = card.lerp(header, listPickerCardProgress(flight.motion!.value));
-        final theme = Theme.of(context);
-        return Positioned(
-          left: box.left,
-          top: box.top,
-          width: box.width,
-          height: box.height,
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: theme.cardColor,
-                borderRadius: BorderRadius.circular(box.radius),
-                boxShadow: AppSurfaces.plate(theme.brightness),
-              ),
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppConstants.horizontalPadding),
-                  child: Text(
-                    flight.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleLarge,
+      animation: flight,
+      child: child,
+      builder: (context, child) {
+        final t = flight.motion?.value ?? 0;
+        if (!flight.cardZoom || t <= 0) return child!;
+        if (flight.cardBox == null) {
+          return IgnorePointer(child: Opacity(opacity: 0, child: child));
+        }
+        if (t >= 1) {
+          return IgnorePointer(child: Opacity(opacity: 0, child: child));
+        }
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final pageWidth = constraints.maxWidth;
+            final pageHeight = constraints.maxHeight;
+            final box = listPickerCardPageBox(
+              card: flight.cardBox!,
+              pageWidth: pageWidth,
+              pageHeight: pageHeight,
+              t: t,
+            );
+            final scaleX = pageWidth == 0 ? 1.0 : box.width / pageWidth;
+            final scaleY = pageHeight == 0 ? 1.0 : box.height / pageHeight;
+            return Stack(
+              children: [
+                Positioned(
+                  left: box.left,
+                  top: box.top,
+                  width: box.width,
+                  height: box.height,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(box.radius),
+                    child: OverflowBox(
+                      alignment: Alignment.topLeft,
+                      minWidth: pageWidth,
+                      maxWidth: pageWidth,
+                      minHeight: pageHeight,
+                      maxHeight: pageHeight,
+                      child: Transform(
+                        alignment: Alignment.topLeft,
+                        transform: Matrix4.diagonal3Values(scaleX, scaleY, 1),
+                        child: SizedBox(
+                          width: pageWidth,
+                          height: pageHeight,
+                          child: child,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-          ),
+              ],
+            );
+          },
         );
       },
     );
@@ -119,12 +142,6 @@ class ListPickerHeaderHide extends StatelessWidget {
   Widget build(BuildContext context) {
     final flight = ListPickerFlightScope.maybeOf(context);
     if (flight == null) return child;
-    return AnimatedBuilder(
-      animation: flight.motion ?? kAlwaysCompleteAnimation,
-      builder: (context, child) {
-        return Opacity(opacity: flight.flying ? 0 : 1, child: child);
-      },
-      child: child,
-    );
+    return child;
   }
 }
