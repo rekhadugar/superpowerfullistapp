@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../engine/account_deletion.dart';
 import '../engine/appearance.dart';
+import '../engine/list_picker_transition.dart';
 import '../engine/canonical_aisles.dart';
 import '../engine/write_status.dart';
 import '../models/macro_list.dart';
@@ -464,6 +465,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _buildCardGroup(
             theme: theme,
             children: [
+              _listPickerChoices(theme, preferences.listPickerTransition),
+              const Divider(height: 1),
               _buildActionTile(theme, icon: Icons.account_tree_outlined, title: 'Organize lists', onTap: () => Navigator.push(context, SlidePageRoute(builder: (_) => TypeDetailScreen(listType: AppListType.shopping), slide: PageSlide.fromRight))),
               const Divider(height: 1, indent: 56),
               _buildActionTile(
@@ -585,6 +588,62 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ],
         ),
+    );
+  }
+
+  Widget _listPickerChoices(ThemeData theme, ListPickerTransition selected) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppConstants.horizontalPadding,
+        14,
+        AppConstants.horizontalPadding,
+        14,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Lists transition', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text(
+            'Only the move between the open list and the Lists page.',
+            style: theme.textTheme.labelSmall,
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final choice in ListPickerTransition.values)
+                _listPickerChoice(theme, choice, selected),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _listPickerChoice(ThemeData theme, ListPickerTransition choice, ListPickerTransition selected) {
+    final on = choice == selected;
+    return Material(
+      color: on ? AppColors.primaryAction : theme.cardColor,
+      borderRadius: BorderRadius.circular(AppConstants.editChipRadius),
+      child: InkWell(
+        onTap: () => context.read<ThemeProvider>().setListPickerTransition(choice),
+        borderRadius: BorderRadius.circular(AppConstants.editChipRadius),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppConstants.editChipRadius),
+            border: Border.all(color: on ? AppColors.primaryAction : theme.dividerColor),
+          ),
+          child: Text(
+            listPickerTransitionLabel(choice),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: on ? Colors.white : theme.textTheme.bodyMedium?.color,
+            ),
+          ),
+        ),
+      ),
     );
   }
 

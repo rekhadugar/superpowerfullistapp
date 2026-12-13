@@ -4,15 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 
+import '../engine/list_picker_transition.dart';
 import '../engine/list_selection.dart';
 import '../engine/lists_tab_destination.dart';
 import '../engine/page_slide.dart';
 import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
+import '../providers/theme_provider.dart';
 import '../services/auth_service.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
+import '../widgets/list_picker_motion.dart';
 import 'coming_soon_screen.dart';
 import 'list_selection_screen.dart';
 import 'main_screen.dart';
@@ -226,6 +229,7 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
 
     final isEditing = context.watch<ListProvider>().editItemId != null;
     final isBatchMode = context.watch<ListProvider>().isBatchModeActive; // NEW: Track selection state
+    final pickerTransition = context.watch<ThemeProvider>().listPickerTransition;
 
     // FIXED: Bottom bar now collapses seamlessly when selection mode is active
     final bool showBottomNav = _isScrollVisible && !isEditing && !isBatchMode;
@@ -249,8 +253,8 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
                           child: FractionalTranslation(
                             translation: _tabOffset(index),
                             child: index == 0
-                                ? FractionalTranslation(
-                                    translation: ListPickerSlide.listOffset(_pickerCurve.value),
+                                ? ListPickerMotion(
+                                    pose: listPickerListPose(pickerTransition, _pickerCurve.value),
                                     child: _screens[0],
                                   )
                                 : _screens[index],
@@ -267,9 +271,9 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
               child: AnimatedBuilder(
                 animation: _pickerCurve,
                 builder: (context, child) {
-                  return FractionalTranslation(
-                    translation: ListPickerSlide.selectionOffset(_pickerCurve.value),
-                    child: child,
+                  return ListPickerMotion(
+                    pose: listPickerSelectionPose(pickerTransition, _pickerCurve.value),
+                    child: child!,
                   );
                 },
                 child: ListSelectionScreen(

@@ -1,0 +1,121 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+import 'lists_tab_destination.dart';
+
+/// Motion between the open list and the Lists selection page.
+/// Slide is the current side motion and stays the default.
+enum ListPickerTransition { slide, slideUp, slideDown, flip, zoomIn, zoomOut }
+
+/// A missing or unknown value stays on the side slide.
+ListPickerTransition listPickerTransitionFromStored(String? raw) {
+  switch (raw) {
+    case 'slide_up':
+      return ListPickerTransition.slideUp;
+    case 'slide_down':
+      return ListPickerTransition.slideDown;
+    case 'flip':
+      return ListPickerTransition.flip;
+    case 'zoom_in':
+      return ListPickerTransition.zoomIn;
+    case 'zoom_out':
+      return ListPickerTransition.zoomOut;
+    default:
+      return ListPickerTransition.slide;
+  }
+}
+
+String listPickerTransitionStorageValue(ListPickerTransition choice) {
+  switch (choice) {
+    case ListPickerTransition.slide:
+      return 'slide';
+    case ListPickerTransition.slideUp:
+      return 'slide_up';
+    case ListPickerTransition.slideDown:
+      return 'slide_down';
+    case ListPickerTransition.flip:
+      return 'flip';
+    case ListPickerTransition.zoomIn:
+      return 'zoom_in';
+    case ListPickerTransition.zoomOut:
+      return 'zoom_out';
+  }
+}
+
+String listPickerTransitionLabel(ListPickerTransition choice) {
+  switch (choice) {
+    case ListPickerTransition.slide:
+      return 'Slide';
+    case ListPickerTransition.slideUp:
+      return 'Slide up';
+    case ListPickerTransition.slideDown:
+      return 'Slide down';
+    case ListPickerTransition.flip:
+      return 'Flip';
+    case ListPickerTransition.zoomIn:
+      return 'Zoom in';
+    case ListPickerTransition.zoomOut:
+      return 'Zoom out';
+  }
+}
+
+/// Where one Lists page sits while the picker moves.
+/// `t` is 0 on the open list and 1 when the selection page covers it.
+class ListPickerPose {
+  final Offset translation;
+  final double scale;
+  final double opacity;
+  final double rotationY;
+
+  const ListPickerPose({
+    this.translation = Offset.zero,
+    this.scale = 1,
+    this.opacity = 1,
+    this.rotationY = 0,
+  });
+}
+
+const double listPickerPerspective = 0.0012;
+const double listPickerZoom = 0.16;
+
+ListPickerPose listPickerListPose(ListPickerTransition kind, double t) {
+  final p = t.clamp(0.0, 1.0);
+  switch (kind) {
+    case ListPickerTransition.slide:
+      return ListPickerPose(translation: ListPickerSlide.listOffset(p));
+    case ListPickerTransition.slideUp:
+      return ListPickerPose(translation: Offset(0, -p));
+    case ListPickerTransition.slideDown:
+      return ListPickerPose(translation: Offset(0, p));
+    case ListPickerTransition.flip:
+      return ListPickerPose(
+        rotationY: (p < 0.5 ? p : 0.5) * math.pi,
+        opacity: p < 0.5 ? 1 : 0,
+      );
+    case ListPickerTransition.zoomIn:
+      return ListPickerPose(scale: 1 + listPickerZoom * p, opacity: 1 - p);
+    case ListPickerTransition.zoomOut:
+      return ListPickerPose(scale: 1 - listPickerZoom * p, opacity: 1 - p);
+  }
+}
+
+ListPickerPose listPickerSelectionPose(ListPickerTransition kind, double t) {
+  final p = t.clamp(0.0, 1.0);
+  switch (kind) {
+    case ListPickerTransition.slide:
+      return ListPickerPose(translation: ListPickerSlide.selectionOffset(p));
+    case ListPickerTransition.slideUp:
+      return ListPickerPose(translation: Offset(0, 1 - p));
+    case ListPickerTransition.slideDown:
+      return ListPickerPose(translation: Offset(0, p - 1));
+    case ListPickerTransition.flip:
+      return ListPickerPose(
+        rotationY: (p - 1) * math.pi,
+        opacity: p < 0.5 ? 0 : 1,
+      );
+    case ListPickerTransition.zoomIn:
+      return ListPickerPose(scale: 1 - listPickerZoom * (1 - p), opacity: p);
+    case ListPickerTransition.zoomOut:
+      return ListPickerPose(scale: 1 + listPickerZoom * (1 - p), opacity: p);
+  }
+}

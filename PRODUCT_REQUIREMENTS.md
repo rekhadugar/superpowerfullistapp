@@ -149,6 +149,8 @@ The placeholder `listicle.app/join` link is replaced by this token link. It is n
 
 The tabs are Lists, Recipes, Meal Planner, and Profile. Recipes and Meal Planner are placeholders until those sections are built.
 
+Profile, under List settings, has a Lists transition choice: Slide, Slide up, Slide down, Flip, Zoom in, and Zoom out. It changes only the move between the open list and the Lists selection page. Slide is the default and is the existing side motion. Other page changes keep their own slides.
+
 Shop Mode is off the current app. Its trip code stays for a later rebuild:
 
 - `lib/providers/shopping_provider.dart`

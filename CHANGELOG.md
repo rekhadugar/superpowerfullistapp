@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Profile List settings can choose the Lists transition: Slide, Slide up, Slide down, Flip, Zoom in, or Zoom out. The choice is saved and applies only between the open list and the Lists page. Slide stays the default.
 - The bottom bar has Recipes and Meal Planner placeholders. Those pages say they are coming soon. Tabs are Lists, Recipes, Meal Planner, and Profile.
 - Shop Mode is off the current app. The Shop Mode tab and Shop this on All Shopping are gone. Tabs are Lists and Profile. All Shopping is the shopping view. The trip screens, provider, engine, and tiles stay in the repository for a later rebuild. Shopping lists are not deleted.
 - Leftover type machinery is gone. Custom-type create and delete, the unused ListType enum, the unused type-wide list purge, and retired system types other than shopping are removed. Shopping stays, with its Stores and Categories labels. Shopping lists are not deleted by this cleanup.
