@@ -7,7 +7,7 @@ class ListsTabDestination {
   const ListsTabDestination({required this.pickerOpen});
 
   /// On the Lists tab, the tap flips between the open list and the selection page.
-  /// From Profile, the tap opens the last list.
+  /// From another tab, the tap opens the last list.
   static ListsTabDestination afterListsTap({
     required bool onListsTab,
     required bool pickerOpen,

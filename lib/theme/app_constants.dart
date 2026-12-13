@@ -92,10 +92,12 @@ class AppConstants {
   // Quick add suggestions. Shorter than a list row. The name stays the row title and the pills stay captions.
   static const double suggestionRowVerticalPadding = 4.0;
   static const double suggestionAddIconPadding = 2.0;
-  // The bottom bar floats above the screen edge. Its three actions stay the same.
+  // The bottom bar floats above the screen edge.
   static const double navBarHeight = 64.0;
   static const double navBarRadius = 22.0;
   static const double navBarFloatGap = 10.0;
+  static const double navBarItemHorizontalPadding = 8.0;
+  static const double navBarItemVerticalPadding = 6.0;
   static const double listMarkSize = 36.0;
   static const double editFieldHorizontalPadding = 16.0;
 }

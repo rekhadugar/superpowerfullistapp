@@ -13,6 +13,7 @@ import '../providers/settings_provider.dart';
 import '../services/auth_service.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
+import 'coming_soon_screen.dart';
 import 'list_selection_screen.dart';
 import 'main_screen.dart';
 import 'profile_screen.dart'; // FIXED: Added new import
@@ -60,6 +61,14 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
     );
     _screens = [
       MainScreen(onBackToSelection: _showSelection),
+      const ComingSoonScreen(
+        title: 'Recipes',
+        message: 'Recipes are coming soon.',
+      ),
+      const ComingSoonScreen(
+        title: 'Meal Planner',
+        message: 'Meal Planner is coming soon.',
+      ),
       const ProfileScreen(),
     ];
   }
@@ -181,7 +190,10 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppConstants.navBarItemHorizontalPadding,
+              vertical: AppConstants.navBarItemVerticalPadding,
+            ),
             decoration: BoxDecoration(
               color: isSelected ? AppColors.primaryAction.withValues(alpha: 0.10) : Colors.transparent,
               borderRadius: BorderRadius.circular(AppConstants.navBarRadius),
@@ -295,7 +307,9 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
                 child: Row(
                   children: [
                     _buildNavItem(Icons.format_list_bulleted_rounded, 'Lists', 0, theme),
-                    _buildNavItem(Icons.person_outline_rounded, 'Profile', 1, theme),
+                    _buildNavItem(Icons.menu_book_outlined, 'Recipes', 1, theme),
+                    _buildNavItem(Icons.calendar_month_outlined, 'Meal Planner', 2, theme),
+                    _buildNavItem(Icons.person_outline_rounded, 'Profile', 3, theme),
                   ],
                 ),
               ),

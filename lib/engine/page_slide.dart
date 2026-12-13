@@ -38,7 +38,7 @@ class PageSlideCurrent {
   static PageSlide value = PageSlide.fromRight;
 }
 
-/// Horizontal move between the Lists, Shop, and Profile tabs.
+/// Horizontal move between the bottom tabs.
 /// Index 0 is the leftmost tab. `t` is 0 at the start and 1 when the move ends.
 Offset tabSlideOffset({
   required int index,

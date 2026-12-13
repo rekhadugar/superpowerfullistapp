@@ -60,7 +60,7 @@ The product contract for the combined list, settings, sharing, Shop Mode, voice,
 
 ## Upcoming
 
-- After the shopping-only phone app: a pantry of what is already at home, a recipe book, then a meal planner. Those sit beside shopping lists. They are not list types.
+- After the shopping-only phone app: a pantry of what is already at home, a recipe book, then a meal planner. Those sit beside shopping lists. They are not list types. Recipes and Meal Planner already have placeholder tabs.
 
 - Suggest a new shopping category when none of the 22 aisles fits. This is a plan only. The cloud still has to pick one of the 22 until this is built. Show it when the assignment is a poor fit, and also from the category selection screen. A bottom banner reads New Suggested Category. Tapping it opens a page with the product names, then two tappable category suggestions with one already selected. The shopper can confirm, dismiss, or leave one of those products uncategorized.
 - Continue the premium look on the edit sheet and the type-detail rows. Keep it minimal: soft depth, no extra chrome, and no change to scroll height.

@@ -147,7 +147,7 @@ The placeholder `listicle.app/join` link is replaced by this token link. It is n
 
 ## 8. Navigation and Shop Mode
 
-The tabs are Lists and Profile.
+The tabs are Lists, Recipes, Meal Planner, and Profile. Recipes and Meal Planner are placeholders until those sections are built.
 
 Shop Mode is off the current app. Its trip code stays for a later rebuild:
 
