@@ -42,8 +42,10 @@ class MacroListProvider extends ChangeNotifier {
     required List<MacroList> lists,
     String? activeListId,
     String? combinedTypeId,
+    String currentUserId = 'u',
   }) {
     _seeded = true;
+    _seededOwnerId = currentUserId;
     _lists = List<MacroList>.of(lists);
     _activeListId = activeListId;
     _combinedTypeId = combinedTypeId;
@@ -51,6 +53,7 @@ class MacroListProvider extends ChangeNotifier {
   }
 
   bool _seeded = false;
+  String _seededOwnerId = 'u';
 
   /// Last type saved by a seeded provider. Production writes do not use this.
   @visibleForTesting
@@ -105,7 +108,10 @@ class MacroListProvider extends ChangeNotifier {
         _lists = snapshot.docs.map((doc) => MacroList.fromMap(doc.data())).toList();
         _lists.sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
 
-        if (needsStarterShoppingList(_lists)) {
+        final ownedRetired = ownedNonShoppingLists(_lists, uid);
+        if (ownedRetired.isNotEmpty) {
+          retireOwnedNonShoppingLists();
+        } else if (needsStarterShoppingList(_lists)) {
           addList('Groceries', shoppingTypeId);
         }
         final shopping = shoppingListsForSelection(_lists);
@@ -259,7 +265,49 @@ class MacroListProvider extends ChangeNotifier {
     }));
   }
 
+  bool _retiringOwnedLists = false;
+
+  /// Deletes non-shopping lists this account owns, with their items, through
+  /// [deleteList]. A list this account only edits is left, and it is not opened.
+  Future<void> retireOwnedNonShoppingLists() async {
+    if (_retiringOwnedLists) return;
+    final uid = _seeded ? _seededOwnerId : AuthService.currentUserId;
+    if (uid == null) return;
+    final ownedRetired = ownedNonShoppingLists(_lists, uid);
+    if (ownedRetired.isNotEmpty) {
+      _retiringOwnedLists = true;
+      try {
+        for (final list in ownedRetired) {
+          await deleteList(list.id);
+        }
+      } finally {
+        _retiringOwnedLists = false;
+      }
+    }
+    final openId = shoppingOpenListId(lists: _lists, activeListId: _activeListId);
+    if (openId != _activeListId) {
+      _activeListId = openId;
+    }
+    if (_seeded && needsStarterShoppingList(_lists)) {
+      final createdId = await addList('Groceries', shoppingTypeId);
+      _activeListId = createdId;
+    }
+    notifyListeners();
+  }
+
   Future<void> deleteList(String id) async {
+    if (_seeded) {
+      final target = _lists.where((list) => list.id == id).firstOrNull;
+      if (target == null) return;
+      if (target.ownerId != _seededOwnerId) return;
+      _lists = _lists.where((list) => list.id != id).toList();
+      if (_activeListId == id) {
+        _activeListId = shoppingOpenListId(lists: _lists, activeListId: _activeListId);
+      }
+      notifyListeners();
+      return;
+    }
+
     final uid = AuthService.currentUserId;
     if (uid == null) return;
 
@@ -282,7 +330,7 @@ class MacroListProvider extends ChangeNotifier {
     await trackListWrite(FirebaseFirestore.instance.collection('lists').doc(id).delete());
 
     if (_activeListId == id) {
-      _activeListId = _lists.where((l) => l.id != id).isNotEmpty ? _lists.where((l) => l.id != id).first.id : null;
+      _activeListId = shoppingOpenListId(lists: _lists.where((list) => list.id != id), activeListId: _activeListId);
       final prefs = await SharedPreferences.getInstance();
       if (_activeListId != null) {
         await prefs.setString('active_list_id', _activeListId!);

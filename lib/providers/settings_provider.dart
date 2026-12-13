@@ -78,6 +78,29 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _retiredTypeSettingsDropped = false;
+
+  /// Drops custom types and retired type maps from the device. Shopping keys stay.
+  Future<void> dropRetiredTypeSettings() async {
+    if (!_isInitialized || _retiredTypeSettingsDropped) return;
+    _retiredTypeSettingsDropped = true;
+    _customTypes.clear();
+    bool keepShopping(String typeId) => typeId == AppListType.shopping.id;
+    _axis1Groups.removeWhere((typeId, _) => !keepShopping(typeId));
+    _axis2Groups.removeWhere((typeId, _) => !keepShopping(typeId));
+    _anchorAxis1ToTop.removeWhere((typeId, _) => !keepShopping(typeId));
+    _anchorAxis2ToTop.removeWhere((typeId, _) => !keepShopping(typeId));
+    _storeAislePaths.removeWhere((typeId, _) => !keepShopping(typeId));
+    _typeDefaultSort.removeWhere((typeId, _) => !keepShopping(typeId));
+    _quickAddUnit.removeWhere((typeId, _) => !keepShopping(typeId));
+    _quickAddList.removeWhere((typeId, _) => !keepShopping(typeId));
+    _ensureSystemDefaultsExist();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('custom_list_types');
+    await _saveSettings();
+    notifyListeners();
+  }
+
   // FIXED: Added an Auto-Sanitizer to repair corrupted duplicate IDs from previous crashes
   Map<String, List<GroupConfig>> _loadGroupMap(SharedPreferences prefs, String key) {
     final jsonStr = prefs.getString(key);

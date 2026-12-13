@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 
+import '../engine/list_selection.dart';
 import '../engine/lists_tab_destination.dart';
 import '../engine/page_slide.dart';
 import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
+import '../providers/settings_provider.dart';
 import '../providers/shopping_provider.dart';
 import '../services/auth_service.dart';
 import '../theme/app_constants.dart';
@@ -35,6 +37,8 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
   late final AnimationController _tabMotion;
   late final CurvedAnimation _tabCurve;
   late final List<Widget> _screens;
+  MacroListProvider? _macros;
+  SettingsProvider? _settings;
 
   @override
   void initState() {
@@ -64,7 +68,37 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final macros = context.read<MacroListProvider>();
+    final settings = context.read<SettingsProvider>();
+    if (!identical(_macros, macros)) {
+      _macros?.removeListener(_dropRetiredSettingsWhenOwnedListsAreGone);
+      _macros = macros;
+      _macros!.addListener(_dropRetiredSettingsWhenOwnedListsAreGone);
+    }
+    if (!identical(_settings, settings)) {
+      _settings?.removeListener(_dropRetiredSettingsWhenOwnedListsAreGone);
+      _settings = settings;
+      _settings!.addListener(_dropRetiredSettingsWhenOwnedListsAreGone);
+    }
+    _dropRetiredSettingsWhenOwnedListsAreGone();
+  }
+
+  void _dropRetiredSettingsWhenOwnedListsAreGone() {
+    final uid = AuthService.currentUserId;
+    final macros = _macros;
+    final settings = _settings;
+    if (uid == null || macros == null || settings == null) return;
+    if (!macros.isInitialized || !settings.isInitialized) return;
+    if (ownedNonShoppingLists(macros.lists, uid).isNotEmpty) return;
+    settings.dropRetiredTypeSettings();
+  }
+
+  @override
   void dispose() {
+    _macros?.removeListener(_dropRetiredSettingsWhenOwnedListsAreGone);
+    _settings?.removeListener(_dropRetiredSettingsWhenOwnedListsAreGone);
     _pickerCurve.dispose();
     _pickerMotion.dispose();
     _tabCurve.dispose();

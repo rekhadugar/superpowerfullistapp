@@ -55,12 +55,12 @@ The product contract for the combined list, settings, sharing, Shop Mode, voice,
 
 ## Active
 
-- Grocery and shopping only, following `GROCERY_ONLY_PLAN.md`. Slice 0 updated the product contract. Slice 1 makes the Lists page show shopping lists and All Shopping. Slice 2 makes New List ask only for a name and save a shopping list. Slice 3 makes Organize lists open shopping Lists, Stores, and Categories, with the store aisle route. Default sort and Quick add edit shopping only. Slice 4 makes the combined view All Shopping. Slice 5 stops creating or loading other types. Shopping is the only system type. Other-type lists stay until slice 6, and only lists this account owns are deleted then.
+- Grocery and shopping only, following `GROCERY_ONLY_PLAN.md`. Slice 0 updated the product contract. Slice 1 makes the Lists page show shopping lists and All Shopping. Slice 2 makes New List ask only for a name and save a shopping list. Slice 3 makes Organize lists open shopping Lists, Stores, and Categories, with the store aisle route. Default sort and Quick add edit shopping only. Slice 4 makes the combined view All Shopping. Slice 5 stops creating or loading other types. Shopping is the only system type. Slice 6 deletes non-shopping lists this account owns, with their items. A list this account does not own stays and is not opened. Retired type settings then leave the device. An account with no shopping list gets Groceries.
 - Search on a list is still a stub in `lib/widgets/main_options_sheet.dart`. Recent items opens from that sheet.
 
 ## Upcoming
 
-- Shopping-only slices after other types stop loading: delete owned non-shopping lists; retire leftover type machinery. A non-shopping list this account does not own is not opened.
+- Shopping-only slice after owned non-shopping lists are deleted: retire leftover type machinery. A non-shopping list this account does not own is not opened.
 - After the shopping-only phone app: a pantry of what is already at home, a recipe book, then a meal planner. Those sit beside shopping lists. They are not list types.
 
 - Suggest a new shopping category when none of the 22 aisles fits. This is a plan only. The cloud still has to pick one of the 22 until this is built. Show it when the assignment is a poor fit, and also from the category selection screen. A bottom banner reads New Suggested Category. Tapping it opens a page with the product names, then two tappable category suggestions with one already selected. The shopper can confirm, dismiss, or leave one of those products uncategorized.

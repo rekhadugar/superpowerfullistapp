@@ -18,7 +18,7 @@ Rule 2 (Group Lookups): All list-grouping configuration must be accessed via Set
 
 When deleting an AppListType, you must perform a strict Cascading Delete to prevent memory leaks in SharedPreferences.
 
-MacroList Purge: Invoke MacroListProvider.deleteAllListsOfType(typeId). This will hunt down every list attached to the dying Type and physically wipe its underlying items from local storage.
+MacroList Purge: Invoke MacroListProvider.deleteList for each non-shopping list this account owns. That owner delete removes the list's items, then the list. Do not call deleteAllListsOfType for this retirement: it has no owner check. A list this account does not own stays and is not opened.
 
 Settings Purge: Invoke SettingsProvider.deleteCustomType(typeId) to wipe the taxonomy metadata, grouping dictionaries, and anchor logic.
 

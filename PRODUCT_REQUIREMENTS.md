@@ -6,7 +6,7 @@ The phone app for iOS and Android comes first. Watches, the full web and Mac app
 
 ## Shopping-only destination
 
-Listicle is a grocery and shopping app. Names stay Shopping, All Shopping, Stores, and Categories. Movies & TV, Tasks & Todos, Restaurants, Entertainment, custom types, their combined views, and the type picker leave the product. The build order is `GROCERY_ONLY_PLAN.md`. Slice 0 is this contract. Later slices change the app. Owned non-shopping lists are deleted only in that plan's deletion slice. A non-shopping list this account does not own is not opened.
+Listicle is a grocery and shopping app. Names stay Shopping, All Shopping, Stores, and Categories. Movies & TV, Tasks & Todos, Restaurants, Entertainment, custom types, their combined views, and the type picker leave the product. The build order is `GROCERY_ONLY_PLAN.md`. Slice 0 is this contract. Later slices change the app. Slice 6 deletes non-shopping lists this account owns, with their items. A non-shopping list this account does not own stays and is not opened.
 
 Pantry, a recipe book, and a meal planner sit beside shopping lists later. They are not list types, and they are not this build.
 

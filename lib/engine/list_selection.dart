@@ -30,3 +30,10 @@ String? shoppingOpenListId({
 /// All Shopping stays open only for shopping, and only when there are two lists.
 bool shoppingCombinedOpen(String? combinedTypeId, int shoppingCount) =>
     combinedTypeId == shoppingTypeId && showsCombinedList(shoppingCount);
+
+/// Non-shopping lists this account owns. A list this account only edits is left.
+List<MacroList> ownedNonShoppingLists(Iterable<MacroList> lists, String ownerId) {
+  return lists
+      .where((list) => list.typeId != shoppingTypeId && list.ownerId == ownerId)
+      .toList();
+}
