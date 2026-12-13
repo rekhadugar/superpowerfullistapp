@@ -18,7 +18,8 @@ import '../services/list_write_report.dart';
 import 'package:provider/provider.dart';
 import '../providers/list_provider.dart';
 import '../providers/theme_provider.dart';
-import 'settings_screen.dart';
+import '../models/app_list_type.dart';
+import 'type_detail_screen.dart';
 import 'default_sort_screen.dart';
 import 'quick_add_defaults_screen.dart';
 import 'completed_items_screen.dart';
@@ -455,7 +456,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _buildCardGroup(
             theme: theme,
             children: [
-              _buildActionTile(theme, icon: Icons.account_tree_outlined, title: 'Organize List Categories', trailingText: 'Custom Types', onTap: () => Navigator.push(context, SlidePageRoute(builder: (_) => const SettingsScreen(), slide: PageSlide.fromRight))),
+              _buildActionTile(theme, icon: Icons.account_tree_outlined, title: 'Organize lists', onTap: () => Navigator.push(context, SlidePageRoute(builder: (_) => TypeDetailScreen(listType: AppListType.shopping), slide: PageSlide.fromRight))),
               const Divider(height: 1, indent: 56),
               _buildActionTile(
                 theme,
