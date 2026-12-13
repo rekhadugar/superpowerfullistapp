@@ -4,16 +4,22 @@ Decisions for the work that is not already listed in `DEVELOPMENT_PLAN.md`. The 
 
 The phone app for iOS and Android comes first. Watches, the full web and Mac apps, and foldables wait until that phone app is finished. A small web page for shared links is part of sharing, not the full web app.
 
+## Shopping-only destination
+
+Listicle is a grocery and shopping app. Names stay Shopping, All Shopping, Stores, and Categories. Movies & TV, Tasks & Todos, Restaurants, Entertainment, custom types, their combined views, and the type picker leave the product. The build order is `GROCERY_ONLY_PLAN.md`. Slice 0 is this contract. Later slices change the app. Owned non-shopping lists are deleted only in that plan's deletion slice. A non-shopping list this account does not own is not opened.
+
+Pantry, a recipe book, and a meal planner sit beside shopping lists later. They are not list types, and they are not this build.
+
 ## Already in the app
 
-- Lists are grouped by type on the selection page. Each card shows the name, the active count, the total, who it is shared with, and the last change to the list itself.
+- Lists are grouped by type on the selection page. Each card shows the name, the active count, the total, who it is shared with, and the last change to the list itself. The shopping-only destination replaces those type groups with shopping lists and All Shopping.
 - An Everything card sits in its own section above the types. It does not open.
 - Two people with accounts can share a list. An email that matches a Listicle account writes an invitation. The Profile tab can accept or decline. Accepting adds that person as an editor. Items on a shared list already update live through Firestore.
 - If the email has no account, the sheet offers a share message. The link in that message is a placeholder and does not open the list.
 - Shop Mode builds one trip for one store from active shopping lists.
 - Light and dark colors exist. The app follows the phone setting. There is no in-app choice.
 - The Profile tab is a settings list. Cloud sync, export, appearance, notifications, default sort, quick-add defaults, account management, and the legal rows say they are coming soon. Haptics and the app-icon badge change only until the page is left. Text scale, Google account linking, organize lists, recent items, compact layout, and sign-out work. Text scale lives on the separate Settings page opened from the Lists gear.
-- Store and aisle setup lives under Organize Lists, then a type, then that type's groups. A shopping list does not open it directly.
+- Store and aisle setup lives under Organize Lists, then a type, then that type's groups. A shopping list does not open it directly. The shopping-only destination opens stores and categories from Organize lists, with no type hub.
 - The quick-add voice icon does nothing.
 - Group order and aisle paths are stored on the device, so two people on one list can see a different route.
 
@@ -27,7 +33,7 @@ The phone app for iOS and Android comes first. Watches, the full web and Mac app
 
 ## Decisions
 
-1. The combined view is one per list type, not one pile of every list in the app. Its name is All plus the type name: All Shopping, All Movies. A name that already starts with All is not prefixed again.
+1. The combined view is All Shopping, not one pile of every list in the app. Its name is All Shopping. A name that already starts with All is not prefixed again. Other type combined views leave with those types.
 2. The combined view is not its own saved list. Each item stays on the list it was added to. Checking it off, editing it, or deleting it writes back to that list.
 3. Shop Mode stays. All Shopping answers what is needed across the shopping lists. Shop Mode answers what to buy at one store on this trip.
 4. Profile is the only settings home. The gear on the Lists page opens that same page.
@@ -41,15 +47,15 @@ The phone app for iOS and Android comes first. Watches, the full web and Mac app
 
 ## 1. The combined list
 
-Show a type section only when that type has at least one list. The combined card is the first card only when that section has more than one list. One list does not show All. The lists the user created follow it, in their current order.
+The Lists page shows shopping lists. All Shopping is the first card only when there is more than one shopping list. One shopping list does not show All. The lists the user created follow it, in their current order.
 
-The card uses the same facts as a list card. The counts are the sums of that type's lists.
+The card uses the same facts as a list card. The counts are the sums of the shopping lists.
 
-Opening it closes the selection page and shows the items in the same rows as a normal list. The title plate uses the combined name. The chevron returns to the selection page. The Lists tab still toggles between this view and the selection page.
+Opening it closes the selection page and shows the items in the same rows as a normal list. The title plate uses All Shopping. The chevron returns to the selection page. The Lists tab still toggles between this view and the selection page.
 
-Shopping groups the combined items the way one shopping list does, by aisle. Another type uses that type's own grouping. Each row names the list the item belongs to.
+All Shopping groups the combined items the way one shopping list does, by category. Each row names the list the item belongs to.
 
-Quick add runs the same parser as that type. With one list, the item goes there. With more than one, it goes to the list this person last added to for that type, and the row says which list received it. They can change the destination before saving when more than one list exists. Closing quick add without saving leaves the last saved destination in place.
+Quick add runs the shopping parser. With one shopping list, the item goes there. With more than one, it goes to the shopping list this person last added to, and the row says which list received it. They can change the destination before saving when more than one shopping list exists. Closing quick add without saving leaves the last saved destination in place.
 
 A row swipes like a list row. A right swipe checks it off. A left swipe opens edit and delete. Edit and delete save on the item's own list, and delete can be undone. Tapping the row opens the same edit sheet.
 
@@ -57,13 +63,13 @@ Checking an item off follows the same collapse as a normal list, then the item i
 
 The combined view is not shared by itself. Share the underlying lists.
 
-A shopping combined view can start Shop Mode. Other types do not show that action.
+All Shopping can start Shop Mode.
 
 ## 2. List selection
 
-The separate Everything section above the types goes away. All Shopping lives under Shopping. All Movies lives under Movies. The same pattern is used for every type, including a type the user created.
+The separate Everything section goes away. The Lists page shows shopping lists. All Shopping is the first card when there is more than one shopping list. Movies & TV, Tasks & Todos, Restaurants, Entertainment, custom types, and their combined cards are not shown. This app does not open another person's non-shopping list.
 
-Cards, counts, share, and the slide between the selection page and the open list stay as they are. The combined card is the only new row in each section.
+Cards, counts, share, and the slide between the selection page and the open list stay as they are. All Shopping is the only combined card. New List asks for a name and saves a shopping list. There is no type picker.
 
 ## 3. Settings
 
@@ -78,11 +84,11 @@ Build these, in this order:
 | Text scale | The slider that is on the Lists Settings page today, moved here. |
 | Haptics | The switch persists. |
 | Notifications | Per-list mute, and a master switch, once push exists. Until then the row explains that alerts arrive with sharing. |
-| Organize lists | The type editor that already exists. |
-| Default sort | The starting sort for a new list of each type. An open list can still change its own sort. |
+| Organize lists | Stores and categories for shopping. The row opens that page directly. There is no type hub and no custom type. |
+| Default sort | The starting sort for a new shopping list. An open list can still change its own sort. |
 | Recent items | The page that already exists. |
 | Compact layout | The switch that already exists. |
-| Quick-add defaults | The unit and the destination list used when a typed item does not say. Shopping starts at pieces and the last shopping list. |
+| Quick-add defaults | The unit and the destination shopping list used when a typed item does not say. Shopping starts at pieces and the last shopping list. |
 | Sync | Replace the Cloud Sync row. Lists already sync. Show whether the last write succeeded. Do not build a second sync system. |
 | Export | Covered in section 7. |
 | Legal | A privacy policy, terms, and the Flutter license page. |
@@ -93,7 +99,7 @@ The app-icon badge waits for notifications. It does not ship as a switch that do
 
 A household has a name, one owner, and members who each have a Listicle account. The owner invites by email, removes a member, and renames the household. A member can leave. An account is in at most one household.
 
-A list is shared with specific people, with the household, or with both.
+A shopping list is shared with specific people, with the household, or with both. New shares use the invitation that already exists.
 
 - Sharing with a person uses the invitation that already exists. They become an editor when they accept.
 - Sharing with the household adds each current member as an editor. A person who joins the household later is invited to the lists that are shared with the household. A person who leaves, or is removed, loses those lists and keeps any list that was shared with them by name.
@@ -101,7 +107,7 @@ A list is shared with specific people, with the household, or with both.
 
 The share sheet lists current editors, pending invitations, and whether the household is included. The email field stays.
 
-Group order and the aisle route for a store are part of the shared list type, stored for every editor, not only on one phone.
+Group order and the aisle route for a store are part of the shared shopping list, stored for every editor, not only on one phone.
 
 ## 5. Live updates and alerts
 
@@ -160,7 +166,7 @@ The theme engine is later. It is the place for a chosen accent and saved custom 
 
 ## 10. Voice
 
-First, the voice icon in quick add fills the field from speech and then uses the parser that list type already has. Shopping is the first type. The person can edit the text before it saves.
+First, the voice icon in quick add fills the field from speech and then uses the shopping parser. The person can edit the text before it saves.
 
 Later, a Siri shortcut and a Google Assistant action add one spoken item to the last shopping list. Alexa, the Gemini assistant, and Home Assistant wait until there is an API for them. They are not part of the phone-app finish.
 
@@ -180,16 +186,29 @@ The full web app and the Mac app come after the phone app and the watches. They 
 
 ## 14. Stores and aisles from the list
 
-A shopping list can open store management and aisle management without going through Profile first. The same is true for another type and its two axes. The screens are the ones Organize Lists already uses. Add, rename, reorder, delete, and the per-store route do not gain a second copy of the rules.
+A shopping list can open store management and category management without going through Profile first. The screens are the ones Organize lists uses. Add, rename, reorder, delete, and the per-store route do not gain a second copy of the rules.
 
 The visual pass already planned for those rows happens with this entry, not as a separate redesign.
 
 ## Order of work
 
-1. Combined list and the selection page layout. Sections 1 and 2.
+The shopping-only build follows `GROCERY_ONLY_PLAN.md`, one slice at a time:
+
+0. This product contract.
+1. Lists page shows shopping lists and All Shopping.
+2. New List has no type picker.
+3. Organize lists opens stores and categories.
+4. Combined view is All Shopping.
+5. Stop creating or loading other types.
+6. Delete non-shopping lists this account owns. Do not delete a list this account does not own.
+7. Retire leftover type machinery.
+
+After that shopping-only shape:
+
+1. Combined list and the selection page layout, already specified above as All Shopping.
 2. Settings home. Section 3, including light, dark, and match the phone. Export waits for section 7. Notification preferences wait for section 5.
 3. Sharing finish. Sections 4, 5, 6, and 7, including the read-only web page and shared aisle routes.
-4. Shop Mode flow, and store and aisle management from the list. Sections 8 and 14.
+4. Shop Mode flow, and store and category management from the list. Sections 8 and 14.
 5. In-app voice. Section 10.
 6. Watches. Section 11.
 7. Full web and Mac apps. Section 13.
@@ -197,4 +216,4 @@ The visual pass already planned for those rows happens with this entry, not as a
 9. Theme engine. Section 9.
 10. Foldables. Section 12.
 
-Suggested categories, list search, the categorization deploy, and the on-device gesture check stay on `DEVELOPMENT_PLAN.md` and can land beside steps 1 through 4. They are not blocked by this order, and they do not move ahead of the combined list.
+Pantry, recipes, and a meal planner wait until after the shopping-only phone app. Suggested categories, list search, the categorization deploy, and the on-device gesture check stay on `DEVELOPMENT_PLAN.md` and can land beside the later shopping work. They do not move ahead of the shopping-only slices.

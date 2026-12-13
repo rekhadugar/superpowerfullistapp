@@ -1,6 +1,6 @@
 # Development plan
 
-The product contract for the combined list, settings, sharing, Shop Mode, voice, and later devices is `PRODUCT_REQUIREMENTS.md`. This file is the milestone list.
+The product contract for the combined list, settings, sharing, Shop Mode, voice, and later devices is `PRODUCT_REQUIREMENTS.md`. The shopping-only build order is `GROCERY_ONLY_PLAN.md`. This file is the milestone list.
 
 ## Completed
 
@@ -55,9 +55,13 @@ The product contract for the combined list, settings, sharing, Shop Mode, voice,
 
 ## Active
 
+- Grocery and shopping only, following `GROCERY_ONLY_PLAN.md`. Slice 0 updated this file and `PRODUCT_REQUIREMENTS.md`. Names stay Shopping, All Shopping, Stores, and Categories. Movies & TV, Tasks & Todos, Restaurants, Entertainment, custom types, their combined views, and the type picker leave the product in later slices. No Dart is removed in slice 0. No list is deleted until slice 6, and only lists this account owns.
 - Search on a list is still a stub in `lib/widgets/main_options_sheet.dart`. Recent items opens from that sheet.
 
 ## Upcoming
+
+- Shopping-only slices after the product contract: Lists page shows shopping lists and All Shopping; New List has no type picker; Organize lists opens stores and categories; combined view is All Shopping; stop creating or loading other types; delete owned non-shopping lists; retire leftover type machinery. A non-shopping list this account does not own is not opened.
+- After the shopping-only phone app: a pantry of what is already at home, a recipe book, then a meal planner. Those sit beside shopping lists. They are not list types.
 
 - Suggest a new shopping category when none of the 22 aisles fits. This is a plan only. The cloud still has to pick one of the 22 until this is built. Show it when the assignment is a poor fit, and also from the category selection screen. A bottom banner reads New Suggested Category. Tapping it opens a page with the product names, then two tappable category suggestions with one already selected. The shopper can confirm, dismiss, or leave one of those products uncategorized.
 - Continue the premium look on the edit sheet and the type-detail rows. Keep it minimal: soft depth, no extra chrome, and no change to scroll height.

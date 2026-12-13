@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- The product contract is grocery and shopping only. `PRODUCT_REQUIREMENTS.md` and `DEVELOPMENT_PLAN.md` keep the names Shopping, All Shopping, Stores, and Categories. Combined view is All Shopping. Organize lists opens stores and categories. Movies & TV, Tasks & Todos, Restaurants, Entertainment, custom types, their combined views, and the type picker leave in later slices of `GROCERY_ONLY_PLAN.md`. No list is deleted in this docs slice.
+
 ### Added
 
 - After a shopping item is added, a place named with `from` or `at` can become a store. The toast says the item was added and offers that place for 10 seconds. A downward swipe dismisses it. Yes opens a dialog with the name in an outlined field, and Save creates the store and moves the phrase onto that item. Phrases such as `from scratch`, `from the back`, and `from California` stay as they are.
