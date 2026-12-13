@@ -12,7 +12,7 @@ import '../widgets/list_item_entry.dart';
 import '../widgets/page_title_bar.dart';
 import '../widgets/section_header.dart';
 
-/// Recent items from every list of the open combined view.
+/// Recent items from every shopping list in All Shopping.
 class CombinedRecentScreen extends StatelessWidget {
   const CombinedRecentScreen({super.key});
 

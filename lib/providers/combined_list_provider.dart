@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../engine/canonical_aisles.dart';
 import '../engine/checkoff_cue.dart';
 import '../engine/combined_list.dart';
+import '../engine/list_selection.dart';
 import '../engine/quick_add_defaults.dart';
 import '../engine/completion_history.dart';
 import '../models/completion_event.dart';
@@ -24,7 +25,7 @@ import '../services/category_override_store.dart';
 import '../services/cloud_categorization_service.dart';
 import '../services/list_write_report.dart';
 
-/// Items from every list of one type. A check-off writes back to the item's list.
+/// Items from every shopping list. A check-off writes back to the item's list.
 class CombinedListProvider extends ChangeNotifier {
   String? _typeId;
   final Map<String, String> _names = {};
@@ -84,12 +85,12 @@ class CombinedListProvider extends ChangeNotifier {
   }
 
   void watch(String? typeId, List<MacroList> lists) {
-    if (typeId == null) {
+    if (typeId != shoppingTypeId) {
       _stop();
       return;
     }
 
-    final members = lists.where((list) => list.typeId == typeId).toList();
+    final members = shoppingListsForSelection(lists);
     for (final list in members) {
       _names[list.id] = list.name;
     }
@@ -367,9 +368,8 @@ class CombinedListProvider extends ChangeNotifier {
     Map<String, String> dictionary = const {},
   }) {
     final typeId = _typeId;
-    if (typeId == null || AuthService.currentUserId == null) return null;
+    if (typeId == null || typeId != shoppingTypeId || AuthService.currentUserId == null) return null;
 
-    final shopping = typeId == shoppingTypeId;
     final resolved = resolveShoppingInput(
       rawTitle: title,
       tags: tags,
@@ -377,7 +377,7 @@ class CombinedListProvider extends ChangeNotifier {
       category: category,
       quantity: quantity,
       unit: unit,
-      shoppingList: shopping,
+      shoppingList: true,
       categoryManuallyChosen: categoryManuallyChosen,
       storeManuallyChosen: storeManuallyChosen,
       knownStores: storeNames,
@@ -433,7 +433,7 @@ class CombinedListProvider extends ChangeNotifier {
         .doc(item.id)
         .set(item.toMap()))
         .then((_) {
-      if (!shopping || resolved.categorizationSource != 'fallback_miss') return;
+      if (resolved.categorizationSource != 'fallback_miss') return;
       CloudCategorizationService.instance.applyIfStillMiss(
         listId: listId,
         itemId: item.id,

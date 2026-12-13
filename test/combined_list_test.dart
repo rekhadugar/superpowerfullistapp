@@ -50,9 +50,8 @@ SourcedListItem _item({
 }
 
 void main() {
-  test('only a shopping combined view can start a trip', () {
+  test('All Shopping can start a trip', () {
     expect(showsShopThis(shoppingTypeId), isTrue);
-    expect(showsShopThis('sys_movies'), isFalse);
     expect(showsShopThis(null), isFalse);
   });
 
@@ -62,10 +61,9 @@ void main() {
     expect(showsCombinedList(2), isTrue);
   });
 
-  test('a type combined list is named All plus the type', () {
+  test('the shopping combined view is named All Shopping', () {
     expect(combinedListTitle('Shopping'), 'All Shopping');
-    expect(combinedListTitle('Movies & TV'), 'All Movies & TV');
-    expect(combinedListTitle(' All Movies '), 'All Movies');
+    expect(combinedListTitle(' All Shopping '), 'All Shopping');
     expect(combinedListTitle(''), 'All');
   });
 

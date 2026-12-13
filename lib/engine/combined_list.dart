@@ -8,7 +8,7 @@ import 'item_reuse.dart';
 /// The All card is useful only when the section has more than one list.
 bool showsCombinedList(int listCount) => listCount > 1;
 
-/// All Shopping can start a trip. Another type's combined view cannot.
+/// All Shopping can start a trip.
 bool showsShopThis(String? typeId) => typeId == shoppingTypeId;
 
 /// The list a quick add uses. [lastUsedId] wins while it is still a member.
@@ -87,7 +87,7 @@ CombinedAddPlan planCombinedAdd({
   );
 }
 
-/// The selection card and the title for every list of one type.
+/// The All Shopping card and title.
 /// `Shopping` becomes `All Shopping`. A name that already starts with All stays.
 String combinedListTitle(String typeName) {
   final name = typeName.trim();

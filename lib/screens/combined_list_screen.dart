@@ -5,10 +5,11 @@ import 'package:provider/provider.dart';
 
 import '../engine/canonical_aisles.dart';
 import '../engine/combined_list.dart';
-import '../engine/quick_add_defaults.dart';
+import '../engine/list_selection.dart';
 import '../engine/quick_add_merge.dart';
 import '../engine/store_offer.dart';
 import '../engine/sort_mode_engine.dart';
+import '../models/app_list_type.dart';
 import '../models/macro_list.dart';
 import '../providers/combined_list_provider.dart';
 import '../providers/list_provider.dart';
@@ -29,7 +30,7 @@ import '../widgets/store_offer_prompt.dart';
 import '../widgets/slide_page_route.dart';
 import 'combined_recent_screen.dart';
 
-/// Every active item from the lists of one type.
+/// Every active item from the shopping lists.
 /// Quick add writes to one of those lists. A swipe writes back to the item's list.
 class CombinedListScreen extends StatefulWidget {
   final VoidCallback? onBack;
@@ -87,17 +88,13 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
   }
 
   List<MacroList> _members(MacroListProvider macro) {
-    final typeId = macro.combinedTypeId;
-    if (typeId == null) return const [];
-    return macro.lists.where((list) => list.typeId == typeId).toList();
+    if (macro.combinedTypeId != shoppingTypeId) return const [];
+    return shoppingListsForSelection(macro.lists);
   }
 
   String? _chosenDestination(List<String> ids, CombinedListProvider combined) {
     if (_destinationId != null && ids.contains(_destinationId)) return _destinationId;
-    final typeId = context.read<MacroListProvider>().combinedTypeId;
-    final preferred = typeId == null
-        ? null
-        : context.read<SettingsProvider>().preferredAddList(typeId);
+    final preferred = context.read<SettingsProvider>().preferredAddList(shoppingTypeId);
     return combined.destinationId(ids, preferredId: preferred);
   }
 
@@ -119,8 +116,6 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
   void _rebuildSuggestions(String text) {
     final macro = context.read<MacroListProvider>();
     final settings = context.read<SettingsProvider>();
-    final typeId = macro.combinedTypeId;
-    final shopping = typeId == shoppingTypeId;
     final members = _members(macro);
     final listId = _chosenDestination(
       members.map((list) => list.id).toList(),
@@ -132,12 +127,10 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
         personal: listId == null
             ? const []
             : suggestionItemsFromList(context.read<CombinedListProvider>().itemsOn(listId)),
-        dictionary: shopping ? DictionaryService.entries : const {},
-        overrides: shopping ? CategoryOverrideStore.instance.current : const {},
-        knownStores: typeId == null
-            ? const []
-            : settings.getAxis1Groups(typeId).map((group) => group.name).toList(),
-        shoppingList: shopping,
+        dictionary: DictionaryService.entries,
+        overrides: CategoryOverrideStore.instance.current,
+        knownStores: settings.getAxis1Groups(shoppingTypeId).map((group) => group.name).toList(),
+        shoppingList: true,
       );
     });
   }
@@ -163,9 +156,8 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
     _quickAddFocus.unfocus();
   }
 
-  String _unitDefault(String? typeId) {
-    if (typeId == null) return unsaidUnit;
-    return context.read<SettingsProvider>().defaultUnitFor(typeId);
+  String _unitDefault() {
+    return context.read<SettingsProvider>().defaultUnitFor(shoppingTypeId);
   }
 
   void _submitQuickAddFromKeyboard() {
@@ -189,16 +181,14 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
       return;
     }
     final macro = context.read<MacroListProvider>();
-    final typeId = macro.combinedTypeId;
     final members = _members(macro);
     final listId = _chosenDestination(
       members.map((list) => list.id).toList(),
       context.read<CombinedListProvider>(),
     );
-    if (typeId == null || listId == null) return;
+    if (macro.combinedTypeId != shoppingTypeId || listId == null) return;
 
     final settings = context.read<SettingsProvider>();
-    final shopping = typeId == shoppingTypeId;
     final createdId = context.read<CombinedListProvider>().addItem(
           listId: listId,
           title: text,
@@ -206,17 +196,17 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
           store: store ?? 'Any',
           category: category ?? settings.fallbackAisle,
           quantity: quantity,
-          unit: unit ?? _unitDefault(typeId),
-          storeNames: settings.getAxis1Groups(typeId).map((group) => group.name).toList(),
+          unit: unit ?? _unitDefault(),
+          storeNames: settings.getAxis1Groups(shoppingTypeId).map((group) => group.name).toList(),
           fallbackAisle: settings.fallbackAisle,
           categoryManuallyChosen: categoryManuallyChosen,
-          overrides: shopping ? CategoryOverrideStore.instance.current : const {},
-          dictionary: shopping ? DictionaryService.entries : const {},
+          overrides: CategoryOverrideStore.instance.current,
+          dictionary: DictionaryService.entries,
         );
-    if (shopping && createdId != null) {
+    if (createdId != null) {
       final offer = proposeStoreOffer(
         rawTitle: typed.isEmpty ? text : typed,
-        knownStores: settings.getAxis1Groups(typeId).map((group) => group.name).toList(),
+        knownStores: settings.getAxis1Groups(shoppingTypeId).map((group) => group.name).toList(),
         dictionaryKeys: DictionaryService.entries.keys.toSet(),
       );
       if (offer != null) {
@@ -225,10 +215,10 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
           offer: offer,
           onSave: (typedName) {
             if (!mounted) return;
-            final groups = settings.getAxis1Groups(typeId).map((group) => group.name).toList();
+            final groups = settings.getAxis1Groups(shoppingTypeId).map((group) => group.name).toList();
             final name = confirmedStoreName(typedName, groups);
             if (name.isEmpty) return;
-            if (!groups.contains(name)) settings.addGroup(typeId, name, '', isAxis1: true);
+            if (!groups.contains(name)) settings.addGroup(shoppingTypeId, name, '', isAxis1: true);
             context.read<CombinedListProvider>().acceptStoreOffer(
               listId: listId,
               itemId: createdId,
@@ -305,15 +295,14 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
     context.read<CombinedListProvider>().watch(typeId, macro.lists);
     final combined = context.watch<CombinedListProvider>();
 
-    final type = typeId == null ? null : settings.getTypeById(typeId);
-    final title = combinedListTitle(type?.name ?? '');
+    final title = combinedListTitle(AppListType.shopping.name);
     final members = _members(macro);
     final memberIds = members.map((list) => list.id).toList();
     final destinationId = _chosenDestination(memberIds, combined);
     final destination = members.where((list) => list.id == destinationId).firstOrNull;
     final sections = combinedSections(
       combined.items,
-      groupOrder: typeId == null ? const [] : settings.getAxis2Groups(typeId).map((group) => group.name).toList(),
+      groupOrder: settings.getAxis2Groups(shoppingTypeId).map((group) => group.name).toList(),
     );
 
     final geometry = FluidGeometry(MediaQuery.textScalerOf(context).scale(1.0));
@@ -522,7 +511,7 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
                             query: _quickAddQuery.trim(),
                             suggestions: _liveSuggestions,
                             geometry: geometry,
-                            onCreate: () => _commitQuickAdd(_quickAddQuery.trim(), 'Everything Else', 'Any', _unitDefault(context.read<MacroListProvider>().combinedTypeId)),
+                            onCreate: () => _commitQuickAdd(_quickAddQuery.trim(), 'Everything Else', 'Any', _unitDefault()),
                             onSuggestion: (item) => _commitQuickAdd(
                               item.title,
                               item.category,
