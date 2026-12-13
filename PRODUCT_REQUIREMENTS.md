@@ -6,7 +6,7 @@ The phone app for iOS and Android comes first. Watches, the full web and Mac app
 
 ## Shopping-only destination
 
-Listicle is a grocery and shopping app. Names stay Shopping, All Shopping, Stores, and Categories. Movies & TV, Tasks & Todos, Restaurants, Entertainment, custom types, their combined views, and the type picker leave the product. The build order is `GROCERY_ONLY_PLAN.md`. Slice 0 is this contract. Later slices change the app. Slice 6 deletes non-shopping lists this account owns, with their items. A non-shopping list this account does not own stays and is not opened. Slice 7 retires leftover custom-type APIs, the unused ListType enum, and comments that treated the app as a generic taxonomy. Shopping lists stay.
+Listicle is a grocery and shopping app. Names stay Shopping, All Shopping, Stores, and Categories. Movies & TV, Tasks & Todos, Restaurants, Entertainment, custom types, their combined views, and the type picker leave the product. The build order is `GROCERY_ONLY_PLAN.md`. Slice 0 is this contract. Later slices change the app. Slice 6 deletes non-shopping lists this account owns, with their items. A non-shopping list this account does not own stays and is not opened. Slice 7 retires leftover custom-type APIs, the unused ListType enum, and comments that treated the app as a generic taxonomy. Shopping lists stay. Shop Mode is off the current app. All Shopping is enough for shopping. The Shop Mode code stays in the repository for a later rebuild.
 
 Pantry, a recipe book, and a meal planner sit beside shopping lists later. They are not list types, and they are not this build.
 
@@ -35,7 +35,7 @@ Pantry, a recipe book, and a meal planner sit beside shopping lists later. They 
 
 1. The combined view is All Shopping, not one pile of every list in the app. Its name is All Shopping. A name that already starts with All is not prefixed again. Other type combined views leave with those types.
 2. The combined view is not its own saved list. Each item stays on the list it was added to. Checking it off, editing it, or deleting it writes back to that list.
-3. Shop Mode stays. All Shopping answers what is needed across the shopping lists. Shop Mode answers what to buy at one store on this trip.
+3. Shop Mode is off the current app. All Shopping answers what is needed across the shopping lists. A later rebuild can bring back a one-store trip.
 4. Profile is the only settings home. The gear on the Lists page opens that same page.
 5. An account belongs to one household in the first version.
 6. A person without the app can open a link and view the list on the web. They can edit after they install Listicle and sign in, and only when the sender invited them to edit.
@@ -63,7 +63,7 @@ Checking an item off follows the same collapse as a normal list, then the item i
 
 The combined view is not shared by itself. Share the underlying lists.
 
-All Shopping can start Shop Mode.
+All Shopping does not start Shop Mode.
 
 ## 2. List selection
 
@@ -147,14 +147,17 @@ The placeholder `listicle.app/join` link is replaced by this token link. It is n
 
 ## 8. Navigation and Shop Mode
 
-The tabs stay Lists, Shop, and Profile.
+The tabs are Lists and Profile.
 
-Shop Mode stays. Its flow becomes:
+Shop Mode is off the current app. Its trip code stays for a later rebuild:
 
-- Opening Shop with nothing to buy says so, and does not ask for a store.
-- Otherwise it asks for the store, remembering the last store this person used.
-- A shopping list and the shopping combined view can open that same trip with Shop this.
-- Leaving the trip returns to the tab the person came from.
+- `lib/providers/shopping_provider.dart`
+- `lib/screens/shopping_mode_screen.dart`
+- `lib/engine/shopping_mode_engine.dart`
+- `lib/widgets/shopping_item_tile.dart`
+- `lib/widgets/shopping_store_picker.dart`
+
+A later rebuild can restore the Shop tab and Shop this. Until then, All Shopping is the shopping view.
 
 The combined view does not get a tab.
 
@@ -208,7 +211,7 @@ After that shopping-only shape:
 1. Combined list and the selection page layout, already specified above as All Shopping.
 2. Settings home. Section 3, including light, dark, and match the phone. Export waits for section 7. Notification preferences wait for section 5.
 3. Sharing finish. Sections 4, 5, 6, and 7, including the read-only web page and shared aisle routes.
-4. Shop Mode flow, and store and category management from the list. Sections 8 and 14.
+4. Rebuild Shop Mode later, and store and category management from the list. Sections 8 and 14.
 5. In-app voice. Section 10.
 6. Watches. Section 11.
 7. Full web and Mac apps. Section 13.

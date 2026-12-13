@@ -50,8 +50,8 @@ SourcedListItem _item({
 }
 
 void main() {
-  test('All Shopping can start a trip', () {
-    expect(showsShopThis(shoppingTypeId), isTrue);
+  test('All Shopping does not start Shop Mode', () {
+    expect(showsShopThis(shoppingTypeId), isFalse);
     expect(showsShopThis(null), isFalse);
   });
 

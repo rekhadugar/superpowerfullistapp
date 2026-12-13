@@ -67,7 +67,7 @@ The product contract for the combined list, settings, sharing, Shop Mode, voice,
 - Finish the rest of the settings home. Export waits for sharing. Privacy, terms, and the Flutter license page are still placeholders. The custom theme engine waits until the phone apps are finished.
 - Finish sharing from that file: one household per account, edit invites, a read-only web link for someone without the app, push alerts, export, and a message copy. The current join link is a placeholder until that page exists.
 - Shared lists use one group order and one aisle route per store, stored in Firestore. Until that slice ships, both stay on the device.
-- Improve Shop Mode's entry and exit, including Shop this on a single shopping list, and open store and aisle management from the list. Both are specified in `PRODUCT_REQUIREMENTS.md`. All Shopping already opens that trip.
+- Shop Mode is off the current app. Rebuild it later. The parked code lives in `ShoppingProvider`, `ShoppingModeScreen`, `ShoppingModeEngine`, `ShoppingItemTile`, and `ShoppingStorePicker`. Store and aisle management from the list is still specified in `PRODUCT_REQUIREMENTS.md`.
 - After the phone app: in-app voice, then watches, then the full web and Mac apps. Phone assistants and home assistants follow. Foldables are last.
 - Deploy `categorizeShoppingItem` after `GEMINI_API_KEY` is stored in Secret Manager. The function is Gen 2, `nodejs24`, region `us-central1`.
 - Confirm drag, section order, and store routes on a device. Unit tests pass. The gesture has not been exercised on a phone in this session.

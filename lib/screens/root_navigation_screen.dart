@@ -10,13 +10,11 @@ import '../engine/page_slide.dart';
 import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
-import '../providers/shopping_provider.dart';
 import '../services/auth_service.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import 'list_selection_screen.dart';
 import 'main_screen.dart';
-import 'shopping_mode_screen.dart';
 import 'profile_screen.dart'; // FIXED: Added new import
 
 class RootNavigationScreen extends StatefulWidget {
@@ -61,8 +59,7 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
       reverseCurve: Curves.easeInCubic,
     );
     _screens = [
-      MainScreen(onBackToSelection: _showSelection, onShopThis: _openShop),
-      const ShoppingModeScreen(),
+      MainScreen(onBackToSelection: _showSelection),
       const ProfileScreen(),
     ];
   }
@@ -120,16 +117,6 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
     _pickerMotion.value = 0;
   }
 
-  void _openShop() {
-    setState(() {
-      _beginTabSlide(1);
-      _snapToList();
-    });
-    context.read<ShoppingProvider>().initializeShoppingMode(
-      context.read<MacroListProvider>().lists,
-    );
-  }
-
   void _beginTabSlide(int index) {
     if (index == _currentIndex) return;
     _tabFrom = _currentIndex;
@@ -182,11 +169,6 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
             } else {
               _hideSelection();
             }
-            return;
-          }
-
-          if (index == 1) {
-            _openShop();
             return;
           }
 
@@ -313,8 +295,7 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
                 child: Row(
                   children: [
                     _buildNavItem(Icons.format_list_bulleted_rounded, 'Lists', 0, theme),
-                    _buildNavItem(Icons.storefront_rounded, 'Shop Mode', 1, theme),
-                    _buildNavItem(Icons.person_outline_rounded, 'Profile', 2, theme),
+                    _buildNavItem(Icons.person_outline_rounded, 'Profile', 1, theme),
                   ],
                 ),
               ),

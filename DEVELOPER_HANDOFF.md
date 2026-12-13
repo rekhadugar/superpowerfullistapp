@@ -16,6 +16,8 @@ Rule 2 (Group Lookups): Shopping group configuration must be accessed via Settin
 
 Owned non-shopping lists were deleted in the shopping-only deletion slice. `MacroListProvider.deleteList` remains the owner delete: it removes the list's items, then the list. A list this account does not own stays and is not opened. Custom-type create and delete APIs are gone. `SettingsProvider.dropRetiredTypeSettings` drops leftover custom types and retired type maps from the device and keeps shopping keys. Do not delete a shopping list as part of that cleanup.
 
+Shop Mode is off the current product. Do not wire the Shop tab or Shop this back in unless that rebuild is requested. The parked trip lives in `ShoppingProvider`, `ShoppingModeScreen`, `ShoppingModeEngine`, `ShoppingItemTile`, and `ShoppingStorePicker`.
+
 3. Component Contract & Immutable Design Guide
 
 Listicle enforces a strict separation of concerns to prevent layout thrashing and maintain constant-time $O(1)$ scrolling math.

@@ -80,7 +80,7 @@ void main() {
     expect(shoppingCombinedOpen(shoppingTypeId, 2), isTrue);
     expect(shoppingCombinedOpen(shoppingTypeId, 1), isFalse);
     expect(shoppingCombinedOpen('sys_movies', 2), isFalse);
-    expect(showsShopThis(shoppingTypeId), isTrue);
+    expect(showsShopThis(shoppingTypeId), isFalse);
     expect(combinedListTitle('Shopping'), 'All Shopping');
   });
 

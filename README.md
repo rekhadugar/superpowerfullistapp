@@ -18,7 +18,7 @@ Strict State Separation: Intent management (Fluid Editing vs. Batch Selection vs
 
 ✨ Key Features
 
-Listicle is a grocery and shopping app. Shopping lists use Stores and Categories. All Shopping combines shopping lists. Shop Mode walks one store.
+Listicle is a grocery and shopping app. Shopping lists use Stores and Categories. All Shopping combines shopping lists. Shop Mode is off the current app and can be rebuilt later.
 
 Add/Edit sheets, batch action bars, and list rendering read the shopping type's axis labels.
 
