@@ -77,7 +77,7 @@ const Set<String> _nonFoodHeads = {
   'usb',
 };
 
-/// Tier 1 then Tier 2 for a shopping list. Other list types are returned unchanged.
+/// Tier 1 then Tier 2 for a shopping list. A list that is not shopping is returned unchanged.
 ShoppingResolution resolveShoppingInput({
   required String rawTitle,
   required List<String> tags,

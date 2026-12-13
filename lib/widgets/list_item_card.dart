@@ -222,7 +222,6 @@ class _ListItemCardState extends State<ListItemCard> with SingleTickerProviderSt
     // FIXED: Instantiate the active geometry constraints
     final geometry = FluidGeometry(textScale);
 
-    // --- ALIAS MAPPING ENGINE ---
     final macroProvider = context.watch<MacroListProvider>();
     final settings = context.watch<SettingsProvider>();
     final typeId = macroProvider.activeList?.typeId ?? 'sys_shopping';

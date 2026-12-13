@@ -13,10 +13,7 @@ class SettingsProvider extends ChangeNotifier {
   bool _isInitialized = false;
   bool get isInitialized => _isInitialized;
 
-  // --- DYNAMIC TAXONOMY STATE ---
-  final List<AppListType> _customTypes = [];
-
-  // Data Maps keyed by AppListType.id
+  // Shopping group maps, keyed by AppListType.id
   Map<String, List<GroupConfig>> _axis1Groups = {};
   Map<String, List<GroupConfig>> _axis2Groups = {};
 
@@ -50,7 +47,7 @@ class SettingsProvider extends ChangeNotifier {
   Future<void> _loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
 
-    // Custom types stay on the device unread. Shopping is the only loaded type.
+    // Shopping is the only loaded type.
 
     // 2. Load Maps (Now passes through the Auto-Sanitizer)
     _axis1Groups = _loadGroupMap(prefs, 'map_axis1_groups');
@@ -84,7 +81,6 @@ class SettingsProvider extends ChangeNotifier {
   Future<void> dropRetiredTypeSettings() async {
     if (!_isInitialized || _retiredTypeSettingsDropped) return;
     _retiredTypeSettingsDropped = true;
-    _customTypes.clear();
     bool keepShopping(String typeId) => typeId == AppListType.shopping.id;
     _axis1Groups.removeWhere((typeId, _) => !keepShopping(typeId));
     _axis2Groups.removeWhere((typeId, _) => !keepShopping(typeId));
@@ -284,9 +280,6 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // --- CUSTOM TYPE MANAGEMENT ---
-  void createCustomType(String name, String axis1Label, String axis2Label) {}
-
   // --- GROUP OPERATIONS ---
   void toggleAnchor(String typeId, {required bool isAxis1}) {
     if (isAxis1) {
@@ -383,22 +376,4 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // --- CASCADING DELETE PROTOCOL ---
-  void deleteCustomType(String typeId) {
-    // 1. Failsafe: Prevent deletion of core system types
-    if (AppListType.systemDefaults.any((sys) => sys.id == typeId)) return;
-
-    // 2. Remove the Type
-    _customTypes.removeWhere((t) => t.id == typeId);
-
-    // 3. Wipe the associated group dictionaries and anchors
-    _axis1Groups.remove(typeId);
-    _axis2Groups.remove(typeId);
-    _anchorAxis1ToTop.remove(typeId);
-    _anchorAxis2ToTop.remove(typeId);
-    _storeAislePaths.remove(typeId);
-
-    _saveSettings();
-    notifyListeners();
-  }
 }

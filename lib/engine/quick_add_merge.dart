@@ -124,7 +124,7 @@ String _formatWord(String word) {
 }
 
 /// Shopping suggestions come from the open list, Tier 1 overrides, and the
-/// synced dictionary. Other list types use the open list only.
+/// synced dictionary. A list that is not shopping uses the open list only.
 ///
 /// The match runs on the item text after a leading quantity, unit, or store
 /// is removed. That typed amount and store are copied onto every row.

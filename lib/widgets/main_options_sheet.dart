@@ -56,7 +56,6 @@ class MainOptionsSheet extends StatelessWidget {
     final settings = context.watch<SettingsProvider>();
     final theme = Theme.of(context);
 
-    // ALIAS MAPPING: Fetch dynamic taxonomy labels
     final typeId = macroProvider.activeList?.typeId ?? 'sys_shopping';
     final appType = settings.getTypeById(typeId);
 
@@ -119,7 +118,6 @@ class MainOptionsSheet extends StatelessWidget {
             physics: const BouncingScrollPhysics(),
             child: Row(
               children: [
-                // FIXED: Inject dynamic taxonomy labels for the list grouping modes
                 _buildGroupButton(context, sortModeLabel(SortMode.categories, axis1Label: appType.axis1Label, axis2Label: appType.axis2Label), SortMode.categories, provider.currentSortMode, provider),
                 _buildGroupButton(context, sortModeLabel(SortMode.types, axis1Label: appType.axis1Label, axis2Label: appType.axis2Label), SortMode.types, provider.currentSortMode, provider),
                 _buildGroupButton(context, sortModeLabel(SortMode.az, axis1Label: appType.axis1Label, axis2Label: appType.axis2Label), SortMode.az, provider.currentSortMode, provider),

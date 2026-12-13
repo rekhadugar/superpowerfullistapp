@@ -109,7 +109,6 @@ class ListProvider extends ChangeNotifier {
   }
 
   final Map<String, double> _draftQuantities = {};
-  final String currentListType = 'Shopping';
 
   // --- AGILE DICTIONARY STATE ---
   List<String> get activeCategoryDictionary {
@@ -411,7 +410,7 @@ class ListProvider extends ChangeNotifier {
     if (writes > 0) trackListWrite(batch.commit());
   }
 
-  /// Copies the open list type's section order into the display builder.
+  /// Copies the shopping list's section order into the display builder.
   /// Does not notify. Call this during build, before reading [displayList].
   void stageGroupOrder(List<String> typeOrder, List<String> categoryOrder) {
     if (_sameOrder(preferredTypeOrder, typeOrder) && _sameOrder(preferredCategoryOrder, categoryOrder)) return;

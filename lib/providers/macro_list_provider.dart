@@ -372,37 +372,4 @@ class MacroListProvider extends ChangeNotifier {
     notifyListeners();
     if (writes > 0) await trackListWrite(batch.commit());
   }
-
-  Future<void> deleteAllListsOfType(String typeId) async {
-    final uid = AuthService.currentUserId;
-    if (uid == null) return;
-
-    final listsToDelete = _lists.where((l) => l.typeId == typeId).toList();
-    if (listsToDelete.isEmpty) return;
-
-    final batch = FirebaseFirestore.instance.batch();
-
-    for (var list in listsToDelete) {
-      final listRef = FirebaseFirestore.instance.collection('lists').doc(list.id);
-      batch.delete(listRef);
-
-      final itemsSnapshot = await listRef.collection('items').get();
-      for (var doc in itemsSnapshot.docs) {
-        batch.delete(doc.reference);
-      }
-    }
-    await trackListWrite(batch.commit());
-
-    if (listsToDelete.any((l) => l.id == _activeListId)) {
-      final remaining = _lists.where((l) => l.typeId != typeId).toList();
-      _activeListId = remaining.isNotEmpty ? remaining.first.id : null;
-
-      final prefs = await SharedPreferences.getInstance();
-      if (_activeListId != null) {
-        await prefs.setString('active_list_id', _activeListId!);
-      } else {
-        await prefs.remove('active_list_id');
-      }
-    }
-  }
 }

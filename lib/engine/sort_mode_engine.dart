@@ -4,8 +4,8 @@ import '../models/list_item.dart';
 
 /// The active layout state for the list viewport.
 enum SortMode {
-  types,       // Generic Macro: Shops, Platforms, Assignees
-  categories,  // Generic Micro: Aisles, Genres, Statuses
+  types,       // Stores
+  categories,  // Categories
   customFlat,  // 1D Array: Manual Drag & Drop ordering
   az,          // 1D Array: Alphabetical
   za,          // 1D Array: Reverse Alphabetical
@@ -23,7 +23,7 @@ abstract class SortStrategy {
 // STRATEGY IMPLEMENTATIONS
 // ==========================================
 
-/// Groups by 'Type' (e.g., Shops, Streaming Platforms)
+/// Groups by store.
 class TypeSortStrategy implements SortStrategy {
   @override
   List<dynamic> flatten(List<ListItem> items, {List<String>? groupOrder}) {
@@ -73,7 +73,7 @@ class TypeSortStrategy implements SortStrategy {
   }
 }
 
-/// Groups by 'Category' (e.g., Aisles, Genres)
+/// Groups by category.
 class CategorySortStrategy implements SortStrategy {
   @override
   List<dynamic> flatten(List<ListItem> items, {List<String>? groupOrder}) {

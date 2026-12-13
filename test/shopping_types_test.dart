@@ -41,26 +41,29 @@ void main() {
     expect(AppListType.systemDefaults.single.id, shoppingTypeId);
   });
 
-  test('custom types stay unread and retired groups are not seeded', () async {
+  test('shopping stays the only loaded type', () async {
     SharedPreferences.setMockInitialValues({
       'custom_list_types': jsonEncode([
-        AppListType(
-          id: 'custom_wine',
-          name: 'Wine',
-          axis1Label: 'Region',
-          axis2Label: 'Varietal',
-          iconCodePoint: Icons.list.codePoint,
-        ).toMap(),
+        {
+          'id': 'custom_wine',
+          'name': 'Wine',
+          'axis1Label': 'Region',
+          'axis2Label': 'Varietal',
+          'iconCodePoint': Icons.list.codePoint,
+        },
       ]),
     });
     final settings = SettingsProvider();
     await _waitForSettings(settings);
 
-    expect(settings.allTypes.map((type) => type.id), [shoppingTypeId]);
-    expect(settings.getTypeById('custom_wine').id, shoppingTypeId);
+    expect(settings.allTypes, [AppListType.shopping]);
+    expect(settings.getTypeById('custom_wine'), AppListType.shopping);
+    expect(settings.getTypeById(shoppingTypeId).axis1Label, AppListType.shopping.axis1Label);
+    expect(settings.getTypeById(shoppingTypeId).axis2Label, AppListType.shopping.axis2Label);
     expect(settings.getAxis1Groups('sys_movies'), isEmpty);
     expect(settings.getAxis2Groups('sys_movies'), isEmpty);
     expect(settings.getAxis1Groups(shoppingTypeId), isNotEmpty);
+    expect(settings.getAxis2Groups(shoppingTypeId), isNotEmpty);
   });
 
   test('a new list cannot be created as another type', () async {

@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Leftover type machinery is gone. Custom-type create and delete, the unused ListType enum, the unused type-wide list purge, and retired system types other than shopping are removed. Shopping stays, with its Stores and Categories labels. Shopping lists are not deleted by this cleanup.
 - Owned non-shopping lists are deleted with their items through the existing owner delete. A list this account does not own stays and is not opened. After those deletes, retired type settings leave the device. An account with no shopping list then gets Groceries.
 - Shopping is the only system type. Custom types are not loaded, retired types are not given new groups, and a new list cannot be saved as another type. A new share is a shopping-list share on the existing invitation. Other-type lists are not deleted in this slice.
 - The combined view is All Shopping. It reads shopping lists, uses the shopping dictionary and store offer, and can start Shop this. Branches that served another type's combined view are gone from that path. Other-type lists are not deleted in this slice.

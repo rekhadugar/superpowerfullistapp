@@ -1,6 +1,6 @@
 Listicle V2 🚀
 
-Listicle V2 is a high-performance, real-time grocery and task management application engineered specifically for $120\text{Hz}$ mobile displays. Moving away from standard render-driven layout trees, Listicle utilizes a Math-Driven, Deterministic Architecture to achieve zero frame drops, $O(1)$ scrolling math, and seamless collaborative concurrency.
+Listicle V2 is a high-performance, real-time grocery and shopping application engineered specifically for $120\text{Hz}$ mobile displays. Moving away from standard render-driven layout trees, Listicle utilizes a Math-Driven, Deterministic Architecture to achieve zero frame drops, $O(1)$ scrolling math, and seamless collaborative concurrency.
 
 Lead Developer / Product Manager: Dhiraj Dugar
 
@@ -16,19 +16,17 @@ Hardware-Accelerated Physics: Sticky headers and sliding App Bars are isolated i
 
 Strict State Separation: Intent management (Fluid Editing vs. Batch Selection vs Quick Add) is mathematically isolated at the provider level, ensuring complex UI overlays never collide or freeze the render pipeline.
 
-✨ Key Features (v2.2 Dynamic Taxonomy Engine)
+✨ Key Features
 
-Listicle V2 is no longer just a "Shopping" app; it is a polymorphic categorization engine.
+Listicle is a grocery and shopping app. Shopping lists use Stores and Categories. All Shopping combines shopping lists. Shop Mode walks one store.
 
-Infinite Custom Types: Users can create custom taxonomies (e.g., a "Wine Collection" sorted by "Region" and "Varietal").
-
-Alias Mapping: The entire UI dynamically morphs to reflect the active list's taxonomy. Add/Edit sheets, batch action bars, and list rendering automatically adopt the correct contextual labels.
+Add/Edit sheets, batch action bars, and list rendering read the shopping type's axis labels.
 
 Rapid-Fire Quick Add: A dynamically scaling, fluid AppBar pill that leverages a modal barrier and WidgetsBindingObserver for bulletproof, keyboard-aware data entry without layout thrashing. Items added via Rapid-Fire are flashed and snapped into view $O(1)$ using Temporary Scroll Expansion math.
 
 Smart Dictionary Orchestrator: The Provider engine aggregates system defaults, cross-list cloud items, and active list items to dynamically populate a Smart Suggestions overlay during quick add, instantly auto-filling stores, categories, and units based on algorithmic frequency and recency mapping.
 
-Universal Settings Hub: A centralized, 2-level dashboard to manage List Order, Axis Labels, and Group Configurations dynamically, featuring a Cascading Delete protocol for safe data lifecycle management.
+Organize lists: Profile opens shopping Lists, Stores, and Categories, including the store aisle route.
 
 Passive Dual-Intent Gestures: A sophisticated interaction engine utilizing raw pointer Listener objects to allow simultaneous drag-and-drop reordering and haptic-triggered multi-selection without locking the gesture arena.
 
