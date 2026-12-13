@@ -32,6 +32,8 @@ class FluidEditSheet extends StatefulWidget {
 }
 
 class _FluidEditSheetState extends State<FluidEditSheet> {
+  bool _sheetOpen = false;
+  bool _sheetEntranceScheduled = false;
   ListItem? _originalItem;
   ListItem? _draftItem;
 
@@ -143,11 +145,13 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
       } else if (provider.isFullEditRequested && !_isFullScreen) {
         _isFullScreen = true;
       }
+      if (!_sheetOpen) _scheduleSheetOpen();
     } else if (_originalItem != null) {
+      _sheetOpen = false;
       _isFullScreen = false;
       _dragHeightDelta = 0.0;
 
-      Future.delayed(const Duration(milliseconds: 300), () {
+      Future.delayed(pageSlideDuration, () {
         if (mounted && provider.editItemId == null) {
           setState(() {
             _originalItem = null;
@@ -166,6 +170,18 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
         }
       });
     }
+  }
+
+  void _scheduleSheetOpen() {
+    if (_sheetEntranceScheduled) return;
+    _sheetEntranceScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _sheetEntranceScheduled = false;
+      if (!mounted) return;
+      if (context.read<ListProvider>().editItemId == null || _draftItem == null) return;
+      if (_sheetOpen) return;
+      setState(() => _sheetOpen = true);
+    });
   }
 
   ListItem? _findItem(ListProvider provider, List<ListItem> shoppingItems, String id) {
@@ -540,7 +556,7 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
     if (_draftItem == null) return const SizedBox.shrink();
     final shoppingItems = context.watch<ShoppingProvider>().shoppingModeItems;
 
-    final isVisible = provider.editItemId != null;
+    final isVisible = _sheetOpen && provider.editItemId != null;
     final screenHeight = MediaQuery.of(context).size.height;
     final safeBottom = MediaQuery.of(context).padding.bottom;
     final keyboardHeight = MediaQuery.of(context).viewInsets.bottom;
@@ -650,14 +666,15 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
               onTap: _saveAndClose,
               behavior: HitTestBehavior.opaque,
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
+                duration: pageSlideDuration,
                 color: Colors.black.withValues(alpha: isVisible ? 0.4 : 0.0),
               ),
             ),
           ),
 
           AnimatedPositioned(
-            duration: _dragHeightDelta == 0 ? const Duration(milliseconds: 300) : Duration.zero,
+            key: const Key('editSheetMotion'),
+            duration: _dragHeightDelta == 0 ? pageSlideDuration : Duration.zero,
             curve: Curves.easeOutCubic,
             left: 0, right: 0,
             bottom: isVisible ? 0 : -maxHeight,

@@ -6,6 +6,7 @@ import '../engine/store_brands.dart';
 import '../providers/settings_provider.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
+import '../widgets/appear_surface.dart';
 import '../widgets/page_title_bar.dart';
 import '../widgets/surface_choice_card.dart';
 
@@ -111,8 +112,10 @@ class _AxisSelectorScreenState extends State<AxisSelectorScreen> with WidgetsBin
       appBar: PageTitleBar(
         title: title,
         leading: _searching ? const SizedBox.shrink() : null,
-        titleChild: _searching
+        titleChild: ModeSwitch(
+          child: _searching
             ? TextField(
+                key: const ValueKey('axisSearchField'),
                 controller: _searchController,
                 focusNode: _searchFocus,
                 textCapitalization: TextCapitalization.words,
@@ -129,6 +132,7 @@ class _AxisSelectorScreenState extends State<AxisSelectorScreen> with WidgetsBin
                 ),
               )
             : GestureDetector(
+                key: const ValueKey('axisBrowseTitle'),
                 onTap: _startSearch,
                 behavior: HitTestBehavior.opaque,
                 child: Padding(
@@ -144,6 +148,7 @@ class _AxisSelectorScreenState extends State<AxisSelectorScreen> with WidgetsBin
                   ),
                 ),
               ),
+        ),
       ),
       body: Column(
         children: [

@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import '../engine/canonical_aisles.dart';
 import '../models/macro_list.dart';
 import '../services/auth_service.dart';
+import 'appear_surface.dart';
 import '../theme/app_theme.dart'; // Adjust if your theme import is different
 
 class ShareListSheet extends StatefulWidget {
@@ -19,6 +20,7 @@ class ShareListSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      sheetAnimationStyle: sheetMotion,
       builder: (context) => ShareListSheet(targetList: list),
     );
   }

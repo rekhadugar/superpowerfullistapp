@@ -85,6 +85,8 @@ class AppConstants {
   static const double editSheetGestureClearance = 16.0;
   static const double editSheetMaxHeightFraction = 0.90;
   static const double editSheetTopRadius = 24.0;
+  // A suggestion card or quick-add overlay rises this far as it fades in.
+  static const double appearSlide = 12.0;
   static const double editFieldHeight = 64.0;
   static const double editFieldRadius = 12.0;
   // Selection cards float. Edit fields keep the tighter radius above.

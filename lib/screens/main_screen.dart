@@ -20,6 +20,7 @@ import '../services/auth_service.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../widgets/action_toast.dart';
+import '../widgets/appear_surface.dart';
 import '../widgets/app_back_button.dart';
 import '../widgets/list_picker_flight.dart';
 import '../widgets/page_title_bar.dart';
@@ -394,8 +395,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           Scaffold(
             resizeToAvoidBottomInset: false,
             backgroundColor: theme.scaffoldBackgroundColor,
-            appBar: listProvider.isBatchModeActive
+            appBar: ModeTitleBar(
+              child: listProvider.isBatchModeActive
                 ? PageTitleBar(
+              key: const ValueKey('batchTitle'),
               title: '${listProvider.selectedItemIds.length} Selected',
               implyBack: false,
               leading: IconButton(
@@ -437,6 +440,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               ),
             )
                 : AppBar(
+              key: const ValueKey('listTitle'),
               backgroundColor: Colors.transparent,
               elevation: 0,
               scrolledUnderElevation: 0,
@@ -455,8 +459,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               title: TitlePlate(
                 key: ListPickerFlightScope.maybeOf(context)?.headerKey,
                 listPickerHeader: true,
-                child: _isQuickAdding
+                child: ModeSwitch(
+                  child: _isQuickAdding
                     ? Row(
+                      key: const ValueKey('quickAddTitle'),
                       children: [
                         Expanded(
                           child: TextField(
@@ -494,6 +500,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                       ],
                     )
                     : GestureDetector(
+                  key: const ValueKey('listNameTitle'),
                   onTap: _startQuickAdd,
                   behavior: HitTestBehavior.opaque,
                   child: Container(
@@ -506,6 +513,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                ),
                 ),
               ),
               centerTitle: false,
@@ -520,11 +528,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                         context: context,
                         isScrollControlled: true,
                         backgroundColor: Colors.transparent,
+                        sheetAnimationStyle: sheetMotion,
                         builder: (ctx) => const MainOptionsSheet(),
                       );
                     },
                   ),
               ],
+            ),
             ),
             body: Stack(
               children: [
@@ -695,37 +705,46 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   ),
                 ),
 
-                if (_isQuickAdding) ...[
-                  Positioned.fill(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _closeQuickAdd,
-                      onPanStart: (_) => _closeQuickAdd(),
-                      child: const SizedBox.expand(),
-                    ),
+                Positioned.fill(
+                  child: ModeSwitch(
+                    child: !_isQuickAdding
+                        ? const SizedBox.shrink(key: ValueKey('quickAddClosed'))
+                        : Stack(
+                            key: const ValueKey('quickAddOpen'),
+                            children: [
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: _closeQuickAdd,
+                                onPanStart: (_) => _closeQuickAdd(),
+                                child: const SizedBox.expand(),
+                              ),
+                              if (_quickAddQuery.trim().isNotEmpty)
+                                Positioned(
+                                  top: 8.0,
+                                  left: geometry.horizontalPadding,
+                                  right: geometry.horizontalPadding,
+                                  child: AppearSurface(
+                                    child: QuickAddSuggestions(
+                                      query: _quickAddQuery.trim(),
+                                      suggestions: _liveSuggestions,
+                                      geometry: geometry,
+                                      onCreate: () => _commitQuickAdd(_quickAddQuery.trim(), 'Everything Else', 'Any', _unitDefault()),
+                                      onSuggestion: (item) => _commitQuickAdd(
+                                        item.title,
+                                        item.category,
+                                        item.store,
+                                        item.unit,
+                                        item.tags,
+                                        item.quantity,
+                                        item.keepCategory,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                   ),
-                  if (_quickAddQuery.trim().isNotEmpty)
-                    Positioned(
-                      top: 8.0,
-                      left: geometry.horizontalPadding,
-                      right: geometry.horizontalPadding,
-                      child: QuickAddSuggestions(
-                        query: _quickAddQuery.trim(),
-                        suggestions: _liveSuggestions,
-                        geometry: geometry,
-                        onCreate: () => _commitQuickAdd(_quickAddQuery.trim(), 'Everything Else', 'Any', _unitDefault()),
-                        onSuggestion: (item) => _commitQuickAdd(
-                          item.title,
-                          item.category,
-                          item.store,
-                          item.unit,
-                          item.tags,
-                          item.quantity,
-                          item.keepCategory,
-                        ),
-                      ),
-                    ),
-                ],
+                ),
 
                 const BatchActionBar(),
 

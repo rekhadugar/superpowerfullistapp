@@ -20,6 +20,7 @@ import '../services/dictionary_service.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../widgets/action_toast.dart';
+import '../widgets/appear_surface.dart';
 import '../widgets/app_back_button.dart';
 import '../widgets/fluid_edit_sheet.dart';
 import '../widgets/list_item_entry.dart';
@@ -345,8 +346,10 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
                       ),
                     )
                   : null,
-              titleChild: _isQuickAdding
+              titleChild: ModeSwitch(
+                child: _isQuickAdding
                   ? Row(
+                      key: const ValueKey('combinedQuickAddTitle'),
                       children: [
                         Expanded(
                           child: TextField(
@@ -382,7 +385,8 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
                         ),
                       ],
                     )
-                  : null,
+                  : const SizedBox.shrink(key: ValueKey('combinedListTitle')),
+              ),
             ),
             body: Stack(
               children: [
@@ -451,20 +455,25 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
                           ],
                         ),
                 ),
-                if (_isQuickAdding) ...[
-                  Positioned.fill(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _closeQuickAdd,
-                      onPanStart: (_) => _closeQuickAdd(),
-                      child: const SizedBox.expand(),
-                    ),
-                  ),
-                  Positioned(
+                Positioned.fill(
+                  child: ModeSwitch(
+                    child: !_isQuickAdding
+                        ? const SizedBox.shrink(key: ValueKey('combinedQuickAddClosed'))
+                        : Stack(
+                            key: const ValueKey('combinedQuickAddOpen'),
+                            children: [
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: _closeQuickAdd,
+                                onPanStart: (_) => _closeQuickAdd(),
+                                child: const SizedBox.expand(),
+                              ),
+                              Positioned(
                     top: 8,
                     left: geometry.horizontalPadding,
                     right: geometry.horizontalPadding,
-                    child: Column(
+                    child: AppearSurface(
+                      child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (members.length > 1 && destination != null)
@@ -527,8 +536,12 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
                           ),
                       ],
                     ),
+                    ),
                   ),
-                ],
+                            ],
+                          ),
+                  ),
+                ),
               ],
             ),
           ),

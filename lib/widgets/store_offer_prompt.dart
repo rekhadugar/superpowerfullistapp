@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'appear_surface.dart';
 import '../engine/store_offer.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
@@ -30,6 +31,7 @@ void promptForStoreOffer({
 Future<String?> showStoreNameDialog(BuildContext context, String initial) {
   return showDialog<String>(
     context: context,
+    animationStyle: sheetMotion,
     builder: (context) => _StoreNameDialog(initial: initial),
   );
 }

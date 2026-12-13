@@ -10,6 +10,7 @@ import '../providers/macro_list_provider.dart';
 import '../services/account_deletion_service.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
+import '../widgets/appear_surface.dart';
 import '../widgets/google_link_row.dart';
 import '../widgets/page_title_bar.dart';
 import '../widgets/section_header.dart';
@@ -215,6 +216,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final theme = Theme.of(context);
       await showDialog<void>(
         context: context,
+        animationStyle: sheetMotion,
         builder: (ctx) => AlertDialog(
           title: Text('Google stays linked', style: theme.textTheme.titleLarge),
           content: const Text('Google is the only way into this account, so it stays linked. Sign out if you want a separate guest session.'),
@@ -231,6 +233,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return showModalBottomSheet<List<AccountListShare>>(
       context: context,
       isScrollControlled: true,
+      sheetAnimationStyle: sheetMotion,
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setSheet) {
@@ -326,6 +329,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final theme = Theme.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
+      animationStyle: sheetMotion,
       builder: (ctx) => AlertDialog(
         title: Text('Delete account?', style: theme.textTheme.titleLarge),
         content: const Text(

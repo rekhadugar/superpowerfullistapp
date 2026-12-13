@@ -2,6 +2,13 @@
 
 Status values: `open`, `fixed`, `verified`.
 
+## BT-028 The first section tap and the edit sheet appeared without motion
+
+- Symptom: The first tap on a store or category arrow jumped straight to the compact or expanded height. The edit sheet appeared already open instead of sliding up. Quick add suggestions and a few other overlays also appeared at once.
+- Root cause: `toggleSectionCompact` wrote the new compact flag before it read the current reveal. `sectionReveal` then returned the destination, so the motion started at the end. `FluidEditSheet` built the overlay only after the item was already open, so `AnimatedPositioned` had no earlier off-screen frame to animate from.
+- Fix: The section tap stores the current reveal first, then changes the flag. The compact clock starts on the first tick so a late frame still plays the ease. The edit sheet stays below the screen for one frame, then slides up. Quick add, the axis search title, and the batch title crossfade. Bottom sheets and dialogs use `sheetMotion`.
+- Verification: `test/section_compact_test.dart` and `test/appear_transition_test.dart`. The phone was not tapped in this step. Status: `fixed`.
+
 ## BT-027 A section arrow moved every section before settling
 
 - Symptom: Tapping a store or category arrow made every section start to expand or collapse. The list then settled so only the tapped section kept moving.

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
+import 'appear_surface.dart';
 import '../theme/app_theme.dart';
 import 'action_toast.dart';
 
@@ -31,6 +32,7 @@ class BatchActionBar extends StatelessWidget {
 
     showModalBottomSheet(
       context: context,
+      sheetAnimationStyle: sheetMotion,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),

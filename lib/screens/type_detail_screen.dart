@@ -12,6 +12,7 @@ import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/appear_surface.dart';
 import '../widgets/app_back_button.dart';
 import '../widgets/page_title_bar.dart';
 import '../widgets/slide_page_route.dart';
@@ -92,6 +93,7 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
     final names = settings.getAxis2Groups(widget.listType.id).map((group) => group.name).toList();
     final picked = await showModalBottomSheet<String>(
       context: context,
+      sheetAnimationStyle: sheetMotion,
       builder: (ctx) {
         return SafeArea(
           child: ListView(
@@ -161,6 +163,7 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      sheetAnimationStyle: sheetMotion,
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, top: 24, left: 24, right: 24),
         child: Column(
@@ -224,6 +227,7 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      sheetAnimationStyle: sheetMotion,
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, top: 24, left: 24, right: 24),
         child: Column(

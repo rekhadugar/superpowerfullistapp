@@ -933,6 +933,7 @@ class ListProvider extends ChangeNotifier {
   bool _compactListMoving = false;
   Timer? _compactTimer;
   DateTime? _compactClock;
+  bool _compactTickStarted = false;
   final Map<String, bool> _sectionCompact = {};
   final Map<String, double> _sectionReveal = {};
   final Map<String, double> _sectionFrom = {};
@@ -1015,6 +1016,7 @@ class ListProvider extends ChangeNotifier {
     _compactTimer?.cancel();
     _compactTimer = null;
     _compactClock = null;
+    _compactTickStarted = false;
   }
 
   Map<String, double> _checkoffHeightFactors() {
@@ -1035,10 +1037,11 @@ class ListProvider extends ChangeNotifier {
 
   /// Collapses or expands only the cards under this store or category header.
   void toggleSectionCompact(String title) {
+    final from = _sectionReveal[title] ?? sectionReveal(title);
     final next = !sectionIsCompact(title);
     _sectionCompact[title] = next;
-    _sectionFrom[title] = _sectionReveal[title] ?? sectionReveal(title);
-    _sectionReveal[title] = _sectionFrom[title]!;
+    _sectionFrom[title] = from;
+    _sectionReveal[title] = from;
     _startCompactTicker();
   }
 
@@ -1056,6 +1059,7 @@ class ListProvider extends ChangeNotifier {
       }
     }
     _compactClock = DateTime.now();
+    _compactTickStarted = false;
     _compactTimer ??= Timer.periodic(const Duration(milliseconds: 16), (_) => _advanceCompact());
     _recalculateYOffsets();
     _recalculateCheckedYOffsets();
@@ -1063,6 +1067,10 @@ class ListProvider extends ChangeNotifier {
   }
 
   void _advanceCompact() {
+    if (!_compactTickStarted) {
+      _compactTickStarted = true;
+      _compactClock = DateTime.now();
+    }
     final started = _compactClock;
     if (started == null) return;
     final elapsed = DateTime.now().difference(started).inMilliseconds;
@@ -1131,6 +1139,14 @@ class ListProvider extends ChangeNotifier {
   }
 
   List<SmartItem> personalSuggestionItems() => suggestionItemsFromList(_items);
+
+  /// Widget tests seed items without Firebase.
+  @visibleForTesting
+  void seedItemsForTest(List<ListItem> items) {
+    _items = List<ListItem>.of(items);
+    _buildDisplayList();
+    _buildCheckedDisplayList();
+  }
 
   ListItem? itemById(String id) {
     final index = _items.indexWhere((item) => item.id == id);
