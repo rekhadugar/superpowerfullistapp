@@ -23,6 +23,7 @@ import '../widgets/action_toast.dart';
 import '../widgets/app_back_button.dart';
 import '../widgets/fluid_edit_sheet.dart';
 import '../widgets/list_item_entry.dart';
+import '../widgets/list_picker_flight.dart';
 import '../widgets/page_title_bar.dart';
 import '../widgets/quick_add_suggestions.dart';
 import '../widgets/section_header.dart';
@@ -322,6 +323,8 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
             appBar: PageTitleBar(
               title: title,
               implyBack: false,
+              listPickerHeader: true,
+              plateKey: ListPickerFlightScope.maybeOf(context)?.headerKey,
               leading: _isQuickAdding
                   ? const SizedBox.shrink()
                   : widget.onBack == null

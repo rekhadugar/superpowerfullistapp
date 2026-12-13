@@ -5,7 +5,7 @@ import 'lists_tab_destination.dart';
 
 /// Motion between the open list and the Lists selection page.
 /// Slide is the current side motion and stays the default.
-enum ListPickerTransition { slide, slideUp, slideDown, flip, zoomIn, zoomOut }
+enum ListPickerTransition { slide, slideUp, slideDown, flip, zoomIn, zoomOut, cardZoom }
 
 /// A missing or unknown value stays on the side slide.
 ListPickerTransition listPickerTransitionFromStored(String? raw) {
@@ -20,6 +20,8 @@ ListPickerTransition listPickerTransitionFromStored(String? raw) {
       return ListPickerTransition.zoomIn;
     case 'zoom_out':
       return ListPickerTransition.zoomOut;
+    case 'card_zoom':
+      return ListPickerTransition.cardZoom;
     default:
       return ListPickerTransition.slide;
   }
@@ -39,6 +41,8 @@ String listPickerTransitionStorageValue(ListPickerTransition choice) {
       return 'zoom_in';
     case ListPickerTransition.zoomOut:
       return 'zoom_out';
+    case ListPickerTransition.cardZoom:
+      return 'card_zoom';
   }
 }
 
@@ -56,6 +60,8 @@ String listPickerTransitionLabel(ListPickerTransition choice) {
       return 'Zoom in';
     case ListPickerTransition.zoomOut:
       return 'Zoom out';
+    case ListPickerTransition.cardZoom:
+      return 'From card';
   }
 }
 
@@ -96,6 +102,8 @@ ListPickerPose listPickerListPose(ListPickerTransition kind, double t) {
       return ListPickerPose(scale: 1 + listPickerZoom * p, opacity: 1 - p);
     case ListPickerTransition.zoomOut:
       return ListPickerPose(scale: 1 - listPickerZoom * p, opacity: 1 - p);
+    case ListPickerTransition.cardZoom:
+      return ListPickerPose(opacity: 1 - p);
   }
 }
 
@@ -117,5 +125,44 @@ ListPickerPose listPickerSelectionPose(ListPickerTransition kind, double t) {
       return ListPickerPose(scale: 1 - listPickerZoom * (1 - p), opacity: p);
     case ListPickerTransition.zoomOut:
       return ListPickerPose(scale: 1 + listPickerZoom * (1 - p), opacity: p);
+    case ListPickerTransition.cardZoom:
+      return ListPickerPose(opacity: p);
   }
 }
+
+/// The card the Lists zoom grows from. All Shopping uses its own card id.
+String listPickerCardId({String? combinedTypeId, String? listId}) {
+  if (combinedTypeId != null && combinedTypeId.isNotEmpty) return 'combined:$combinedTypeId';
+  return listId ?? '';
+}
+
+/// One rounded plate on screen. `progress` 0 is the card and 1 is the header.
+class ListPickerBox {
+  final double left;
+  final double top;
+  final double width;
+  final double height;
+  final double radius;
+
+  const ListPickerBox({
+    required this.left,
+    required this.top,
+    required this.width,
+    required this.height,
+    required this.radius,
+  });
+
+  ListPickerBox lerp(ListPickerBox other, double progress) {
+    final t = progress.clamp(0.0, 1.0);
+    return ListPickerBox(
+      left: left + (other.left - left) * t,
+      top: top + (other.top - top) * t,
+      width: width + (other.width - width) * t,
+      height: height + (other.height - height) * t,
+      radius: radius + (other.radius - radius) * t,
+    );
+  }
+}
+
+/// Header progress while the Lists page is open at `t`. 0 is the card.
+double listPickerCardProgress(double t) => 1 - t.clamp(0.0, 1.0);

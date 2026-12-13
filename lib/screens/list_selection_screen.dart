@@ -4,12 +4,14 @@ import 'package:provider/provider.dart';
 import '../engine/canonical_aisles.dart';
 import '../engine/combined_list.dart';
 import '../engine/list_card_facts.dart';
+import '../engine/list_picker_transition.dart';
 import '../engine/list_selection.dart';
 import '../models/app_list_type.dart';
 import '../models/macro_list.dart';
 import '../providers/macro_list_provider.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
+import '../widgets/list_picker_flight.dart';
 import '../widgets/list_selection_card.dart';
 import '../widgets/page_title_bar.dart';
 import '../widgets/slide_page_route.dart';
@@ -49,13 +51,18 @@ class ListSelectionScreen extends StatelessWidget {
         final counts = combinedCounts(shopping);
         final updated = latestListUpdate(shopping);
         final countLabel = listCardCounts(active: counts.active, total: counts.total);
-        groups.add(ListSelectionCard(
-          title: combinedListTitle(shoppingType.name),
-          detail: countLabel.isEmpty ? null : countLabel,
-          caption: updated == null ? null : listUpdatedLabel(updated, DateTime.now()),
-          selected: lists.combinedTypeId == shoppingTypeId,
-          onTap: () => onOpenCombined(shoppingTypeId),
-          leading: ListMark(icon: shoppingType.icon),
+        final combinedId = listPickerCardId(combinedTypeId: shoppingTypeId);
+        groups.add(ListPickerCardHide(
+          id: combinedId,
+          child: ListSelectionCard(
+            tileKey: ListPickerFlightScope.maybeOf(context)?.cardKey(combinedId),
+            title: combinedListTitle(shoppingType.name),
+            detail: countLabel.isEmpty ? null : countLabel,
+            caption: updated == null ? null : listUpdatedLabel(updated, DateTime.now()),
+            selected: lists.combinedTypeId == shoppingTypeId,
+            onTap: () => onOpenCombined(shoppingTypeId),
+            leading: ListMark(icon: shoppingType.icon),
+          ),
         ));
       }
       for (final list in shopping) {
@@ -115,7 +122,10 @@ class ListSelectionScreen extends StatelessWidget {
 
   Widget _listCard(BuildContext context, MacroList list, bool selected, String currentUserId, IconData icon) {
     final counts = listCardCounts(active: list.activeItemCount, total: list.totalItemCount);
-    return ListSelectionCard(
+    return ListPickerCardHide(
+      id: list.id,
+      child: ListSelectionCard(
+      tileKey: ListPickerFlightScope.maybeOf(context)?.cardKey(list.id),
       title: list.name,
       detail: counts.isEmpty ? null : counts,
       caption: listUpdatedLabel(list.updatedAt ?? list.createdAt, DateTime.now()),
@@ -139,6 +149,7 @@ class ListSelectionScreen extends StatelessWidget {
           ),
         ],
       ),
+    ),
     );
   }
 }

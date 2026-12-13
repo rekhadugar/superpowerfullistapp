@@ -21,6 +21,7 @@ import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../widgets/action_toast.dart';
 import '../widgets/app_back_button.dart';
+import '../widgets/list_picker_flight.dart';
 import '../widgets/page_title_bar.dart';
 import '../widgets/slide_page_route.dart';
 import '../widgets/batch_action_bar.dart';
@@ -452,6 +453,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                         ),
               titleSpacing: 0,
               title: TitlePlate(
+                key: ListPickerFlightScope.maybeOf(context)?.headerKey,
+                listPickerHeader: true,
                 child: _isQuickAdding
                     ? Row(
                       children: [

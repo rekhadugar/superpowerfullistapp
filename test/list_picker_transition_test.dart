@@ -16,6 +16,7 @@ void main() {
     expect(listPickerTransitionFromStored('flip'), ListPickerTransition.flip);
     expect(listPickerTransitionFromStored('zoom_in'), ListPickerTransition.zoomIn);
     expect(listPickerTransitionFromStored('zoom_out'), ListPickerTransition.zoomOut);
+    expect(listPickerTransitionFromStored('card_zoom'), ListPickerTransition.cardZoom);
 
     for (final choice in ListPickerTransition.values) {
       expect(
@@ -30,6 +31,7 @@ void main() {
     expect(listPickerTransitionLabel(ListPickerTransition.flip), 'Flip');
     expect(listPickerTransitionLabel(ListPickerTransition.zoomIn), 'Zoom in');
     expect(listPickerTransitionLabel(ListPickerTransition.zoomOut), 'Zoom out');
+    expect(listPickerTransitionLabel(ListPickerTransition.cardZoom), 'From card');
   });
 
   test('each Lists transition starts on the list and ends on the selection page', () {
@@ -76,6 +78,25 @@ void main() {
     expect(listPickerListPose(ListPickerTransition.zoomIn, 1).scale, 1 + listPickerZoom);
     expect(listPickerSelectionPose(ListPickerTransition.zoomOut, 0).scale, 1 + listPickerZoom);
     expect(listPickerListPose(ListPickerTransition.zoomOut, 1).scale, 1 - listPickerZoom);
+  });
+
+  test('From card fades the pages and moves the plate from the card to the header', () {
+    expect(listPickerListPose(ListPickerTransition.cardZoom, 0).opacity, 1);
+    expect(listPickerSelectionPose(ListPickerTransition.cardZoom, 1).opacity, 1);
+    expect(listPickerListPose(ListPickerTransition.cardZoom, 1).opacity, 0);
+    expect(listPickerSelectionPose(ListPickerTransition.cardZoom, 0).opacity, 0);
+    expect(listPickerCardProgress(1), 0);
+    expect(listPickerCardProgress(0), 1);
+    expect(listPickerCardId(combinedTypeId: 'sys_shopping'), 'combined:sys_shopping');
+    expect(listPickerCardId(listId: 'groceries'), 'groceries');
+
+    const card = ListPickerBox(left: 16, top: 200, width: 320, height: 88, radius: 18);
+    const header = ListPickerBox(left: 56, top: 48, width: 248, height: 44, radius: 2);
+    expect(card.lerp(header, 0).top, 200);
+    expect(card.lerp(header, 1).top, 48);
+    expect(card.lerp(header, 0.5).left, 36);
+    expect(card.lerp(header, 0.5).height, 66);
+    expect(card.lerp(header, 0.5).radius, 10);
   });
 
   testWidgets('a hidden Lists page does not take taps', (tester) async {

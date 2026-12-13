@@ -13,6 +13,7 @@ class ListSelectionCard extends StatelessWidget {
   final VoidCallback? onTap;
   final Widget? leading;
   final Widget? trailing;
+  final Key? tileKey;
 
   const ListSelectionCard({
     super.key,
@@ -23,6 +24,7 @@ class ListSelectionCard extends StatelessWidget {
     this.onTap,
     this.leading,
     this.trailing,
+    this.tileKey,
   });
 
   @override
@@ -46,6 +48,7 @@ class ListSelectionCard extends StatelessWidget {
           boxShadow: AppSurfaces.card(theme.brightness, selected: selected),
         ),
         child: Material(
+          key: tileKey,
           color: theme.cardColor,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(

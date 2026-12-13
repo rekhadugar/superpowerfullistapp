@@ -3,18 +3,24 @@ import 'package:flutter/material.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import 'app_back_button.dart';
+import 'list_picker_flight.dart';
 
 /// The rectangular title plate used on the open list.
 class TitlePlate extends StatelessWidget {
   final Widget child;
+  final bool listPickerHeader;
 
-  const TitlePlate({super.key, required this.child});
+  const TitlePlate({
+    super.key,
+    required this.child,
+    this.listPickerHeader = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final geometry = FluidGeometry(MediaQuery.textScalerOf(context).scale(1));
-    return DecoratedBox(
+    final plate = DecoratedBox(
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(geometry.listTitleBarRadius),
@@ -26,6 +32,8 @@ class TitlePlate extends StatelessWidget {
         child: child,
       ),
     );
+    if (!listPickerHeader) return plate;
+    return ListPickerHeaderHide(child: plate);
   }
 }
 
@@ -38,6 +46,8 @@ class PageTitleBar extends StatelessWidget implements PreferredSizeWidget {
   final Widget? trailing;
   final bool implyBack;
   final PreferredSizeWidget? bottom;
+  final bool listPickerHeader;
+  final Key? plateKey;
 
   const PageTitleBar({
     super.key,
@@ -47,6 +57,8 @@ class PageTitleBar extends StatelessWidget implements PreferredSizeWidget {
     this.trailing,
     this.implyBack = true,
     this.bottom,
+    this.listPickerHeader = false,
+    this.plateKey,
   });
 
   @override
@@ -81,6 +93,8 @@ class PageTitleBar extends StatelessWidget implements PreferredSizeWidget {
                   LayoutId(
                     id: _TitleBarDelegate.plate,
                     child: TitlePlate(
+                      key: plateKey,
+                      listPickerHeader: listPickerHeader,
                       child: titleChild ??
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: AppConstants.horizontalPadding),
