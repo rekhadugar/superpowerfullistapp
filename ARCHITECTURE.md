@@ -17,7 +17,7 @@ Widgets receive data through constructor parameters. They do not read providers 
 
 ## List model
 
-A `MacroList` has a `typeId`. Each `AppListType` has two axes. For shopping those labels are Stores and Categories. Items store the axis values on `type` and `category`.
+A `MacroList` has a `typeId`. Shopping is the only system type. Its two axes are Stores and Categories. Custom types are not loaded. New lists are saved as `sys_shopping`. A new share uses the existing invitation on a shopping list. Items store the axis values on `type` and `category`.
 
 Item position uses three fractional ranks: `categoryOrder`, `typeOrder`, and `globalCustomOrder`. Section order for the open list comes from `SettingsProvider` group lists. List order is `MacroList.displayOrder`.
 

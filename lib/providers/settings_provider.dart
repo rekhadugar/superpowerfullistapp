@@ -14,7 +14,7 @@ class SettingsProvider extends ChangeNotifier {
   bool get isInitialized => _isInitialized;
 
   // --- DYNAMIC TAXONOMY STATE ---
-  List<AppListType> _customTypes = [];
+  final List<AppListType> _customTypes = [];
 
   // Data Maps keyed by AppListType.id
   Map<String, List<GroupConfig>> _axis1Groups = {};
@@ -41,7 +41,7 @@ class SettingsProvider extends ChangeNotifier {
   String _fallbackAisle = fallbackAisleName;
   String get fallbackAisle => _fallbackAisle;
 
-  List<AppListType> get allTypes => [...AppListType.systemDefaults, ..._customTypes];
+  List<AppListType> get allTypes => AppListType.systemDefaults;
 
   SettingsProvider() {
     _loadSettings();
@@ -50,12 +50,7 @@ class SettingsProvider extends ChangeNotifier {
   Future<void> _loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
 
-    // 1. Load Custom Types
-    final customTypesJson = prefs.getString('custom_list_types');
-    if (customTypesJson != null) {
-      final List<dynamic> decoded = jsonDecode(customTypesJson);
-      _customTypes = decoded.map((m) => AppListType.fromMap(m)).toList();
-    }
+    // Custom types stay on the device unread. Shopping is the only loaded type.
 
     // 2. Load Maps (Now passes through the Auto-Sanitizer)
     _axis1Groups = _loadGroupMap(prefs, 'map_axis1_groups');
@@ -115,8 +110,6 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> _saveSettings() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('custom_list_types', jsonEncode(_customTypes.map((t) => t.toMap()).toList()));
-
     final axis1Enc = _axis1Groups.map((k, v) => MapEntry(k, v.map((g) => g.toMap()).toList()));
     final axis2Enc = _axis2Groups.map((k, v) => MapEntry(k, v.map((g) => g.toMap()).toList()));
 
@@ -225,14 +218,6 @@ class SettingsProvider extends ChangeNotifier {
       );
     }
 
-    for (var type in AppListType.systemDefaults) {
-      if (!_axis1Groups.containsKey(type.id)) {
-        _axis1Groups[type.id] = [GroupConfig(id: '${type.id}_a1_def', name: 'Any', isLocked: true)];
-      }
-      if (!_axis2Groups.containsKey(type.id)) {
-        _axis2Groups[type.id] = [GroupConfig(id: '${type.id}_a2_def', name: 'Everything Else', isLocked: true)];
-      }
-    }
   }
 
   // --- PUBLIC GETTERS ---
@@ -277,22 +262,7 @@ class SettingsProvider extends ChangeNotifier {
   }
 
   // --- CUSTOM TYPE MANAGEMENT ---
-  void createCustomType(String name, String axis1Label, String axis2Label) {
-    final newType = AppListType(
-      id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
-      name: name.trim(),
-      axis1Label: axis1Label.trim(),
-      axis2Label: axis2Label.trim(),
-      iconCodePoint: Icons.folder_special_outlined.codePoint,
-    );
-    _customTypes.add(newType);
-
-    _axis1Groups[newType.id] = [GroupConfig(id: '${newType.id}_a1_def', name: 'Any', isLocked: true)];
-    _axis2Groups[newType.id] = [GroupConfig(id: '${newType.id}_a2_def', name: 'Everything Else', isLocked: true)];
-
-    _saveSettings();
-    notifyListeners();
-  }
+  void createCustomType(String name, String axis1Label, String axis2Label) {}
 
   // --- GROUP OPERATIONS ---
   void toggleAnchor(String typeId, {required bool isAxis1}) {

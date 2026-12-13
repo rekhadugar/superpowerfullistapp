@@ -89,7 +89,5 @@ class AppListType {
     isSystem: true,
   );
 
-  static List<AppListType> get systemDefaults => [
-    shopping, tasks, movies, restaurants, entertainment
-  ];
+  static List<AppListType> get systemDefaults => [shopping];
 }

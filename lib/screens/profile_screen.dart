@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../engine/account_deletion.dart';
 import '../engine/appearance.dart';
+import '../engine/canonical_aisles.dart';
 import '../engine/write_status.dart';
 import '../models/macro_list.dart';
 import '../providers/macro_list_provider.dart';
@@ -135,18 +136,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 tooltip: 'Accept',
                                 onPressed: () async {
                                   if (listId != null) {
-                                    final currentUser = FirebaseAuth.instance.currentUser;
-                                    final displayName = currentUser?.displayName ?? 'Joined User';
-
-                                    // FIXED: Append user to editors AND inject their profile into the map
-                                    await FirebaseFirestore.instance
+                                    final listSnap = await FirebaseFirestore.instance
                                         .collection('lists')
                                         .doc(listId)
-                                        .update({
-                                      'editors': FieldValue.arrayUnion([uid]),
-                                      'editorProfiles.$uid': displayName,
-                                      'updatedAt': DateTime.now().toIso8601String(),
-                                    });
+                                        .get();
+                                    final typeId = listSnap.data()?['typeId'];
+                                    if (typeId == shoppingTypeId) {
+                                      final currentUser = FirebaseAuth.instance.currentUser;
+                                      final displayName = currentUser?.displayName ?? 'Joined User';
+
+                                      // FIXED: Append user to editors AND inject their profile into the map
+                                      await FirebaseFirestore.instance
+                                          .collection('lists')
+                                          .doc(listId)
+                                          .update({
+                                        'editors': FieldValue.arrayUnion([uid]),
+                                        'editorProfiles.$uid': displayName,
+                                        'updatedAt': DateTime.now().toIso8601String(),
+                                      });
+                                    }
                                   }
 
                                   await FirebaseFirestore.instance

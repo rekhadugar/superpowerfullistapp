@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../engine/canonical_aisles.dart';
 import '../models/macro_list.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart'; // Adjust if your theme import is different
@@ -13,6 +14,7 @@ class ShareListSheet extends StatefulWidget {
 
   /// Helper method to easily launch this sheet from anywhere
   static void show(BuildContext context, MacroList list) {
+    if (list.typeId != shoppingTypeId) return;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -31,6 +33,7 @@ class _ShareListSheetState extends State<ShareListSheet> {
   bool _userNotFound = false;
 
   Future<void> _handleInvite() async {
+    if (widget.targetList.typeId != shoppingTypeId) return;
     final email = _emailController.text.trim().toLowerCase();
     if (email.isEmpty) return;
 

@@ -160,6 +160,7 @@ class MacroListProvider extends ChangeNotifier {
   }
 
   Future<String?> addList(String name, String typeId) async {
+    if (typeId != shoppingTypeId) return null;
     if (_seeded) {
       lastCreatedName = name.trim();
       lastCreatedTypeId = typeId;
