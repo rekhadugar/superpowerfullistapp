@@ -5,7 +5,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../engine/canonical_aisles.dart';
 import '../engine/combined_list.dart';
+import '../engine/list_selection.dart';
 import '../engine/reorder_engine.dart';
 import '../models/macro_list.dart';
 import '../services/account_deletion_service.dart';
@@ -32,6 +34,19 @@ class MacroListProvider extends ChangeNotifier {
     } catch (e) {
       return null;
     }
+  }
+
+  /// Widget tests seed lists without Firebase.
+  @visibleForTesting
+  MacroListProvider.seeded({
+    required List<MacroList> lists,
+    String? activeListId,
+    String? combinedTypeId,
+  }) {
+    _lists = List<MacroList>.of(lists);
+    _activeListId = activeListId;
+    _combinedTypeId = combinedTypeId;
+    _isInitialized = true;
   }
 
   MacroListProvider() {
@@ -79,21 +94,26 @@ class MacroListProvider extends ChangeNotifier {
         _lists = snapshot.docs.map((doc) => MacroList.fromMap(doc.data())).toList();
         _lists.sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
 
-        if (_lists.isEmpty) {
-          addList('Groceries', 'sys_shopping');
-        } else if (_activeListId == null || !_lists.any((l) => l.id == _activeListId)) {
-          _activeListId = _lists.first.id;
-          prefs.setString('active_list_id', _activeListId!);
+        if (needsStarterShoppingList(_lists)) {
+          addList('Groceries', shoppingTypeId);
         }
-        if (_combinedTypeId != null) {
-          final ofType = _lists.where((list) => list.typeId == _combinedTypeId).toList();
-          if (!showsCombinedList(ofType.length)) {
-            _combinedTypeId = null;
-            prefs.remove('active_combined_type_id');
-            if (ofType.length == 1) {
-              _activeListId = ofType.first.id;
-              prefs.setString('active_list_id', _activeListId!);
-            }
+        final shopping = shoppingListsForSelection(_lists);
+        final openId = shoppingOpenListId(lists: _lists, activeListId: _activeListId);
+        if (openId != _activeListId) {
+          _activeListId = openId;
+          if (openId == null) {
+            prefs.remove('active_list_id');
+          } else {
+            prefs.setString('active_list_id', openId);
+          }
+        }
+        if (!shoppingCombinedOpen(_combinedTypeId, shopping.length)) {
+          final wasCombined = _combinedTypeId;
+          _combinedTypeId = null;
+          prefs.remove('active_combined_type_id');
+          if (wasCombined == shoppingTypeId && shopping.length == 1) {
+            _activeListId = shopping.first.id;
+            prefs.setString('active_list_id', _activeListId!);
           }
         }
 
@@ -108,6 +128,9 @@ class MacroListProvider extends ChangeNotifier {
   }
 
   void setActiveList(String id) async {
+    if (!_lists.any((list) => list.id == id && list.typeId == shoppingTypeId)) {
+      return;
+    }
     _activeListId = id;
     _combinedTypeId = null;
     notifyListeners();
@@ -117,6 +140,8 @@ class MacroListProvider extends ChangeNotifier {
   }
 
   void openCombined(String typeId) async {
+    if (typeId != shoppingTypeId) return;
+    if (!showsCombinedList(shoppingListsForSelection(_lists).length)) return;
     _combinedTypeId = typeId;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();

@@ -9,6 +9,7 @@ import '../engine/page_slide.dart';
 import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
 import '../providers/shopping_provider.dart';
+import '../services/auth_service.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import 'list_selection_screen.dart';
@@ -244,6 +245,7 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
                   );
                 },
                 child: ListSelectionScreen(
+                  currentUserId: AuthService.currentUserId ?? '',
                   onOpenList: (id) {
                     context.read<MacroListProvider>().setActiveList(id);
                     _hideSelection();

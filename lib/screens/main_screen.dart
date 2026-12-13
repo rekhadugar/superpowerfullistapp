@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../engine/canonical_aisles.dart';
+import '../engine/list_selection.dart';
 import '../engine/quick_add_defaults.dart';
 import '../engine/quick_add_merge.dart';
 import '../engine/store_offer.dart';
@@ -345,7 +346,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    if (macroProvider.lists.isEmpty) {
+    if (needsStarterShoppingList(macroProvider.lists)) {
       return const CreateListScreen(isFirstLaunch: true);
     }
 

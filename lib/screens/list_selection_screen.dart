@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../engine/canonical_aisles.dart';
 import '../engine/combined_list.dart';
 import '../engine/list_card_facts.dart';
+import '../engine/list_selection.dart';
+import '../models/app_list_type.dart';
 import '../models/macro_list.dart';
 import '../providers/macro_list_provider.dart';
-import '../providers/settings_provider.dart';
-import '../services/auth_service.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../widgets/list_selection_card.dart';
@@ -22,50 +23,48 @@ import 'profile_screen.dart';
 class ListSelectionScreen extends StatelessWidget {
   final ValueChanged<String> onOpenList;
   final ValueChanged<String> onOpenCombined;
+  final String currentUserId;
 
   const ListSelectionScreen({
     super.key,
     required this.onOpenList,
     required this.onOpenCombined,
+    this.currentUserId = '',
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final lists = context.watch<MacroListProvider>();
-    final settings = context.watch<SettingsProvider>();
     final activeId = lists.activeListId;
-    final currentUserId = AuthService.currentUserId ?? '';
+    final currentUserId = this.currentUserId;
     final bottomInset = MediaQuery.of(context).padding.bottom + AppConstants.listBottomClearance;
+    final shopping = shoppingListsForSelection(lists.lists);
+    final shoppingType = AppListType.shopping;
 
     final groups = <Widget>[];
-
-    for (final type in settings.allTypes) {
-      final typeLists = lists.lists.where((list) => list.typeId == type.id).toList()
-        ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
-      if (typeLists.isEmpty) continue;
-
-      groups.add(SectionHeader(title: type.name, backgroundColor: Colors.transparent));
-      if (showsCombinedList(typeLists.length)) {
-        final counts = combinedCounts(typeLists);
-        final updated = latestListUpdate(typeLists);
+    if (shopping.isNotEmpty) {
+      groups.add(SectionHeader(title: shoppingType.name, backgroundColor: Colors.transparent));
+      if (showsCombinedList(shopping.length)) {
+        final counts = combinedCounts(shopping);
+        final updated = latestListUpdate(shopping);
         final countLabel = listCardCounts(active: counts.active, total: counts.total);
         groups.add(ListSelectionCard(
-          title: combinedListTitle(type.name),
+          title: combinedListTitle(shoppingType.name),
           detail: countLabel.isEmpty ? null : countLabel,
           caption: updated == null ? null : listUpdatedLabel(updated, DateTime.now()),
-          selected: lists.combinedTypeId == type.id,
-          onTap: () => onOpenCombined(type.id),
-          leading: ListMark(icon: type.icon),
+          selected: lists.combinedTypeId == shoppingTypeId,
+          onTap: () => onOpenCombined(shoppingTypeId),
+          leading: ListMark(icon: shoppingType.icon),
         ));
       }
-      for (final list in typeLists) {
+      for (final list in shopping) {
         groups.add(_listCard(
           context,
           list,
           lists.combinedTypeId == null && activeId == list.id,
           currentUserId,
-          type.icon,
+          shoppingType.icon,
         ));
       }
     }
