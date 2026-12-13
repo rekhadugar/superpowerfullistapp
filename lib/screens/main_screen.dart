@@ -630,8 +630,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                               key: ValueKey('header_$item'),
                               child: SectionHeader(
                                 title: item,
-                                compact: listProvider.isCompactView,
-                                onCompactToggle: listProvider.toggleCompactView,
+                                compact: listProvider.sectionIsCompact(item),
+                                onCompactToggle: () => listProvider.toggleSectionCompact(item),
                               ),
                             );
                           }
@@ -650,7 +650,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                               isBatchMode: listProvider.isBatchModeActive,
                               isSelected: listProvider.selectedItemIds.contains(item.id),
                               isEditing: listProvider.editItemId == item.id,
-                              pillReveal: listProvider.compactReveal,
+                              pillReveal: listProvider.revealForItem(item.id),
                               isCheckingOff: listProvider.isCheckingOff(item.id),
                               collapse: listProvider.checkoffCue.heightFactor(item.id),
                               onCheck: () {
@@ -688,8 +688,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                       ),
                       StickyPhantomHeader(
                         state: _phantomHeaderState,
-                        compact: listProvider.isCompactView,
-                        onCompactToggle: listProvider.toggleCompactView,
+                        compactFor: listProvider.sectionIsCompact,
+                        onSectionCompactToggle: listProvider.toggleSectionCompact,
                       ),
                     ],
                   ),

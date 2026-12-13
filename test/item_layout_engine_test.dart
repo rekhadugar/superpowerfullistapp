@@ -92,6 +92,37 @@ void main() {
     expect(half[1], full[1] * 0.5);
   });
 
+  test('one compact section shortens only that section\'s rows', () {
+    final geometry = FluidGeometry(1);
+    final open = geometry.listItemHeight(
+      nWrap: 0,
+      showContextBadge: true,
+      showTagRows: false,
+      nTagRows: 0,
+      pillReveal: 1,
+    );
+    final compact = geometry.listItemHeight(
+      nWrap: 0,
+      showContextBadge: true,
+      showTagRows: false,
+      nTagRows: 0,
+      pillReveal: 0,
+    );
+    final display = [
+      'Costco',
+      ListItem(id: '1', title: 'Milk', type: 'Costco'),
+      'Target',
+      ListItem(id: '2', title: 'Eggs', type: 'Target'),
+      ListItem(id: '3', title: 'Bread', type: 'Target'),
+    ];
+    final mixed = StickyHeaderEngine.calculateSpatialCache(
+      display,
+      pillReveals: const {'1': 0},
+    );
+    expect(mixed[2] - mixed[1], compact);
+    expect(mixed[4] - mixed[3], open);
+  });
+
   test('a pill row eases halfway between the open height and the compact height', () {
     final geometry = FluidGeometry(1);
     double height(double reveal) => geometry.listItemHeight(

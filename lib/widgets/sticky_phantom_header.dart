@@ -7,12 +7,16 @@ class StickyPhantomHeader extends StatelessWidget {
   final ValueNotifier<PhantomHeaderData> state;
   final bool compact;
   final VoidCallback? onCompactToggle;
+  final bool Function(String title)? compactFor;
+  final void Function(String title)? onSectionCompactToggle;
 
   const StickyPhantomHeader({
     super.key,
     required this.state,
     this.compact = false,
     this.onCompactToggle,
+    this.compactFor,
+    this.onSectionCompactToggle,
   });
 
   @override
@@ -30,8 +34,10 @@ class StickyPhantomHeader extends StatelessWidget {
               offset: Offset(0, data.yOffset),
               child: SectionHeader(
                 title: data.title!,
-                compact: compact,
-                onCompactToggle: onCompactToggle,
+                compact: compactFor?.call(data.title!) ?? compact,
+                onCompactToggle: onSectionCompactToggle == null
+                    ? onCompactToggle
+                    : () => onSectionCompactToggle!(data.title!),
               ),
             ),
           ),

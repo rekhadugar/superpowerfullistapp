@@ -932,12 +932,22 @@ class ListProvider extends ChangeNotifier {
   double _compactFrom = 1;
   Timer? _compactTimer;
   DateTime? _compactClock;
+  final Map<String, bool> _sectionCompact = {};
+  final Map<String, double> _sectionReveal = {};
+  final Map<String, double> _sectionFrom = {};
+  final Map<String, double> _itemReveal = {};
 
   /// True once compact view is the chosen end state.
   bool get isCompactView => _compactTarget;
 
   /// 1 while pills are open, 0 when they are compact. It eases between the two.
   double get compactReveal => _compactReveal;
+
+  /// True when this store or category is compact. A section with no own choice follows the list.
+  bool sectionIsCompact(String title) => _sectionCompact[title] ?? _compactTarget;
+
+  /// Pill reveal for one item. Items under a toggled section follow that section.
+  double revealForItem(String id) => _itemReveal[id] ?? _compactReveal;
 
   final CheckoffCue checkoffCue = CheckoffCue();
   final Map<String, void Function()> _commitCheckoff = {};
@@ -1015,6 +1025,34 @@ class ListProvider extends ChangeNotifier {
   void toggleCompactView() {
     _compactTarget = !_compactTarget;
     _compactFrom = _compactReveal;
+    _sectionCompact.clear();
+    _sectionReveal.clear();
+    _sectionFrom.clear();
+    _startCompactTicker();
+  }
+
+  /// Collapses or expands only the cards under this store or category header.
+  void toggleSectionCompact(String title) {
+    final next = !sectionIsCompact(title);
+    _sectionCompact[title] = next;
+    _sectionFrom[title] = _sectionReveal[title] ?? sectionReveal(title);
+    _sectionReveal[title] = _sectionFrom[title]!;
+    _startCompactTicker();
+  }
+
+  double sectionReveal(String title) {
+    if (_sectionReveal.containsKey(title)) return _sectionReveal[title]!;
+    if (_sectionCompact.containsKey(title)) return _sectionCompact[title]! ? 0 : 1;
+    return _compactReveal;
+  }
+
+  void _startCompactTicker() {
+    if (_compactTimer != null) {
+      _compactFrom = _compactReveal;
+      for (final title in _sectionFrom.keys.toList()) {
+        _sectionFrom[title] = _sectionReveal[title] ?? _sectionFrom[title]!;
+      }
+    }
     _compactClock = DateTime.now();
     _compactTimer ??= Timer.periodic(const Duration(milliseconds: 16), (_) => _advanceCompact());
     _recalculateYOffsets();
@@ -1030,8 +1068,16 @@ class ListProvider extends ChangeNotifier {
     final eased = Curves.easeOutCubic.transform(t);
     final destination = _compactTarget ? 0.0 : 1.0;
     _compactReveal = _compactFrom + (destination - _compactFrom) * eased;
-    if (t >= 1) {
-      _compactReveal = destination;
+    var settled = t >= 1;
+    if (settled) _compactReveal = destination;
+    for (final title in _sectionFrom.keys.toList()) {
+      final sectionDestination = _sectionCompact[title] == true ? 0.0 : 1.0;
+      final from = _sectionFrom[title] ?? sectionDestination;
+      _sectionReveal[title] = from + (sectionDestination - from) * eased;
+      if (settled) _sectionReveal[title] = sectionDestination;
+    }
+    if (settled) {
+      _sectionFrom.clear();
       _stopCompactTicker();
     }
     _recalculateYOffsets();
@@ -1675,6 +1721,7 @@ class ListProvider extends ChangeNotifier {
         textScaleFactor: _textScaleFactor,
         sortMode: _currentSortMode,
         pillReveal: _compactReveal,
+        pillReveals: _pillReveals(checkedDisplayList),
         heightFactors: _checkoffHeightFactors(),
     );
     checkedCumulativeYOffsets.addAll(calculatedOffsets);
@@ -1768,6 +1815,26 @@ class ListProvider extends ChangeNotifier {
     _recalculateYOffsets();
   }
 
+  Map<String, double> _pillReveals(List<dynamic> list) {
+    final reveals = <String, double>{};
+    String? section;
+    for (final item in list) {
+      if (item is String) {
+        section = item;
+      } else if (item is ListItem) {
+        reveals[item.id] = section == null ? _compactReveal : sectionReveal(section);
+      } else if (item is CheckedHistoryEntry) {
+        reveals[item.item.id] = section == null ? _compactReveal : sectionReveal(section);
+      }
+    }
+    if (identical(list, displayList)) {
+      _itemReveal
+        ..clear()
+        ..addAll(reveals);
+    }
+    return reveals;
+  }
+
   void _recalculateYOffsets() {
     cumulativeYOffsets.clear();
     final calculatedOffsets = StickyHeaderEngine.calculateSpatialCache(
@@ -1775,6 +1842,7 @@ class ListProvider extends ChangeNotifier {
         textScaleFactor: _textScaleFactor,
         sortMode: _currentSortMode,
         pillReveal: _compactReveal,
+        pillReveals: _pillReveals(displayList),
         heightFactors: _checkoffHeightFactors(),
     );
     cumulativeYOffsets.addAll(calculatedOffsets);

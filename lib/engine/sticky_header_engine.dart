@@ -21,6 +21,7 @@ class StickyHeaderEngine {
     double textScaleFactor = 1.0,
     SortMode sortMode = SortMode.categories,
     double pillReveal = 1,
+    Map<String, double> pillReveals = const {},
     Map<String, double> heightFactors = const {},
   }) {
     final List<double> offsets = [];
@@ -46,7 +47,7 @@ class StickyHeaderEngine {
             showContextBadge: ItemLayoutEngine.showsContextBadge(sortMode, row.type),
             showTagRows: ItemLayoutEngine.showsTagRows(row.attributeRows, row.nTagRows),
             nTagRows: row.nTagRows,
-            pillReveal: pillReveal,
+            pillReveal: pillReveals[row.id] ?? pillReveal,
           );
           currentY += cardHeight * (heightFactors[row.id] ?? 1);
         }
