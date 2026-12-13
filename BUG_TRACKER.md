@@ -2,6 +2,13 @@
 
 Status values: `open`, `fixed`, `verified`.
 
+## BT-027 A section arrow moved every section before settling
+
+- Symptom: Tapping a store or category arrow made every section start to expand or collapse. The list then settled so only the tapped section kept moving.
+- Root cause: The section tap restarted the shared compact clock. That clock still eased the list-wide reveal from the start of the last whole-list motion. Sections with no own choice follow that reveal, so they jumped and then returned while the tapped section followed its own reveal.
+- Fix: `ListProvider` eases the list-wide reveal only while Compact List Layout or the list options switch is moving the whole list. A section tap eases only that section.
+- Verification: `test/section_compact_test.dart`. The tap was not repeated on a phone in this step. Status: `fixed`.
+
 ## BT-001 Item drag snapped back or landed in the wrong section
 
 - Symptom: Drag-and-drop, section order, and list order disagreed.

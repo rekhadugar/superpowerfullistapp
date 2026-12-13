@@ -25,4 +25,32 @@ void main() {
     await tester.pump();
     provider.dispose();
   });
+
+  testWidgets('a section tap leaves the other sections still', (tester) async {
+    final provider = ListProvider();
+
+    Future<void> runMotion() async {
+      for (var i = 0; i < 30; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }
+
+    provider.toggleCompactView();
+    await runMotion();
+    provider.toggleCompactView();
+    await runMotion();
+    expect(provider.compactReveal, 1);
+
+    final other = <double>[];
+    provider.addListener(() => other.add(provider.sectionReveal('Target')));
+    provider.toggleSectionCompact('Costco');
+    await runMotion();
+
+    expect(other, isNotEmpty);
+    expect(other.every((reveal) => reveal == 1), isTrue);
+    expect(provider.sectionReveal('Target'), 1);
+    expect(provider.sectionReveal('Costco'), 0);
+    provider.dispose();
+  });
 }

@@ -5,6 +5,10 @@
 ### Changed
 
 - The arrow on a store or category header collapses or expands only that section's item cards. Profile Compact List Layout and the list options switch still compact the whole list.
+
+### Fixed
+
+- Tapping a store or category arrow no longer starts the other sections moving before only that section settles.
 - Profile List settings can choose the Lists transition: Slide, Slide up, Slide down, Flip, Zoom in, Zoom out, or From card. From card grows the tapped list card into the full list page and shrinks that page back into the card. The choice is saved and applies only between the open list and the Lists page. Slide stays the default.
 - The bottom bar has Recipes and Meal Planner placeholders. Those pages say they are coming soon. Tabs are Lists, Recipes, Meal Planner, and Profile.
 - Shop Mode is off the current app. The Shop Mode tab and Shop this on All Shopping are gone. Tabs are Lists and Profile. All Shopping is the shopping view. The trip screens, provider, engine, and tiles stay in the repository for a later rebuild. Shopping lists are not deleted.

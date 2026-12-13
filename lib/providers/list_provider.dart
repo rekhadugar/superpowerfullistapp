@@ -930,6 +930,7 @@ class ListProvider extends ChangeNotifier {
   bool _compactTarget = false;
   double _compactReveal = 1;
   double _compactFrom = 1;
+  bool _compactListMoving = false;
   Timer? _compactTimer;
   DateTime? _compactClock;
   final Map<String, bool> _sectionCompact = {};
@@ -1025,6 +1026,7 @@ class ListProvider extends ChangeNotifier {
   void toggleCompactView() {
     _compactTarget = !_compactTarget;
     _compactFrom = _compactReveal;
+    _compactListMoving = true;
     _sectionCompact.clear();
     _sectionReveal.clear();
     _sectionFrom.clear();
@@ -1066,10 +1068,16 @@ class ListProvider extends ChangeNotifier {
     final elapsed = DateTime.now().difference(started).inMilliseconds;
     final t = (elapsed / compactMotion.inMilliseconds).clamp(0.0, 1.0);
     final eased = Curves.easeOutCubic.transform(t);
-    final destination = _compactTarget ? 0.0 : 1.0;
-    _compactReveal = _compactFrom + (destination - _compactFrom) * eased;
-    var settled = t >= 1;
-    if (settled) _compactReveal = destination;
+    final settled = t >= 1;
+    if (_compactListMoving) {
+      final destination = _compactTarget ? 0.0 : 1.0;
+      _compactReveal = _compactFrom + (destination - _compactFrom) * eased;
+      if (settled) {
+        _compactReveal = destination;
+        _compactFrom = destination;
+        _compactListMoving = false;
+      }
+    }
     for (final title in _sectionFrom.keys.toList()) {
       final sectionDestination = _sectionCompact[title] == true ? 0.0 : 1.0;
       final from = _sectionFrom[title] ?? sectionDestination;
