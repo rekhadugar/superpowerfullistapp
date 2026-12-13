@@ -4,6 +4,7 @@
 
 ### Changed
 
+- New List asks only for a name and saves a shopping list. The type picker and New Custom Type are gone from that screen. First launch uses the same form. Other-type lists are not deleted in this slice.
 - The Lists page shows shopping lists. All Shopping is the first card when there are two or more shopping lists. Movies & TV, Restaurants, custom types, and their combined cards are not shown. A saved list that is not shopping opens a shopping list. An account with no shopping list still gets Groceries. Other-type lists are not deleted in this slice.
 - The product contract is grocery and shopping only. `PRODUCT_REQUIREMENTS.md` and `DEVELOPMENT_PLAN.md` keep the names Shopping, All Shopping, Stores, and Categories. Combined view is All Shopping. Organize lists opens stores and categories. Movies & TV, Tasks & Todos, Restaurants, Entertainment, custom types, their combined views, and the type picker leave in later slices of `GROCERY_ONLY_PLAN.md`. No list is deleted in this docs slice.
 

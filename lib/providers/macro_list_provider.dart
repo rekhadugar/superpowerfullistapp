@@ -43,11 +43,22 @@ class MacroListProvider extends ChangeNotifier {
     String? activeListId,
     String? combinedTypeId,
   }) {
+    _seeded = true;
     _lists = List<MacroList>.of(lists);
     _activeListId = activeListId;
     _combinedTypeId = combinedTypeId;
     _isInitialized = true;
   }
+
+  bool _seeded = false;
+
+  /// Last type saved by a seeded provider. Production writes do not use this.
+  @visibleForTesting
+  String? lastCreatedTypeId;
+
+  /// Last name saved by a seeded provider. Production writes do not use this.
+  @visibleForTesting
+  String? lastCreatedName;
 
   MacroListProvider() {
     _authSubscription = FirebaseAuth.instance.authStateChanges().listen((user) {
@@ -149,6 +160,26 @@ class MacroListProvider extends ChangeNotifier {
   }
 
   Future<String?> addList(String name, String typeId) async {
+    if (_seeded) {
+      lastCreatedName = name.trim();
+      lastCreatedTypeId = typeId;
+      final now = DateTime.now();
+      final newList = MacroList(
+        id: now.millisecondsSinceEpoch.toString(),
+        name: name.trim(),
+        typeId: typeId,
+        displayOrder: 100,
+        createdAt: now,
+        updatedAt: now,
+        editors: const ['test'],
+        ownerId: 'test',
+        editorProfiles: const {},
+      );
+      _lists = [..._lists, newList];
+      notifyListeners();
+      return newList.id;
+    }
+
     final uid = AuthService.currentUserId;
     if (uid == null) return null;
 
