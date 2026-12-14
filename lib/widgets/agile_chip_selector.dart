@@ -90,6 +90,7 @@ class _AgileChipSelectorState extends State<AgileChipSelector> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final query = _textController.text.trim().toLowerCase();
 
     // The bottom row should only show items that are NOT currently selected
@@ -115,7 +116,7 @@ class _AgileChipSelectorState extends State<AgileChipSelector> {
                   autofocus: true,
                   onChanged: (_) => setState(() {}),
                   onSubmitted: (_) => _commitText(),
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                  style: theme.textTheme.bodyMedium?.copyWith(color: theme.textTheme.titleMedium?.color),
                   decoration: InputDecoration(
                     hintText: 'New ${widget.title}...',
                     isDense: true,
@@ -132,7 +133,7 @@ class _AgileChipSelectorState extends State<AgileChipSelector> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('${widget.title}:', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Colors.black54)),
+                    Text('${widget.title}:', style: theme.textTheme.labelSmall),
                     const SizedBox(width: 6),
                     const Icon(Icons.add_circle, color: AppColors.primaryAction, size: 20),
                     const SizedBox(width: 12),
@@ -151,7 +152,7 @@ class _AgileChipSelectorState extends State<AgileChipSelector> {
                     return Padding(
                       padding: const EdgeInsets.only(right: 8.0),
                       child: InputChip(
-                        label: Text(item, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryAction)),
+                        label: Text(item, style: theme.textTheme.labelSmall?.copyWith(color: AppColors.primaryAction)),
                         backgroundColor: AppColors.primaryAction.withValues(alpha: 0.12),
                         deleteIcon: const Icon(Icons.close, size: 16, color: AppColors.primaryAction),
                         onDeleted: () => _toggleItem(item), // Tapping the 'X' removes it
@@ -178,7 +179,7 @@ class _AgileChipSelectorState extends State<AgileChipSelector> {
                 Padding(
                   padding: const EdgeInsets.only(right: 8.0),
                   child: ActionChip(
-                    label: const Text('None', style: TextStyle(color: Colors.black54)),
+                    label: Text('None', style: theme.textTheme.labelSmall),
                     backgroundColor: Colors.grey.shade100,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0), side: BorderSide(color: Colors.grey.shade300)),
                   ),
@@ -203,7 +204,7 @@ class _AgileChipSelectorState extends State<AgileChipSelector> {
                   label: Text('+ Create "$query"'),
                   onPressed: _commitText,
                   backgroundColor: AppColors.primaryAction,
-                  labelStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                  labelStyle: theme.textTheme.labelSmall?.copyWith(color: Colors.white),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0), side: const BorderSide(color: Colors.transparent)),
                 ),
             ],

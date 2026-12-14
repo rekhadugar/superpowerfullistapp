@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/mock_global_dictionary.dart';
+import '../engine/quantity_format.dart';
 import '../models/list_item.dart';
 import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
@@ -13,7 +14,7 @@ import 'horizontal_pill_selector.dart';
 
 class EditItemBottomSheet extends StatefulWidget {
   final ListItem? item;
-  final Function(String title, List<String> attributes, String type, String category, int quantity, String unit) onSave;
+  final Function(String title, List<String> attributes, String type, String category, double quantity, String unit) onSave;
 
   const EditItemBottomSheet({
     super.key,
@@ -29,7 +30,7 @@ class _EditItemBottomSheetState extends State<EditItemBottomSheet> {
   late TextEditingController _titleController;
   late FocusNode _titleFocus;
 
-  late int _quantity;
+  late double _quantity;
   late String _unit;
   late String _selectedCategory;
   late String _selectedStore;
@@ -139,7 +140,7 @@ class _EditItemBottomSheetState extends State<EditItemBottomSheet> {
               decoration: BoxDecoration(color: AppColors.primaryAction.withValues(alpha: 0.1), shape: BoxShape.circle),
               child: const Icon(Icons.add, color: AppColors.primaryAction, size: 20),
             ),
-            title: Text('Create "$query"', style: const TextStyle(color: AppColors.primaryAction, fontWeight: FontWeight.bold)),
+            title: Text('Create "$query"', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.primaryAction)),
             onTap: () {
               setState(() => _isConfirmationState = true);
               _titleFocus.unfocus();
@@ -154,13 +155,13 @@ class _EditItemBottomSheetState extends State<EditItemBottomSheet> {
       return ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 4.0),
         leading: Icon(Icons.history, color: theme.dividerColor),
-        title: Text(item.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+        title: Text(item.title, style: theme.textTheme.titleMedium),
         subtitle: Text('${item.category} • ${item.store}', style: theme.textTheme.labelSmall),
         trailing: isActiveVariant
             ? Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(color: AppColors.successAction.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
-            child: const Text('On List', style: TextStyle(color: AppColors.successAction, fontSize: 12, fontWeight: FontWeight.bold))
+            child: Text('On List', style: theme.textTheme.labelSmall?.copyWith(color: AppColors.successAction))
         )
             : Icon(Icons.north_west, color: theme.dividerColor, size: 16),
         onTap: () => _selectSuggestion(item),
@@ -188,10 +189,7 @@ class _EditItemBottomSheetState extends State<EditItemBottomSheet> {
     final tagsDict = listProvider.activeTagDictionary;
 
     return Container(
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24.0)),
-      ),
+      decoration: AppSurfaces.sheet(theme.brightness),
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom + 24.0,
         top: 16.0,
@@ -210,7 +208,7 @@ class _EditItemBottomSheetState extends State<EditItemBottomSheet> {
                 if (_isConfirmationState && widget.item == null)
                   TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: Text('Cancel', style: TextStyle(color: theme.textTheme.bodyMedium?.color, fontWeight: FontWeight.bold)),
+                    child: Text('Cancel', style: theme.textTheme.titleMedium?.copyWith(color: theme.textTheme.bodyMedium?.color)),
                   )
                 else
                   const SizedBox(width: 64),
@@ -253,9 +251,9 @@ class _EditItemBottomSheetState extends State<EditItemBottomSheet> {
                     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12.0), border: Border.all(color: Colors.grey.shade300)),
                     child: Row(
                       children: [
-                        IconButton(icon: const Icon(Icons.remove), onPressed: () => setState(() => _quantity = (_quantity - 1).clamp(0, 99))),
-                        SizedBox(width: 24, child: Text('$_quantity', textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
-                        IconButton(icon: const Icon(Icons.add), onPressed: () => setState(() => _quantity = (_quantity + 1).clamp(0, 99))),
+                        IconButton(icon: const Icon(Icons.remove), onPressed: () => setState(() => _quantity = (_quantity - 1).clamp(0, 99).toDouble())),
+                        SizedBox(width: 24, child: Text(formatQuantity(_quantity), textAlign: TextAlign.center, style: theme.textTheme.titleMedium)),
+                        IconButton(icon: const Icon(Icons.add), onPressed: () => setState(() => _quantity = (_quantity + 1).clamp(0, 99).toDouble())),
                       ],
                     ),
                   ),
@@ -271,7 +269,7 @@ class _EditItemBottomSheetState extends State<EditItemBottomSheet> {
                           // FIXED: Maps the empty string to a dash for visual clarity in the dropdown
                           items: _units.map((u) => DropdownMenuItem(
                               value: u,
-                              child: Text(u.isEmpty ? '-' : u, style: const TextStyle(fontWeight: FontWeight.bold))
+                              child: Text(u.isEmpty ? '-' : u, style: theme.textTheme.titleMedium)
                           )).toList(),
                           onChanged: (val) { if (val != null) setState(() => _unit = val); },
                         ),
@@ -322,7 +320,7 @@ class _EditItemBottomSheetState extends State<EditItemBottomSheet> {
                   padding: const EdgeInsets.symmetric(vertical: 16.0),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                 ),
-                child: const Text('Save Item', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                child: Text('Save Item', style: theme.textTheme.titleMedium?.copyWith(color: Colors.white)),
               ),
             ]
           ],

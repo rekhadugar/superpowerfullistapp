@@ -5,13 +5,19 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../engine/canonical_aisles.dart';
+import '../engine/combined_list.dart';
+import '../engine/list_selection.dart';
 import '../engine/reorder_engine.dart';
 import '../models/macro_list.dart';
+import '../services/account_deletion_service.dart';
+import '../services/list_write_report.dart';
 import '../services/auth_service.dart';
 
 class MacroListProvider extends ChangeNotifier {
   List<MacroList> _lists = [];
   String? _activeListId;
+  String? _combinedTypeId;
   bool _isInitialized = false;
   StreamSubscription? _listSubscription;
   StreamSubscription<User?>? _authSubscription;
@@ -19,6 +25,7 @@ class MacroListProvider extends ChangeNotifier {
 
   List<MacroList> get lists => _lists;
   String? get activeListId => _activeListId;
+  String? get combinedTypeId => _combinedTypeId;
   bool get isInitialized => _isInitialized;
 
   MacroList? get activeList {
@@ -29,6 +36,33 @@ class MacroListProvider extends ChangeNotifier {
     }
   }
 
+  /// Widget tests seed lists without Firebase.
+  @visibleForTesting
+  MacroListProvider.seeded({
+    required List<MacroList> lists,
+    String? activeListId,
+    String? combinedTypeId,
+    String currentUserId = 'u',
+  }) {
+    _seeded = true;
+    _seededOwnerId = currentUserId;
+    _lists = List<MacroList>.of(lists);
+    _activeListId = activeListId;
+    _combinedTypeId = combinedTypeId;
+    _isInitialized = true;
+  }
+
+  bool _seeded = false;
+  String _seededOwnerId = 'u';
+
+  /// Last type saved by a seeded provider. Production writes do not use this.
+  @visibleForTesting
+  String? lastCreatedTypeId;
+
+  /// Last name saved by a seeded provider. Production writes do not use this.
+  @visibleForTesting
+  String? lastCreatedName;
+
   MacroListProvider() {
     _authSubscription = FirebaseAuth.instance.authStateChanges().listen((user) {
       final uid = user?.uid;
@@ -38,6 +72,7 @@ class MacroListProvider extends ChangeNotifier {
         _listSubscription = null;
         _lists = [];
         _activeListId = null;
+        _combinedTypeId = null;
         _isInitialized = false;
         notifyListeners();
         return;
@@ -62,6 +97,7 @@ class MacroListProvider extends ChangeNotifier {
     await _listSubscription?.cancel();
     final prefs = await SharedPreferences.getInstance();
     _activeListId = prefs.getString('active_list_id');
+    _combinedTypeId = prefs.getString('active_combined_type_id');
 
     _listSubscription = FirebaseFirestore.instance
         .collection('lists')
@@ -72,11 +108,30 @@ class MacroListProvider extends ChangeNotifier {
         _lists = snapshot.docs.map((doc) => MacroList.fromMap(doc.data())).toList();
         _lists.sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
 
-        if (_lists.isEmpty) {
-          addList('Groceries', 'sys_shopping');
-        } else if (_activeListId == null || !_lists.any((l) => l.id == _activeListId)) {
-          _activeListId = _lists.first.id;
-          prefs.setString('active_list_id', _activeListId!);
+        final ownedRetired = ownedNonShoppingLists(_lists, uid);
+        if (ownedRetired.isNotEmpty) {
+          retireOwnedNonShoppingLists();
+        } else if (needsStarterShoppingList(_lists)) {
+          addList('Groceries', shoppingTypeId);
+        }
+        final shopping = shoppingListsForSelection(_lists);
+        final openId = shoppingOpenListId(lists: _lists, activeListId: _activeListId);
+        if (openId != _activeListId) {
+          _activeListId = openId;
+          if (openId == null) {
+            prefs.remove('active_list_id');
+          } else {
+            prefs.setString('active_list_id', openId);
+          }
+        }
+        if (!shoppingCombinedOpen(_combinedTypeId, shopping.length)) {
+          final wasCombined = _combinedTypeId;
+          _combinedTypeId = null;
+          prefs.remove('active_combined_type_id');
+          if (wasCombined == shoppingTypeId && shopping.length == 1) {
+            _activeListId = shopping.first.id;
+            prefs.setString('active_list_id', _activeListId!);
+          }
         }
 
         _isInitialized = true;
@@ -90,15 +145,50 @@ class MacroListProvider extends ChangeNotifier {
   }
 
   void setActiveList(String id) async {
+    if (!_lists.any((list) => list.id == id && list.typeId == shoppingTypeId)) {
+      return;
+    }
     _activeListId = id;
+    _combinedTypeId = null;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('active_list_id', id);
+    await prefs.remove('active_combined_type_id');
   }
 
-  Future<void> addList(String name, String typeId) async {
+  void openCombined(String typeId) async {
+    if (typeId != shoppingTypeId) return;
+    if (!showsCombinedList(shoppingListsForSelection(_lists).length)) return;
+    _combinedTypeId = typeId;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('active_combined_type_id', typeId);
+  }
+
+  Future<String?> addList(String name, String typeId) async {
+    if (typeId != shoppingTypeId) return null;
+    if (_seeded) {
+      lastCreatedName = name.trim();
+      lastCreatedTypeId = typeId;
+      final now = DateTime.now();
+      final newList = MacroList(
+        id: now.millisecondsSinceEpoch.toString(),
+        name: name.trim(),
+        typeId: typeId,
+        displayOrder: 100,
+        createdAt: now,
+        updatedAt: now,
+        editors: const ['test'],
+        ownerId: 'test',
+        editorProfiles: const {},
+      );
+      _lists = [..._lists, newList];
+      notifyListeners();
+      return newList.id;
+    }
+
     final uid = AuthService.currentUserId;
-    if (uid == null) return;
+    if (uid == null) return null;
 
     // Fetch the current user's name for the profile cache
     final currentUser = FirebaseAuth.instance.currentUser;
@@ -109,21 +199,24 @@ class MacroListProvider extends ChangeNotifier {
       if (list.displayOrder > maxOrder) maxOrder = list.displayOrder;
     }
 
+    final now = DateTime.now();
     final newList = MacroList(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      id: now.millisecondsSinceEpoch.toString(),
       name: name.trim(),
       typeId: typeId,
       displayOrder: maxOrder + 100.0,
-      createdAt: DateTime.now(),
+      createdAt: now,
+      updatedAt: now,
       editors: [uid],
       ownerId: uid,
       editorProfiles: {uid: displayName}, // NEW: Initialize the profile map
     );
 
-    await FirebaseFirestore.instance
+    await trackListWrite(FirebaseFirestore.instance
         .collection('lists')
         .doc(newList.id)
-        .set(newList.toMap());
+        .set(newList.toMap()));
+    return newList.id;
   }
 
   Future<void> leaveList(String id) async {
@@ -131,10 +224,11 @@ class MacroListProvider extends ChangeNotifier {
     if (uid == null) return;
 
     // FIXED: Remove the user from the editors array AND wipe their profile from the cache map
-    await FirebaseFirestore.instance.collection('lists').doc(id).update({
+    await trackListWrite(FirebaseFirestore.instance.collection('lists').doc(id).update({
       'editors': FieldValue.arrayRemove([uid]),
-      'editorProfiles.$uid': FieldValue.delete() // Dot notation to delete specific map key
-    });
+      'editorProfiles.$uid': FieldValue.delete(),
+      'updatedAt': DateTime.now().toIso8601String(),
+    }));
 
     if (_activeListId == id) {
       _activeListId = _lists.where((l) => l.id != id).isNotEmpty ? _lists.where((l) => l.id != id).first.id : null;
@@ -147,17 +241,73 @@ class MacroListProvider extends ChangeNotifier {
     }
   }
 
+  /// The new owner is already an editor. This person stays an editor until they leave.
+  Future<void> passOwnership(String id, String newOwnerId) async {
+    final uid = AuthService.currentUserId;
+    if (uid == null || newOwnerId == uid) return;
+
+    await trackListWrite(FirebaseFirestore.instance.collection('lists').doc(id).update({
+      'ownerId': newOwnerId,
+      'updatedAt': DateTime.now().toIso8601String(),
+    }));
+  }
+
   Future<void> updateList(String id, String newName) async {
     final uid = AuthService.currentUserId;
     if (uid == null) return;
 
-    await FirebaseFirestore.instance
+    await trackListWrite(FirebaseFirestore.instance
         .collection('lists')
         .doc(id)
-        .update({'name': newName.trim()});
+        .update({
+      'name': newName.trim(),
+      'updatedAt': DateTime.now().toIso8601String(),
+    }));
+  }
+
+  bool _retiringOwnedLists = false;
+
+  /// Deletes non-shopping lists this account owns, with their items, through
+  /// [deleteList]. A list this account only edits is left, and it is not opened.
+  Future<void> retireOwnedNonShoppingLists() async {
+    if (_retiringOwnedLists) return;
+    final uid = _seeded ? _seededOwnerId : AuthService.currentUserId;
+    if (uid == null) return;
+    final ownedRetired = ownedNonShoppingLists(_lists, uid);
+    if (ownedRetired.isNotEmpty) {
+      _retiringOwnedLists = true;
+      try {
+        for (final list in ownedRetired) {
+          await deleteList(list.id);
+        }
+      } finally {
+        _retiringOwnedLists = false;
+      }
+    }
+    final openId = shoppingOpenListId(lists: _lists, activeListId: _activeListId);
+    if (openId != _activeListId) {
+      _activeListId = openId;
+    }
+    if (_seeded && needsStarterShoppingList(_lists)) {
+      final createdId = await addList('Groceries', shoppingTypeId);
+      _activeListId = createdId;
+    }
+    notifyListeners();
   }
 
   Future<void> deleteList(String id) async {
+    if (_seeded) {
+      final target = _lists.where((list) => list.id == id).firstOrNull;
+      if (target == null) return;
+      if (target.ownerId != _seededOwnerId) return;
+      _lists = _lists.where((list) => list.id != id).toList();
+      if (_activeListId == id) {
+        _activeListId = shoppingOpenListId(lists: _lists, activeListId: _activeListId);
+      }
+      notifyListeners();
+      return;
+    }
+
     final uid = AuthService.currentUserId;
     if (uid == null) return;
 
@@ -173,23 +323,14 @@ class MacroListProvider extends ChangeNotifier {
       return;
     }
 
-    await FirebaseFirestore.instance.collection('lists').doc(id).delete();
-    // ... rest of the delete function
-
-    final itemsSnapshot = await FirebaseFirestore.instance
-        .collection('lists')
-        .doc(id)
-        .collection('items')
-        .get();
-
-    final batch = FirebaseFirestore.instance.batch();
-    for (var doc in itemsSnapshot.docs) {
-      batch.delete(doc.reference);
-    }
-    await batch.commit();
+    // Item rules read the parent list, so the items go first.
+    await AccountDeletionService.deleteQuery(
+      FirebaseFirestore.instance.collection('lists').doc(id).collection('items'),
+    );
+    await trackListWrite(FirebaseFirestore.instance.collection('lists').doc(id).delete());
 
     if (_activeListId == id) {
-      _activeListId = _lists.where((l) => l.id != id).isNotEmpty ? _lists.where((l) => l.id != id).first.id : null;
+      _activeListId = shoppingOpenListId(lists: _lists.where((list) => list.id != id), activeListId: _activeListId);
       final prefs = await SharedPreferences.getInstance();
       if (_activeListId != null) {
         await prefs.setString('active_list_id', _activeListId!);
@@ -219,46 +360,16 @@ class MacroListProvider extends ChangeNotifier {
         writes++;
         batch.update(
           FirebaseFirestore.instance.collection('lists').doc(list.id),
-          {'displayOrder': order},
+          {
+            'displayOrder': order,
+            'updatedAt': DateTime.now().toIso8601String(),
+          },
         );
       }
     }
 
     _lists = updated;
     notifyListeners();
-    if (writes > 0) await batch.commit();
-  }
-
-  Future<void> deleteAllListsOfType(String typeId) async {
-    final uid = AuthService.currentUserId;
-    if (uid == null) return;
-
-    final listsToDelete = _lists.where((l) => l.typeId == typeId).toList();
-    if (listsToDelete.isEmpty) return;
-
-    final batch = FirebaseFirestore.instance.batch();
-
-    for (var list in listsToDelete) {
-      final listRef = FirebaseFirestore.instance.collection('lists').doc(list.id);
-      batch.delete(listRef);
-
-      final itemsSnapshot = await listRef.collection('items').get();
-      for (var doc in itemsSnapshot.docs) {
-        batch.delete(doc.reference);
-      }
-    }
-    await batch.commit();
-
-    if (listsToDelete.any((l) => l.id == _activeListId)) {
-      final remaining = _lists.where((l) => l.typeId != typeId).toList();
-      _activeListId = remaining.isNotEmpty ? remaining.first.id : null;
-
-      final prefs = await SharedPreferences.getInstance();
-      if (_activeListId != null) {
-        await prefs.setString('active_list_id', _activeListId!);
-      } else {
-        await prefs.remove('active_list_id');
-      }
-    }
+    if (writes > 0) await trackListWrite(batch.commit());
   }
 }

@@ -43,3 +43,14 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Taxonomy inputs and generated dictionary artifacts. These stay out of git
+# and out of the app binary. Upload the gzip to Firebase Storage.
+/scripts/data_source/
+/scripts/taxonomy/raw/
+/scripts/taxonomy/out/
+/scripts/clean_global_dictionary.json
+
+# Cloud Functions build output
+/functions/node_modules/
+/functions/lib/

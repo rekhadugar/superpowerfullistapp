@@ -4,13 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 
+import '../engine/list_picker_transition.dart';
+import '../engine/list_selection.dart';
+import '../engine/lists_tab_destination.dart';
+import '../engine/page_slide.dart';
 import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
-import '../providers/shopping_provider.dart';
+import '../providers/settings_provider.dart';
+import '../providers/theme_provider.dart';
+import '../services/auth_service.dart';
+import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_drawer.dart';
+import '../widgets/list_picker_flight.dart';
+import '../widgets/list_picker_motion.dart';
+import 'coming_soon_screen.dart';
+import 'list_selection_screen.dart';
 import 'main_screen.dart';
-import 'shopping_mode_screen.dart';
 import 'profile_screen.dart'; // FIXED: Added new import
 
 class RootNavigationScreen extends StatefulWidget {
@@ -20,15 +29,216 @@ class RootNavigationScreen extends StatefulWidget {
   State<RootNavigationScreen> createState() => _RootNavigationScreenState();
 }
 
-class _RootNavigationScreenState extends State<RootNavigationScreen> {
+class _RootNavigationScreenState extends State<RootNavigationScreen> with TickerProviderStateMixin {
   int _currentIndex = 0;
+  int _tabFrom = 0;
+  int _tabTo = 0;
+  bool _pickerOpen = false;
   bool _isScrollVisible = true;
+  late final AnimationController _pickerMotion;
+  late final CurvedAnimation _pickerCurve;
+  late final AnimationController _tabMotion;
+  late final CurvedAnimation _tabCurve;
+  late final List<Widget> _screens;
+  final GlobalKey _stackKey = GlobalKey();
+  final ListPickerFlight _flight = ListPickerFlight();
+  bool _cardZoomFallback = false;
+  MacroListProvider? _macros;
+  SettingsProvider? _settings;
 
-  final List<Widget> _screens = [
-    const MainScreen(),
-    const ShoppingModeScreen(),
-    const ProfileScreen(), // FIXED: Replaced GlobalSettingsScreen
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _pickerMotion = AnimationController(vsync: this, duration: pageSlideDuration)
+      ..addStatusListener((status) {
+        if (status == AnimationStatus.dismissed && _pickerOpen && mounted) {
+          setState(() => _pickerOpen = false);
+        }
+        _flight.touch();
+      })
+      ..addListener(_flight.touch);
+    _pickerCurve = CurvedAnimation(
+      parent: _pickerMotion,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    _flight.motion = _pickerCurve;
+    _tabMotion = AnimationController(vsync: this, duration: pageSlideDuration);
+    _tabCurve = CurvedAnimation(
+      parent: _tabMotion,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    _screens = [
+      MainScreen(onBackToSelection: _showSelection),
+      const ComingSoonScreen(
+        title: 'Recipes',
+        message: 'Recipes are coming soon.',
+      ),
+      const ComingSoonScreen(
+        title: 'Meal Planner',
+        message: 'Meal Planner is coming soon.',
+      ),
+      const ProfileScreen(),
+    ];
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final macros = context.read<MacroListProvider>();
+    final settings = context.read<SettingsProvider>();
+    if (!identical(_macros, macros)) {
+      _macros?.removeListener(_dropRetiredSettingsWhenOwnedListsAreGone);
+      _macros = macros;
+      _macros!.addListener(_dropRetiredSettingsWhenOwnedListsAreGone);
+    }
+    if (!identical(_settings, settings)) {
+      _settings?.removeListener(_dropRetiredSettingsWhenOwnedListsAreGone);
+      _settings = settings;
+      _settings!.addListener(_dropRetiredSettingsWhenOwnedListsAreGone);
+    }
+    _dropRetiredSettingsWhenOwnedListsAreGone();
+  }
+
+  void _dropRetiredSettingsWhenOwnedListsAreGone() {
+    final uid = AuthService.currentUserId;
+    final macros = _macros;
+    final settings = _settings;
+    if (uid == null || macros == null || settings == null) return;
+    if (!macros.isInitialized || !settings.isInitialized) return;
+    if (ownedNonShoppingLists(macros.lists, uid).isNotEmpty) return;
+    settings.dropRetiredTypeSettings();
+  }
+
+  @override
+  void dispose() {
+    _macros?.removeListener(_dropRetiredSettingsWhenOwnedListsAreGone);
+    _settings?.removeListener(_dropRetiredSettingsWhenOwnedListsAreGone);
+    _flight.dispose();
+    _pickerCurve.dispose();
+    _pickerMotion.dispose();
+    _tabCurve.dispose();
+    _tabMotion.dispose();
+    super.dispose();
+  }
+
+  void _showSelection() {
+    _beginCardFlight();
+    setState(() => _pickerOpen = true);
+    _pickerMotion.forward();
+    _captureFlightAfterFrame();
+  }
+
+  void _hideSelection({String? sourceId}) {
+    if (sourceId != null) _flight.sourceId = sourceId;
+    _beginCardFlight();
+    _pickerMotion.reverse();
+    _captureFlightAfterFrame();
+  }
+
+  String _openCardId() {
+    final macros = context.read<MacroListProvider>();
+    return listPickerCardId(combinedTypeId: macros.combinedTypeId, listId: macros.activeListId);
+  }
+
+  void _beginCardFlight() {
+    final cardZoom = context.read<ThemeProvider>().listPickerTransition == ListPickerTransition.cardZoom;
+    _cardZoomFallback = false;
+    _flight.cardZoom = cardZoom;
+    _flight.cardBox = null;
+    _flight.headerBox = null;
+    if (!cardZoom) return;
+    if (_flight.sourceId.isEmpty) _flight.sourceId = _openCardId();
+    _measureFlight();
+  }
+
+  void _captureFlightAfterFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_flight.cardZoom) return;
+      _measureFlight();
+      if (_flight.cardBox == null) {
+        _flight.cardZoom = false;
+        _cardZoomFallback = true;
+        setState(() {});
+      }
+      _flight.touch();
+    });
+  }
+
+  void _measureFlight() {
+    final ancestor = _stackKey.currentContext?.findRenderObject();
+    if (ancestor is! RenderBox) return;
+    _flight.cardBox = _boxOf(_flight.cardKey(_flight.sourceId), ancestor, AppConstants.surfaceRadius) ?? _flight.cardBox;
+  }
+
+  ListPickerBox? _boxOf(GlobalKey key, RenderBox ancestor, double radius) {
+    final box = key.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    final origin = box.localToGlobal(Offset.zero, ancestor: ancestor);
+    return ListPickerBox(
+      left: origin.dx,
+      top: origin.dy,
+      width: box.size.width,
+      height: box.size.height,
+      radius: radius,
+    );
+  }
+
+  Widget _selectionLayer(ListPickerTransition pickerTransition) {
+    return Positioned.fill(
+      child: AnimatedBuilder(
+        animation: _pickerCurve,
+        builder: (context, child) {
+          return IgnorePointer(
+            ignoring: pickerTransition == ListPickerTransition.cardZoom && _pickerCurve.value < 1,
+            child: ListPickerMotion(
+              pose: listPickerSelectionPose(pickerTransition, _pickerCurve.value),
+              child: child!,
+            ),
+          );
+        },
+        child: ListSelectionScreen(
+          currentUserId: AuthService.currentUserId ?? '',
+          onOpenList: (id) {
+            context.read<MacroListProvider>().setActiveList(id);
+            _hideSelection(sourceId: id);
+          },
+          onOpenCombined: (typeId) {
+            context.read<MacroListProvider>().openCombined(typeId);
+            _hideSelection(sourceId: listPickerCardId(combinedTypeId: typeId));
+          },
+        ),
+      ),
+    );
+  }
+
+  ListPickerTransition _pageTransition(ListPickerTransition chosen) {
+    if (chosen == ListPickerTransition.cardZoom && _cardZoomFallback) {
+      return ListPickerTransition.zoomOut;
+    }
+    return chosen;
+  }
+
+  void _snapToList() {
+    _pickerOpen = false;
+    _pickerMotion.value = 0;
+  }
+
+  void _beginTabSlide(int index) {
+    if (index == _currentIndex) return;
+    _tabFrom = _currentIndex;
+    _tabTo = index;
+    _currentIndex = index;
+    _tabMotion.forward(from: 0);
+  }
+
+  Offset _tabOffset(int index) {
+    if (_tabFrom == _tabTo || (index != _tabFrom && index != _tabTo)) {
+      return index == _currentIndex ? Offset.zero : const Offset(3, 0);
+    }
+    return tabSlideOffset(index: index, from: _tabFrom, to: _tabTo, t: _tabCurve.value);
+  }
 
   bool _handleScroll(ScrollNotification notification) {
     if (notification is UserScrollNotification) {
@@ -48,31 +258,60 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> {
     return Expanded(
       child: GestureDetector(
         onTap: () {
-          setState(() => _currentIndex = index);
-
-          if (index == 1) {
-            final macroLists = context.read<MacroListProvider>().lists;
-            context.read<ShoppingProvider>().initializeShoppingMode(macroLists);
+          if (index == 0) {
+            final onListsTab = _currentIndex == 0;
+            final next = ListsTabDestination.afterListsTap(
+              onListsTab: onListsTab,
+              pickerOpen: _pickerOpen,
+            );
+            if (!onListsTab) {
+              setState(() {
+                _beginTabSlide(0);
+                _snapToList();
+              });
+              return;
+            }
+            setState(() => _currentIndex = 0);
+            if (next.pickerOpen) {
+              _flight.sourceId = _openCardId();
+              _showSelection();
+            } else {
+              _hideSelection(sourceId: _openCardId());
+            }
+            return;
           }
+
+          setState(() {
+            _beginTabSlide(index);
+            _snapToList();
+          });
         },
         behavior: HitTestBehavior.opaque,
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, color: isSelected ? AppColors.primaryAction : unselectedColor, size: 26),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                style: TextStyle(
-                  color: isSelected ? AppColors.primaryAction : unselectedColor,
-                  fontSize: 10,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppConstants.navBarItemHorizontalPadding,
+              vertical: AppConstants.navBarItemVerticalPadding,
+            ),
+            decoration: BoxDecoration(
+              color: isSelected ? AppColors.primaryAction.withValues(alpha: 0.10) : Colors.transparent,
+              borderRadius: BorderRadius.circular(AppConstants.navBarRadius),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, color: isSelected ? AppColors.primaryAction : unselectedColor, size: 26),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: isSelected ? AppColors.primaryAction : unselectedColor,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -82,57 +321,93 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> {
   @override
   Widget build(BuildContext context) {
     final safeBottom = MediaQuery.of(context).padding.bottom;
-    const double barHeight = 70.0;
+    final theme = Theme.of(context);
+    const barHeight = AppConstants.navBarHeight;
 
     final isEditing = context.watch<ListProvider>().editItemId != null;
     final isBatchMode = context.watch<ListProvider>().isBatchModeActive; // NEW: Track selection state
+    final pickerTransition = _pageTransition(context.watch<ThemeProvider>().listPickerTransition);
 
     // FIXED: Bottom bar now collapses seamlessly when selection mode is active
     final bool showBottomNav = _isScrollVisible && !isEditing && !isBatchMode;
 
-    return Scaffold(
+    return ListPickerFlightScope(
+      flight: _flight,
+      child: Scaffold(
       resizeToAvoidBottomInset: false,
-      drawer: const AppDrawer(),
       body: Stack(
+        key: _stackKey,
         children: [
+          if (pickerTransition == ListPickerTransition.cardZoom && _currentIndex == 0 && _pickerOpen)
+            _selectionLayer(pickerTransition),
           NotificationListener<ScrollNotification>(
             onNotification: _handleScroll,
-            child: IndexedStack(
-              index: _currentIndex,
-              children: _screens,
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_pickerCurve, _tabCurve]),
+              builder: (context, _) {
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    for (var index = 0; index < _screens.length; index++)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          ignoring: index != _currentIndex || (index == 0 && _pickerCurve.value > 0),
+                          child: FractionalTranslation(
+                            translation: _tabOffset(index),
+                            child: index == 0
+                                ? (pickerTransition == ListPickerTransition.cardZoom && _pickerOpen
+                                    ? ListPickerCardExpand(
+                                        flight: _flight,
+                                        child: _screens[0],
+                                      )
+                                    : ListPickerMotion(
+                                        pose: listPickerListPose(pickerTransition, _pickerCurve.value),
+                                        child: _screens[0],
+                                      ))
+                                : _screens[index],
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
           ),
+          if (pickerTransition != ListPickerTransition.cardZoom && _currentIndex == 0 && _pickerOpen)
+            _selectionLayer(pickerTransition),
           AnimatedPositioned(
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeOutCubic,
-            left: 0,
-            right: 0,
-            bottom: showBottomNav ? 0 : -(barHeight + safeBottom + 20),
-            height: barHeight + safeBottom,
-            child: Container(
-              padding: EdgeInsets.only(bottom: safeBottom),
+            left: AppConstants.horizontalPadding,
+            right: AppConstants.horizontalPadding,
+            bottom: showBottomNav
+                ? safeBottom + AppConstants.navBarFloatGap
+                : -(barHeight + safeBottom + AppConstants.navBarFloatGap + 20),
+            height: barHeight,
+            child: DecoratedBox(
               decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                boxShadow: [
-                  BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, -2)
-                  ),
-                ],
+                color: theme.cardColor,
+                borderRadius: BorderRadius.circular(AppConstants.navBarRadius),
+                boxShadow: AppSurfaces.bar(theme.brightness),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _buildNavItem(Icons.format_list_bulleted_rounded, 'Lists', 0, Theme.of(context)),
-                  _buildNavItem(Icons.storefront_rounded, 'Shop Mode', 1, Theme.of(context)),
-                  _buildNavItem(Icons.person_outline_rounded, 'Profile', 2, Theme.of(context)),
-                ],
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(AppConstants.navBarRadius),
+                clipBehavior: Clip.antiAlias,
+                child: Row(
+                  children: [
+                    _buildNavItem(Icons.format_list_bulleted_rounded, 'Lists', 0, theme),
+                    _buildNavItem(Icons.menu_book_outlined, 'Recipes', 1, theme),
+                    _buildNavItem(Icons.calendar_month_outlined, 'Meal Planner', 2, theme),
+                    _buildNavItem(Icons.person_outline_rounded, 'Profile', 3, theme),
+                  ],
+                ),
               ),
             ),
           ),
         ],
       ),
+    ),
     );
   }
 }

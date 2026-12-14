@@ -2,8 +2,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../engine/canonical_aisles.dart';
+import '../engine/completion_history.dart';
 import '../models/app_list_type.dart';
-import '../models/list_item.dart';
 import '../models/macro_list.dart';
 import '../models/settings_models.dart';
 import '../providers/list_provider.dart';
@@ -11,6 +12,11 @@ import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/appear_surface.dart';
+import '../widgets/app_back_button.dart';
+import '../widgets/page_title_bar.dart';
+import '../widgets/slide_page_route.dart';
+import '../widgets/list_selection_card.dart';
 import 'store_aisle_path_screen.dart';
 
 class TypeDetailScreen extends StatefulWidget {
@@ -54,9 +60,9 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
           existingA2.add(item.category);
         }
         for (var item in listProvider.checkedDisplayList) {
-          if (item is ListItem) {
-            existingA1.add(item.type);
-            existingA2.add(item.category);
+          if (item is CheckedHistoryEntry) {
+            existingA1.add(item.item.type);
+            existingA2.add(item.item.category);
           }
         }
 
@@ -80,6 +86,30 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
   void dispose() {
     _tabController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickFallbackAisle(BuildContext context) async {
+    final settings = context.read<SettingsProvider>();
+    final names = settings.getAxis2Groups(widget.listType.id).map((group) => group.name).toList();
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      sheetAnimationStyle: sheetMotion,
+      builder: (ctx) {
+        return SafeArea(
+          child: ListView(
+            children: [
+              for (final name in names)
+                ListTile(
+                  title: Text(name),
+                  trailing: name == settings.fallbackAisle ? const Icon(Icons.check) : null,
+                  onTap: () => Navigator.pop(ctx, name),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+    if (picked != null) settings.setFallbackAisle(picked);
   }
 
   void _triggerSyncOnExit(BuildContext context) {
@@ -133,13 +163,14 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      sheetAnimationStyle: sheetMotion,
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, top: 24, left: 24, right: 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Edit List', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            Text('Edit List', style: Theme.of(ctx).textTheme.titleLarge),
             const SizedBox(height: 16),
             TextField(controller: nameCtrl, autofocus: true, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'List Name', border: OutlineInputBorder())),
             const SizedBox(height: 24),
@@ -156,7 +187,7 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
                         Navigator.pop(ctx);
                       }
                     },
-                    child: const Text('Save', style: TextStyle(color: Colors.white)),
+                    child: Text('Save', style: Theme.of(ctx).textTheme.titleMedium?.copyWith(color: Colors.white)),
                   ),
                 ),
               ],
@@ -196,13 +227,14 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      sheetAnimationStyle: sheetMotion,
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, top: 24, left: 24, right: 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(isEditing ? 'Edit $label' : 'New $label', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            Text(isEditing ? 'Edit $label' : 'New $label', style: Theme.of(ctx).textTheme.titleLarge),
             const SizedBox(height: 16),
             TextField(controller: nameCtrl, autofocus: true, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Name', border: OutlineInputBorder())),
             const SizedBox(height: 16),
@@ -225,7 +257,7 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
                         Navigator.pop(ctx);
                       }
                     },
-                    child: Text(isEditing ? 'Save' : 'Create', style: const TextStyle(color: Colors.white)),
+                    child: Text(isEditing ? 'Save' : 'Create', style: Theme.of(ctx).textTheme.titleMedium?.copyWith(color: Colors.white)),
                   ),
                 ),
               ],
@@ -265,31 +297,27 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
       backgroundColor: theme.scaffoldBackgroundColor,
 
       appBar: isBatchMode
-          ? AppBar(
-        backgroundColor: AppColors.primaryAction,
+          ? PageTitleBar(
+        title: '${_selectedIds.length} Selected',
+        implyBack: false,
         leading: IconButton(
-          icon: const Icon(Icons.close, color: Colors.white),
+          icon: Icon(Icons.close, color: theme.textTheme.titleMedium?.color),
           onPressed: () => setState(() => _selectedIds.clear()),
         ),
-        title: Text('${_selectedIds.length} Selected', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.delete_outline, color: Colors.white),
-            onPressed: _deleteSelectedItems,
-          ),
-        ],
+        trailing: IconButton(
+          icon: const Icon(Icons.delete_outline, color: AppColors.destructiveAction),
+          onPressed: _deleteSelectedItems,
+        ),
       )
-          : AppBar(
-        backgroundColor: theme.cardColor,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded, color: theme.textTheme.titleMedium?.color),
+          : PageTitleBar(
+        title: widget.listType.name,
+        implyBack: false,
+        leading: AppBackButton(
           onPressed: () {
             _triggerSyncOnExit(context);
             Navigator.pop(context);
           },
         ),
-        title: Text(widget.listType.name, style: theme.textTheme.titleMedium?.copyWith(fontSize: 20, fontWeight: FontWeight.w700)),
         bottom: TabBar(
           controller: _tabController,
           labelColor: AppColors.primaryAction,
@@ -328,10 +356,10 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
                   tileColor: theme.cardColor,
                   selected: isSelected,
                   selectedTileColor: AppColors.primaryAction.withValues(alpha: 0.1),
-                  title: Text(list.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  title: Text(list.name, style: theme.textTheme.titleMedium),
                   leading: isBatchMode
                       ? Checkbox(value: isSelected, activeColor: AppColors.primaryAction, onChanged: (_) => _toggleSelection(list.id))
-                      : const Icon(Icons.list, color: Colors.grey),
+                      : ListMark(icon: widget.listType.icon),
                   trailing: const Icon(Icons.drag_handle_rounded, color: Colors.grey),
                   onLongPress: () {
                     if (!isBatchMode) _toggleSelection(list.id);
@@ -372,6 +400,12 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
             // TAB 3: AXIS 2
             Column(
               children: [
+                if (widget.listType.id == shoppingTypeId)
+                  ListTile(
+                    title: const Text('Default aisle'),
+                    subtitle: Text(context.watch<SettingsProvider>().fallbackAisle),
+                    onTap: () => _pickFallbackAisle(context),
+                  ),
                 SwitchListTile(
                   title: const Text('Anchor "Everything Else" to Top'),
                   value: settings.getAnchorAxis2(widget.listType.id),
@@ -394,10 +428,20 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
         ),
       ),
 
-      floatingActionButton: isBatchMode ? const SizedBox.shrink() : FloatingActionButton(
-        backgroundColor: AppColors.primaryAction,
-        child: const Icon(Icons.add, color: Colors.white),
-        onPressed: () {
+      floatingActionButton: isBatchMode ? const SizedBox.shrink() : Container(
+        width: 56,
+        height: 56,
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: AppSurfaces.accent,
+          boxShadow: AppSurfaces.accentLift,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () {
           if (_tabController.index == 0) {
             final uid = AuthService.currentUserId!;
             final currentUser = FirebaseAuth.instance.currentUser;
@@ -415,7 +459,10 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
           } else {
             _showEditGroupSheet(context, isAxis1: _tabController.index == 1);
           }
-        },
+            },
+            child: const Icon(Icons.add, color: Colors.white, size: 28),
+          ),
+        ),
       ),
     );
   }
@@ -430,7 +477,7 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
       tileColor: theme.cardColor,
       selected: isSelected,
       selectedTileColor: AppColors.primaryAction.withValues(alpha: 0.1),
-      title: Text(group.name, style: TextStyle(fontWeight: group.isLocked ? FontWeight.bold : FontWeight.normal)),
+      title: Text(group.name, style: theme.textTheme.titleMedium),
       subtitle: group.subtitle.isNotEmpty ? Text(group.subtitle) : null,
       leading: group.isLocked
           ? const Icon(Icons.lock_outline, color: Colors.grey)
@@ -450,7 +497,8 @@ class _TypeDetailScreenState extends State<TypeDetailScreen> with SingleTickerPr
                     onPressed: () {
                       Navigator.push(
                         context,
-                        MaterialPageRoute(
+                        SlidePageRoute(
+                          slide: PageSlide.fromRight,
                           builder: (_) => StoreAislePathScreen(
                             typeId: widget.listType.id,
                             storeName: group.name,

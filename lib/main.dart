@@ -1,15 +1,18 @@
 // Location: lib/main.dart
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:listicle_v2/providers/macro_list_provider.dart';
 import 'package:listicle_v2/providers/settings_provider.dart';
 import 'package:listicle_v2/screens/root_navigation_screen.dart';
 import 'package:listicle_v2/services/migration_service.dart';
 import 'package:provider/provider.dart';
 import 'theme/app_theme.dart';
+import 'providers/combined_list_provider.dart';
 import 'providers/list_provider.dart';
 import 'providers/shopping_provider.dart';
 import 'providers/theme_provider.dart';
+import 'services/list_write_report.dart';
 
 // Firebase Foundation Imports
 import 'package:firebase_core/firebase_core.dart';
@@ -17,6 +20,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'firebase_options.dart';
 import 'services/auth_service.dart';
 import 'screens/sign_in_screen.dart'; // NEW: Import the sign in screen
+import 'widgets/slide_page_route.dart';
 import 'services/dictionary_service.dart'; // NEW IMPORT
 
 void main() async {
@@ -28,7 +32,7 @@ void main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  DictionaryService.initialize();
+  DictionaryService.listenForAuth();
 
   // 2. Enable Firestore Native Offline Persistence (The Local-First Magic)
   FirebaseFirestore.instance.settings = const Settings(
@@ -48,11 +52,13 @@ void main() async {
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => MacroListProvider()),
         ChangeNotifierProvider(create: (_) => ListProvider()),
+        ChangeNotifierProvider(create: (_) => CombinedListProvider()),
         ChangeNotifierProxyProvider<ListProvider, ShoppingProvider>(
           create: (context) => ShoppingProvider(context.read<ListProvider>()),
           update: (_, lists, shopping) => shopping!..attach(lists),
         ),
         ChangeNotifierProvider(create: (_) => SettingsProvider()),
+        ChangeNotifierProvider<WriteStatus>.value(value: WriteStatus.instance),
       ],
       child: const ListicleApp(),
     ),
@@ -71,7 +77,8 @@ class ListicleApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system, // Adapts to device settings automatically
+      themeMode: themeProvider.themeMode,
+      navigatorObservers: [PageSlideObserver()],
 
       // Override the global text scaler based on user preference
       builder: (context, child) {
@@ -83,9 +90,12 @@ class ListicleApp extends StatelessWidget {
         // We do not multiply against the native device scale anymore.
         final customScaler = TextScaler.linear(themeProvider.textScaleMultiplier);
 
-        return MediaQuery(
-          data: mediaQuery.copyWith(textScaler: customScaler),
-          child: child!,
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: AppTheme.statusBar(Theme.of(context).brightness),
+          child: MediaQuery(
+            data: mediaQuery.copyWith(textScaler: customScaler),
+            child: child!,
+          ),
         );
       },
       // ROUTING LOGIC: Direct to SignIn if no user is found

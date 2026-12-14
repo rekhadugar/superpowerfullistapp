@@ -2,6 +2,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../engine/aisle_path.dart';
+import '../engine/canonical_aisles.dart';
+import '../engine/default_sort.dart';
+import '../engine/quick_add_defaults.dart';
+import '../engine/sort_mode_engine.dart';
 import '../models/settings_models.dart';
 import '../models/app_list_type.dart';
 
@@ -9,10 +13,7 @@ class SettingsProvider extends ChangeNotifier {
   bool _isInitialized = false;
   bool get isInitialized => _isInitialized;
 
-  // --- DYNAMIC TAXONOMY STATE ---
-  List<AppListType> _customTypes = [];
-
-  // Data Maps keyed by AppListType.id
+  // Shopping group maps, keyed by AppListType.id
   Map<String, List<GroupConfig>> _axis1Groups = {};
   Map<String, List<GroupConfig>> _axis2Groups = {};
 
@@ -22,7 +23,22 @@ class SettingsProvider extends ChangeNotifier {
   /// typeId -> store key -> category names in walk order.
   Map<String, Map<String, List<String>>> _storeAislePaths = {};
 
-  List<AppListType> get allTypes => [...AppListType.systemDefaults, ..._customTypes];
+  /// typeId -> sort key. Missing means the original grouping.
+  Map<String, String> _typeDefaultSort = {};
+
+  /// listId -> sort key. Missing means the list has not chosen its own sort.
+  Map<String, String> _listSort = {};
+
+  /// typeId -> unit used when a typed item does not name one.
+  Map<String, String> _quickAddUnit = {};
+
+  /// typeId -> listId used when a typed item does not name a list.
+  Map<String, String> _quickAddList = {};
+
+  String _fallbackAisle = fallbackAisleName;
+  String get fallbackAisle => _fallbackAisle;
+
+  List<AppListType> get allTypes => AppListType.systemDefaults;
 
   SettingsProvider() {
     _loadSettings();
@@ -31,12 +47,7 @@ class SettingsProvider extends ChangeNotifier {
   Future<void> _loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
 
-    // 1. Load Custom Types
-    final customTypesJson = prefs.getString('custom_list_types');
-    if (customTypesJson != null) {
-      final List<dynamic> decoded = jsonDecode(customTypesJson);
-      _customTypes = decoded.map((m) => AppListType.fromMap(m)).toList();
-    }
+    // Shopping is the only loaded type.
 
     // 2. Load Maps (Now passes through the Auto-Sanitizer)
     _axis1Groups = _loadGroupMap(prefs, 'map_axis1_groups');
@@ -46,6 +57,11 @@ class SettingsProvider extends ChangeNotifier {
     _anchorAxis1ToTop = _loadAnchorMap(prefs, 'map_anchor_axis1');
     _anchorAxis2ToTop = _loadAnchorMap(prefs, 'map_anchor_axis2');
     _storeAislePaths = _loadAislePaths(prefs);
+    _typeDefaultSort = _loadStringMap(prefs, 'default_sort_by_type');
+    _listSort = _loadStringMap(prefs, 'list_sort_by_id');
+    _quickAddUnit = _loadStringMap(prefs, 'quick_add_unit_by_type');
+    _quickAddList = _loadStringMap(prefs, 'quick_add_list_by_type');
+    _fallbackAisle = prefs.getString('fallback_aisle_sys_shopping') ?? fallbackAisleName;
 
     // 4. Factory Initialization
     _ensureSystemDefaultsExist();
@@ -56,6 +72,28 @@ class SettingsProvider extends ChangeNotifier {
     }
 
     _isInitialized = true;
+    notifyListeners();
+  }
+
+  bool _retiredTypeSettingsDropped = false;
+
+  /// Drops custom types and retired type maps from the device. Shopping keys stay.
+  Future<void> dropRetiredTypeSettings() async {
+    if (!_isInitialized || _retiredTypeSettingsDropped) return;
+    _retiredTypeSettingsDropped = true;
+    bool keepShopping(String typeId) => typeId == AppListType.shopping.id;
+    _axis1Groups.removeWhere((typeId, _) => !keepShopping(typeId));
+    _axis2Groups.removeWhere((typeId, _) => !keepShopping(typeId));
+    _anchorAxis1ToTop.removeWhere((typeId, _) => !keepShopping(typeId));
+    _anchorAxis2ToTop.removeWhere((typeId, _) => !keepShopping(typeId));
+    _storeAislePaths.removeWhere((typeId, _) => !keepShopping(typeId));
+    _typeDefaultSort.removeWhere((typeId, _) => !keepShopping(typeId));
+    _quickAddUnit.removeWhere((typeId, _) => !keepShopping(typeId));
+    _quickAddList.removeWhere((typeId, _) => !keepShopping(typeId));
+    _ensureSystemDefaultsExist();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('custom_list_types');
+    await _saveSettings();
     notifyListeners();
   }
 
@@ -91,8 +129,6 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> _saveSettings() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('custom_list_types', jsonEncode(_customTypes.map((t) => t.toMap()).toList()));
-
     final axis1Enc = _axis1Groups.map((k, v) => MapEntry(k, v.map((g) => g.toMap()).toList()));
     final axis2Enc = _axis2Groups.map((k, v) => MapEntry(k, v.map((g) => g.toMap()).toList()));
 
@@ -101,6 +137,75 @@ class SettingsProvider extends ChangeNotifier {
     await prefs.setString('map_anchor_axis1', jsonEncode(_anchorAxis1ToTop));
     await prefs.setString('map_anchor_axis2', jsonEncode(_anchorAxis2ToTop));
     await prefs.setString('map_store_aisle_paths', jsonEncode(_storeAislePaths));
+    await prefs.setString('default_sort_by_type', jsonEncode(_typeDefaultSort));
+    await prefs.setString('list_sort_by_id', jsonEncode(_listSort));
+    await prefs.setString('quick_add_unit_by_type', jsonEncode(_quickAddUnit));
+    await prefs.setString('quick_add_list_by_type', jsonEncode(_quickAddList));
+    await prefs.setString('fallback_aisle_sys_shopping', _fallbackAisle);
+  }
+
+  void setFallbackAisle(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || trimmed == _fallbackAisle) return;
+    _fallbackAisle = trimmed;
+    _saveSettings();
+    notifyListeners();
+  }
+
+  Map<String, String> _loadStringMap(SharedPreferences prefs, String key) {
+    final jsonStr = prefs.getString(key);
+    if (jsonStr == null) return {};
+    final decoded = jsonDecode(jsonStr) as Map<String, dynamic>;
+    return decoded.map((id, value) => MapEntry(id, value.toString()));
+  }
+
+  SortMode defaultSortFor(String typeId) => sortModeFromKey(_typeDefaultSort[typeId]);
+
+  SortMode sortForOpenList(String listId) => openListSort(savedListKey: _listSort[listId]);
+
+  String? savedListSortKey(String listId) => _listSort[listId];
+
+  void setDefaultSort(String typeId, SortMode mode) {
+    final key = sortModeKey(mode);
+    if (_typeDefaultSort[typeId] == key) return;
+    _typeDefaultSort[typeId] = key;
+    notifyListeners();
+    _saveSettings();
+  }
+
+  void setListSort(String listId, SortMode mode) {
+    final key = sortModeKey(mode);
+    if (_listSort[listId] == key) return;
+    _listSort[listId] = key;
+    notifyListeners();
+    _saveSettings();
+  }
+
+  String defaultUnitFor(String typeId) {
+    final saved = _quickAddUnit[typeId]?.trim();
+    if (saved == null || saved.isEmpty) return unsaidUnit;
+    return saved;
+  }
+
+  String? preferredAddList(String typeId) => _quickAddList[typeId];
+
+  void setDefaultUnit(String typeId, String unit) {
+    final chosen = unit.trim();
+    if (chosen.isEmpty || _quickAddUnit[typeId] == chosen) return;
+    _quickAddUnit[typeId] = chosen;
+    notifyListeners();
+    _saveSettings();
+  }
+
+  void setPreferredAddList(String typeId, String? listId) {
+    if (listId == null) {
+      if (_quickAddList.remove(typeId) == null) return;
+    } else {
+      if (_quickAddList[typeId] == listId) return;
+      _quickAddList[typeId] = listId;
+    }
+    notifyListeners();
+    _saveSettings();
   }
 
   Map<String, Map<String, List<String>>> _loadAislePaths(SharedPreferences prefs) {
@@ -125,21 +230,13 @@ class SettingsProvider extends ChangeNotifier {
       ];
     }
     if (!_axis2Groups.containsKey(AppListType.shopping.id)) {
-      _axis2Groups[AppListType.shopping.id] = [
-        GroupConfig(id: 'c1', name: 'Produce'),
-        GroupConfig(id: 'c2', name: 'Dairy'),
-        GroupConfig(id: 'default_c1', name: 'Everything Else', isLocked: true),
-      ];
+      _axis2Groups[AppListType.shopping.id] = canonicalShoppingAisles();
+    } else {
+      _axis2Groups[AppListType.shopping.id] = mergeMissingCanonicalAisles(
+        _axis2Groups[AppListType.shopping.id]!,
+      );
     }
 
-    for (var type in AppListType.systemDefaults) {
-      if (!_axis1Groups.containsKey(type.id)) {
-        _axis1Groups[type.id] = [GroupConfig(id: '${type.id}_a1_def', name: 'Any', isLocked: true)];
-      }
-      if (!_axis2Groups.containsKey(type.id)) {
-        _axis2Groups[type.id] = [GroupConfig(id: '${type.id}_a2_def', name: 'Everything Else', isLocked: true)];
-      }
-    }
   }
 
   // --- PUBLIC GETTERS ---
@@ -179,24 +276,6 @@ class SettingsProvider extends ChangeNotifier {
   void clearAislePath(String typeId, String storeName) {
     final removed = _storeAislePaths[typeId]?.remove(aisleStoreKey(storeName));
     if (removed == null) return;
-    _saveSettings();
-    notifyListeners();
-  }
-
-  // --- CUSTOM TYPE MANAGEMENT ---
-  void createCustomType(String name, String axis1Label, String axis2Label) {
-    final newType = AppListType(
-      id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
-      name: name.trim(),
-      axis1Label: axis1Label.trim(),
-      axis2Label: axis2Label.trim(),
-      iconCodePoint: Icons.folder_special_outlined.codePoint,
-    );
-    _customTypes.add(newType);
-
-    _axis1Groups[newType.id] = [GroupConfig(id: '${newType.id}_a1_def', name: 'Any', isLocked: true)];
-    _axis2Groups[newType.id] = [GroupConfig(id: '${newType.id}_a2_def', name: 'Everything Else', isLocked: true)];
-
     _saveSettings();
     notifyListeners();
   }
@@ -297,22 +376,4 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // --- CASCADING DELETE PROTOCOL ---
-  void deleteCustomType(String typeId) {
-    // 1. Failsafe: Prevent deletion of core system types
-    if (AppListType.systemDefaults.any((sys) => sys.id == typeId)) return;
-
-    // 2. Remove the Type
-    _customTypes.removeWhere((t) => t.id == typeId);
-
-    // 3. Wipe the associated group dictionaries and anchors
-    _axis1Groups.remove(typeId);
-    _axis2Groups.remove(typeId);
-    _anchorAxis1ToTop.remove(typeId);
-    _anchorAxis2ToTop.remove(typeId);
-    _storeAislePaths.remove(typeId);
-
-    _saveSettings();
-    notifyListeners();
-  }
 }

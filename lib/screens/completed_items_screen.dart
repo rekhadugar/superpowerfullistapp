@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../engine/completion_history.dart';
 import '../engine/sticky_header_engine.dart';
 import '../models/list_item.dart';
 import '../providers/list_provider.dart';
 import '../providers/shopping_provider.dart';
 import '../theme/app_constants.dart';
 import '../widgets/action_toast.dart';
+import '../widgets/page_title_bar.dart';
 import '../widgets/batch_action_bar.dart';
 import '../widgets/fluid_edit_sheet.dart';
 import '../widgets/list_item_entry.dart';
@@ -80,7 +82,7 @@ class _CompletedItemsScreenState extends State<CompletedItemsScreen> {
 
     // FIXED: Dynamically load the correct array based on context
     List<dynamic> displayList = widget.isShoppingMode
-        ? ['Completed Shopping Items', ...trip!.shoppingCompletedItems]
+        ? ['Recent Items', ...trip!.shoppingCompletedItems]
         : listProvider.checkedDisplayList;
 
     return GestureDetector(
@@ -93,24 +95,13 @@ class _CompletedItemsScreenState extends State<CompletedItemsScreen> {
       child: Scaffold(
         resizeToAvoidBottomInset: false,
         backgroundColor: theme.scaffoldBackgroundColor,
-        appBar: AppBar(
-          backgroundColor: theme.cardColor,
-          elevation: 0,
-          leading: IconButton(
-            icon: Icon(Icons.arrow_back_ios_new_rounded, color: theme.textTheme.titleMedium?.color),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-          title: Text(
-            'Completed Items',
-            style: theme.textTheme.titleMedium?.copyWith(fontSize: 20, fontWeight: FontWeight.w700),
-          ),
-        ),
+        appBar: const PageTitleBar(title: 'Recent Items'),
         body: Stack(
           children: [
             displayList.isEmpty
                 ? Center(
               child: Text(
-                'No completed items yet.',
+                'No recent items yet.',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium,
               ),
@@ -150,6 +141,59 @@ class _CompletedItemsScreenState extends State<CompletedItemsScreen> {
                         return Container(key: ValueKey('header_$item'), child: SectionHeader(title: item));
                       }
 
+                      if (item is CheckedHistoryEntry) {
+                        final entry = item;
+                        final row = entry.item;
+                        return ListItemEntry(
+                          key: ValueKey('swipe_completed_${entry.event.id}'),
+                          item: row,
+                          swipeKey: 'swipe_completed_${entry.event.id}',
+                          isCompletedScreen: true,
+                          pillReveal: listProvider.compactReveal,
+                          sortMode: listProvider.currentSortMode,
+                          isHighlighted: listProvider.flashItemId == row.id,
+                          isBatchMode: listProvider.isBatchModeActive,
+                          isSelected: listProvider.selectedItemIds.contains(row.id),
+                          isEditing: listProvider.editItemId == row.id,
+                          onCheck: () {
+                            final savedLog = row.completionLog;
+                            final savedAt = entry.event.completedAt;
+                            listProvider.reactivateFromHistory(row.id);
+                            ActionToast.show(
+                              context,
+                              '${row.title} added back',
+                              () => listProvider.completeWithoutHistory(row.id, log: savedLog, completedAt: savedAt),
+                            );
+                          },
+                          onOpen: () {
+                            if (listProvider.openSwipeItemId.value != null) {
+                              listProvider.openSwipeItemId.value = null;
+                            } else if (listProvider.isBatchModeActive) {
+                              context.read<ListProvider>().toggleSelection(row.id);
+                            } else if (listProvider.editItemId == row.id) {
+                              context.read<ListProvider>().setEditItem(null);
+                            } else {
+                              context.read<ListProvider>().setEditItem(row.id);
+                            }
+                          },
+                          onToggleSelection: () => context.read<ListProvider>().toggleSelection(row.id),
+                          onEdit: () {
+                            listProvider.clearAllInteractions();
+                            listProvider.setEditItem(row.id);
+                            listProvider.setFullEditRequest(true);
+                          },
+                          onDelete: () {
+                            final removal = listProvider.deleteHistoryLine(entry.event.id);
+                            if (removal == null) return;
+                            ActionToast.show(
+                              context,
+                              '${row.title} removed from recent',
+                              () => listProvider.undoDeleteHistoryLine(removal),
+                            );
+                          },
+                        );
+                      }
+
                       if (item is ListItem) {
                         final shopping = widget.isShoppingMode;
                         return ListItemEntry(
@@ -157,6 +201,7 @@ class _CompletedItemsScreenState extends State<CompletedItemsScreen> {
                           item: item,
                           swipeKey: 'swipe_completed_${item.id}',
                           isCompletedScreen: true,
+                          pillReveal: listProvider.compactReveal,
                           sortMode: listProvider.currentSortMode,
                           isHighlighted: listProvider.flashItemId == item.id,
                           isBatchMode: listProvider.isBatchModeActive,

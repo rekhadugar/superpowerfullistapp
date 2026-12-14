@@ -4,8 +4,13 @@ import 'package:provider/provider.dart';
 import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
+import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
+import '../engine/default_sort.dart';
 import '../engine/sort_mode_engine.dart';
+import '../screens/completed_items_screen.dart';
+import 'slide_page_route.dart';
+import 'action_toast.dart';
 
 class MainOptionsSheet extends StatelessWidget {
   const MainOptionsSheet({super.key});
@@ -17,6 +22,10 @@ class MainOptionsSheet extends StatelessWidget {
     return GestureDetector(
       onTap: () {
         provider.setSortMode(mode);
+        final listId = context.read<MacroListProvider>().activeListId;
+        if (listId != null) {
+          context.read<SettingsProvider>().setListSort(listId, mode);
+        }
         Navigator.pop(context);
       },
       child: Container(
@@ -24,7 +33,7 @@ class MainOptionsSheet extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
         decoration: BoxDecoration(
           color: isSelected ? AppColors.primaryAction : theme.cardColor,
-          borderRadius: BorderRadius.circular(12.0),
+          borderRadius: BorderRadius.circular(AppConstants.editChipRadius),
           border: Border.all(
             color: isSelected ? AppColors.primaryAction : theme.dividerColor,
             width: 1.0,
@@ -32,10 +41,8 @@ class MainOptionsSheet extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: TextStyle(
-            color: isSelected ? Colors.white : theme.textTheme.titleMedium?.color,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-            fontSize: 14.0,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: isSelected ? Colors.white : theme.textTheme.bodyMedium?.color,
           ),
         ),
       ),
@@ -49,15 +56,11 @@ class MainOptionsSheet extends StatelessWidget {
     final settings = context.watch<SettingsProvider>();
     final theme = Theme.of(context);
 
-    // ALIAS MAPPING: Fetch dynamic taxonomy labels
     final typeId = macroProvider.activeList?.typeId ?? 'sys_shopping';
     final appType = settings.getTypeById(typeId);
 
     return Container(
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24.0)),
-      ),
+      decoration: AppSurfaces.sheet(theme.brightness),
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).padding.bottom + 16.0,
         top: 16.0,
@@ -81,7 +84,7 @@ class MainOptionsSheet extends StatelessWidget {
           // Search & Share Actions
           ListTile(
             leading: Icon(Icons.search_rounded, color: theme.textTheme.titleMedium?.color),
-            title: Text('Search on the list', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            title: Text('Search on the list', style: theme.textTheme.titleMedium),
             onTap: () {
               Navigator.pop(context);
               // TODO: Implement Search
@@ -89,7 +92,7 @@ class MainOptionsSheet extends StatelessWidget {
           ),
           ListTile(
             leading: const Icon(Icons.person_add_alt_1_rounded, color: AppColors.primaryAction),
-            title: Text('Share List', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600, color: AppColors.primaryAction)),
+            title: Text('Share List', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.primaryAction)),
             onTap: () {
               Navigator.pop(context); // Close the options sheet first
               final activeList = context.read<MacroListProvider>().activeList;
@@ -106,10 +109,7 @@ class MainOptionsSheet extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8.0),
             child: Text(
               'Group items by',
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                letterSpacing: 0.5,
-              ),
+              style: theme.textTheme.labelSmall,
             ),
           ),
           SingleChildScrollView(
@@ -118,11 +118,10 @@ class MainOptionsSheet extends StatelessWidget {
             physics: const BouncingScrollPhysics(),
             child: Row(
               children: [
-                // FIXED: Inject dynamic taxonomy labels for the list grouping modes
-                _buildGroupButton(context, appType.axis2Label, SortMode.categories, provider.currentSortMode, provider),
-                _buildGroupButton(context, appType.axis1Label, SortMode.types, provider.currentSortMode, provider),
-                _buildGroupButton(context, 'A-Z', SortMode.az, provider.currentSortMode, provider),
-                _buildGroupButton(context, 'Custom Layout', SortMode.customFlat, provider.currentSortMode, provider),
+                _buildGroupButton(context, sortModeLabel(SortMode.categories, axis1Label: appType.axis1Label, axis2Label: appType.axis2Label), SortMode.categories, provider.currentSortMode, provider),
+                _buildGroupButton(context, sortModeLabel(SortMode.types, axis1Label: appType.axis1Label, axis2Label: appType.axis2Label), SortMode.types, provider.currentSortMode, provider),
+                _buildGroupButton(context, sortModeLabel(SortMode.az, axis1Label: appType.axis1Label, axis2Label: appType.axis2Label), SortMode.az, provider.currentSortMode, provider),
+                _buildGroupButton(context, sortModeLabel(SortMode.customFlat, axis1Label: appType.axis1Label, axis2Label: appType.axis2Label), SortMode.customFlat, provider.currentSortMode, provider),
               ],
             ),
           ),
@@ -132,7 +131,7 @@ class MainOptionsSheet extends StatelessWidget {
           // View & List Actions
           SwitchListTile(
             secondary: Icon(Icons.grid_view_rounded, color: theme.textTheme.titleMedium?.color),
-            title: Text('Compact view', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            title: Text('Compact view', style: theme.textTheme.titleMedium),
             value: provider.isCompactView,
             activeThumbColor: AppColors.primaryAction,
             onChanged: (val) {
@@ -141,23 +140,27 @@ class MainOptionsSheet extends StatelessWidget {
           ),
           ListTile(
             leading: Icon(Icons.checklist_rounded, color: theme.textTheme.titleMedium?.color),
-            title: Text('Check off all items', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            title: Text('Check off all items', style: theme.textTheme.titleMedium),
             onTap: () {
-              provider.checkAllActiveItems();
+              final ids = provider.checkAllActiveItems();
+              if (ids.isNotEmpty) {
+                ActionToast.show(context, '${ids.length} items checked off', () => provider.cancelCheckoff(ids));
+              }
               Navigator.pop(context);
             },
           ),
           ListTile(
             leading: Icon(Icons.fact_check_outlined, color: theme.textTheme.titleMedium?.color),
-            title: Text('View checked items', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            title: Text('View recent items', style: theme.textTheme.titleMedium),
             onTap: () {
-              Navigator.pop(context);
-              // TODO: Navigate to Archive Screen
+              final navigator = Navigator.of(context);
+              navigator.pop();
+              navigator.push(SlidePageRoute(builder: (_) => const CompletedItemsScreen(), slide: PageSlide.fromRight));
             },
           ),
           ListTile(
             leading: const Icon(Icons.delete_outline_rounded, color: AppColors.destructiveAction),
-            title: Text('Delete purchased items', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.destructiveAction, fontWeight: FontWeight.w600)),
+            title: Text('Clear recent items', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.destructiveAction)),
             onTap: () {
               provider.deleteCompletedItems();
               Navigator.pop(context);

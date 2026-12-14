@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../engine/canonical_aisles.dart';
 import '../models/macro_list.dart';
 import '../services/auth_service.dart';
+import 'appear_surface.dart';
 import '../theme/app_theme.dart'; // Adjust if your theme import is different
 
 class ShareListSheet extends StatefulWidget {
@@ -13,10 +15,12 @@ class ShareListSheet extends StatefulWidget {
 
   /// Helper method to easily launch this sheet from anywhere
   static void show(BuildContext context, MacroList list) {
+    if (list.typeId != shoppingTypeId) return;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      sheetAnimationStyle: sheetMotion,
       builder: (context) => ShareListSheet(targetList: list),
     );
   }
@@ -31,6 +35,7 @@ class _ShareListSheetState extends State<ShareListSheet> {
   bool _userNotFound = false;
 
   Future<void> _handleInvite() async {
+    if (widget.targetList.typeId != shoppingTypeId) return;
     final email = _emailController.text.trim().toLowerCase();
     if (email.isEmpty) return;
 
@@ -115,10 +120,7 @@ class _ShareListSheetState extends State<ShareListSheet> {
 
     return Container(
       padding: EdgeInsets.only(left: 24, right: 24, top: 24, bottom: 24 + bottomInset),
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      decoration: AppSurfaces.sheet(theme.brightness),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -128,7 +130,7 @@ class _ShareListSheetState extends State<ShareListSheet> {
             children: [
               Text(
                 'Share List',
-                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                style: theme.textTheme.titleLarge,
               ),
               IconButton(
                 icon: const Icon(Icons.close),
@@ -139,7 +141,7 @@ class _ShareListSheetState extends State<ShareListSheet> {
           const SizedBox(height: 8),
           Text(
             'Invite someone to edit "${widget.targetList.name}" with you.',
-            style: theme.textTheme.bodyMedium?.copyWith(color: Colors.grey.shade600),
+            style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 24),
 
@@ -170,9 +172,9 @@ class _ShareListSheetState extends State<ShareListSheet> {
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: Colors.orange.shade200),
               ),
-              child: const Text(
+              child: Text(
                 'User not found. They might not have an account yet!',
-                style: TextStyle(color: Colors.deepOrange),
+                style: theme.textTheme.bodyMedium?.copyWith(color: Colors.deepOrange),
               ),
             ),
             const SizedBox(height: 16),
@@ -195,7 +197,7 @@ class _ShareListSheetState extends State<ShareListSheet> {
                 backgroundColor: AppColors.primaryAction,
                 foregroundColor: Colors.white,
               ),
-              child: const Text('Send Invite', style: TextStyle(fontWeight: FontWeight.bold)),
+              child: Text('Send Invite', style: theme.textTheme.titleMedium?.copyWith(color: Colors.white)),
             ),
         ],
       ),

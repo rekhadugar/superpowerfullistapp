@@ -1,6 +1,10 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:cloud_firestore/cloud_firestore.dart'; // NEW: Required for database writes
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../engine/account_deletion.dart';
+
+enum GoogleUnlink { unlinked, onlySignIn, notLinked }
 
 class AuthService {
   static final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -9,6 +13,9 @@ class AuthService {
   static String? get currentUserId => _auth.currentUser?.uid;
 
   static bool get isAnonymous => _auth.currentUser?.isAnonymous ?? true;
+
+  static List<String> get providerIds =>
+      _auth.currentUser?.providerData.map((provider) => provider.providerId).toList() ?? const [];
 
   static Future<UserCredential> signInAnonymously() async {
     return await _auth.signInAnonymously();
@@ -62,4 +69,42 @@ class AuthService {
     await _googleSignIn.signOut();
     await _auth.signOut();
   }
+
+  /// Removes Google when another sign-in still opens this same account.
+  static Future<GoogleUnlink> unlinkGoogle() async {
+    final user = _auth.currentUser;
+    if (user == null) return GoogleUnlink.notLinked;
+    final ids = user.providerData.map((provider) => provider.providerId).toList();
+    if (!googleIsLinked(ids)) return GoogleUnlink.notLinked;
+    if (!canUnlinkGoogle(ids)) return GoogleUnlink.onlySignIn;
+    await user.unlink(googleProviderId);
+    await _googleSignIn.signOut();
+    return GoogleUnlink.unlinked;
+  }
+
+  /// Google must sign in again immediately before the account is deleted.
+  /// A cancelled Google prompt throws [AccountDeletionCancelled].
+  static Future<void> prepareAccountDeletion() async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    final ids = user.providerData.map((provider) => provider.providerId).toList();
+    if (!ids.contains(googleProviderId)) return;
+    final googleUser = await _googleSignIn.signIn();
+    if (googleUser == null) throw AccountDeletionCancelled();
+    final googleAuth = await googleUser.authentication;
+    final credential = GoogleAuthProvider.credential(
+      accessToken: googleAuth.accessToken,
+      idToken: googleAuth.idToken,
+    );
+    await user.reauthenticateWithCredential(credential);
+  }
+
+  static Future<void> deleteSignedInUser() async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    await user.delete();
+    await _googleSignIn.signOut();
+  }
 }
+
+class AccountDeletionCancelled implements Exception {}

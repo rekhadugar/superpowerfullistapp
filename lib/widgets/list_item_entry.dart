@@ -13,12 +13,19 @@ class ListItemEntry extends StatelessWidget {
   final bool canDrag;
   final SortMode sortMode;
   final bool isHighlighted;
+  final int highlightToken;
   final bool isBatchMode;
   final bool isSelected;
   final bool isEditing;
-  final bool isCompact;
+  final double pillReveal;
+  final bool isCheckingOff;
+  final double collapse;
   final bool isCompletedScreen;
   final String swipeKey;
+  /// Identifies the open swipe when the same item id can exist on two lists.
+  final String? swipeItemId;
+  /// Shown beside the store or category pill on a combined view.
+  final String? sourceListName;
   final VoidCallback onCheck;
   final VoidCallback onOpen;
   final VoidCallback onToggleSelection;
@@ -30,6 +37,8 @@ class ListItemEntry extends StatelessWidget {
     required this.item,
     required this.sortMode,
     required this.swipeKey,
+    this.swipeItemId,
+    this.sourceListName,
     required this.onCheck,
     required this.onOpen,
     required this.onToggleSelection,
@@ -38,10 +47,13 @@ class ListItemEntry extends StatelessWidget {
     this.dragIndex = 0,
     this.canDrag = false,
     this.isHighlighted = false,
+    this.highlightToken = 0,
     this.isBatchMode = false,
     this.isSelected = false,
     this.isEditing = false,
-    this.isCompact = false,
+    this.pillReveal = 1,
+    this.isCheckingOff = false,
+    this.collapse = 1,
     this.isCompletedScreen = false,
   });
 
@@ -49,7 +61,7 @@ class ListItemEntry extends StatelessWidget {
   Widget build(BuildContext context) {
     final card = SwipeActionWrapper(
       key: ValueKey(swipeKey),
-      itemId: item.id,
+      itemId: swipeItemId ?? item.id,
       requireConfirm: true,
       isBatchModeActive: isBatchMode,
       isCompletedScreen: isCompletedScreen,
@@ -63,15 +75,19 @@ class ListItemEntry extends StatelessWidget {
         attributeRows: item.attributeRows,
         type: item.type,
         category: item.category,
+        sourceListName: sourceListName,
         sortMode: sortMode,
         quantity: item.quantity,
         unit: item.unit,
         isHighlighted: isHighlighted,
+        highlightToken: highlightToken,
         isDragging: false,
         isBatchModeActive: isBatchMode,
         isBatchSelected: isSelected,
         isFluidEditing: isEditing,
-        isCompact: isCompact,
+        pillReveal: pillReveal,
+        isCheckingOff: isCheckingOff,
+        collapse: collapse,
         onCheck: onCheck,
         onTap: onOpen,
         onToggleSelection: onToggleSelection,

@@ -1,7 +1,10 @@
 // Location: lib/engine/sticky_header_engine.dart
 
-import '../theme/app_constants.dart';
 import '../models/list_item.dart';
+import '../theme/app_constants.dart';
+import 'completion_history.dart';
+import 'item_layout_engine.dart';
+import 'sort_mode_engine.dart';
 
 // Moved from MainScreen: A pure data class for the engine's output
 class PhantomHeaderData {
@@ -13,7 +16,14 @@ class PhantomHeaderData {
 class StickyHeaderEngine {
   /// BATCH 1: O(N) Spatial Cache Builder
   /// Calculates the absolute Y-coordinates, now scaled dynamically by FluidGeometry.
-  static List<double> calculateSpatialCache(List<dynamic> displayList, {double textScaleFactor = 1.0}) {
+  static List<double> calculateSpatialCache(
+    List<dynamic> displayList, {
+    double textScaleFactor = 1.0,
+    SortMode sortMode = SortMode.categories,
+    double pillReveal = 1,
+    Map<String, double> pillReveals = const {},
+    Map<String, double> heightFactors = const {},
+  }) {
     final List<double> offsets = [];
     double currentY = 0.0;
 
@@ -25,21 +35,22 @@ class StickyHeaderEngine {
 
       if (item is String) {
         currentY += geometry.headerHeight;
-      } else if (item is ListItem) {
-        // 1. Base Height + Title Wraps (Scaled via Geometry)
-        double cardHeight = geometry.baseCardHeight +
-            (item.nWrap * geometry.nameWrapHeightStep);
-
-        // 2. Context Badge Row (Scaled via Geometry)
-        cardHeight += geometry.attributeRowHeight;
-
-        // 3. Dynamic Tag Rows (Scaled via Geometry)
-        cardHeight += (item.nTagRows * geometry.attributeRowHeight);
-
-        // 4. Margins (Strictly 0.0, scaling 0 is 0)
-        cardHeight += AppConstants.cardMargin;
-
-        currentY += cardHeight;
+      } else {
+        final row = item is ListItem
+            ? item
+            : item is CheckedHistoryEntry
+                ? item.item
+                : null;
+        if (row != null) {
+          final cardHeight = geometry.listItemHeight(
+            nWrap: row.nWrap,
+            showContextBadge: ItemLayoutEngine.showsContextBadge(sortMode, row.type),
+            showTagRows: ItemLayoutEngine.showsTagRows(row.attributeRows, row.nTagRows),
+            nTagRows: row.nTagRows,
+            pillReveal: pillReveals[row.id] ?? pillReveal,
+          );
+          currentY += cardHeight * (heightFactors[row.id] ?? 1);
+        }
       }
     }
     return offsets;

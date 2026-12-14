@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../engine/store_brands.dart';
+import '../theme/app_constants.dart';
+import '../theme/app_theme.dart';
+import 'page_title_bar.dart';
+import 'surface_choice_card.dart';
+
 /// Asks which store the trip is for.
 class ShoppingStorePicker extends StatelessWidget {
   final List<String> shops;
@@ -11,32 +17,35 @@ class ShoppingStorePicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(title: const Text('Shopping Mode'), backgroundColor: theme.cardColor, elevation: 0),
+    return DecoratedBox(
+      decoration: BoxDecoration(gradient: AppSurfaces.canvas(theme.brightness)),
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: const PageTitleBar(title: 'Shopping Mode', implyBack: false),
       body: shops.isEmpty
-          ? const Center(child: Text('No active shopping items found.'))
+          ? Center(child: Text('No active shopping items found.', style: theme.textTheme.bodyMedium))
           : ListView(
-              padding: const EdgeInsets.all(24.0),
+              padding: const EdgeInsets.fromLTRB(
+                AppConstants.horizontalPadding,
+                8,
+                AppConstants.horizontalPadding,
+                24,
+              ),
               children: [
-                const Text('Where are you shopping?', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 24),
-                ...shops.map((shop) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12.0),
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: theme.cardColor,
-                          foregroundColor: theme.textTheme.bodyMedium?.color,
-                          padding: const EdgeInsets.symmetric(vertical: 20),
-                          elevation: 2,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                        ),
-                        onPressed: () => onStore(shop),
-                        child: Text(shop, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                      ),
-                    )),
+                Text('Where are you shopping?', style: theme.textTheme.titleMedium),
+                const SizedBox(height: AppConstants.interElementGap),
+                ...shops.map((shop) {
+                  final brand = StoreBrands.match(shop);
+                  final ink = brand?.primary ?? theme.textTheme.titleMedium?.color;
+                  return SurfaceChoiceCard(
+                    label: shop,
+                    labelColor: ink,
+                    onTap: () => onStore(shop),
+                  );
+                }),
               ],
             ),
+    ),
     );
   }
 }

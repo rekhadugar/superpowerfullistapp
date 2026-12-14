@@ -5,6 +5,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../engine/canonical_aisles.dart';
+import '../engine/list_read_path.dart';
+import '../engine/list_selection.dart';
+import '../engine/quick_add_defaults.dart';
+import '../engine/quick_add_merge.dart';
+import '../engine/store_offer.dart';
 import '../engine/sort_mode_engine.dart';
 import '../engine/sticky_header_engine.dart';
 import '../models/list_item.dart';
@@ -15,21 +21,31 @@ import '../services/auth_service.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../widgets/action_toast.dart';
+import '../widgets/appear_surface.dart';
+import '../widgets/app_back_button.dart';
+import '../widgets/list_picker_flight.dart';
+import '../widgets/page_title_bar.dart';
+import '../widgets/slide_page_route.dart';
 import '../widgets/batch_action_bar.dart';
 import '../widgets/fluid_edit_sheet.dart';
 import '../widgets/list_item_entry.dart';
 import '../widgets/main_options_sheet.dart';
 import '../widgets/quick_add_suggestions.dart';
 import '../widgets/section_header.dart';
+import '../widgets/store_offer_prompt.dart';
 import '../widgets/shared_avatars.dart';
 import '../widgets/sticky_phantom_header.dart';
+import 'combined_list_screen.dart';
 import 'completed_items_screen.dart';
 import 'create_list_screen.dart';
+import '../services/category_override_store.dart';
 import '../services/dictionary_service.dart';
-import '../data/mock_global_dictionary.dart'; // Brings the SmartItem class back into scope
 
 class MainScreen extends StatefulWidget {
-  const MainScreen({super.key});
+  final VoidCallback? onBackToSelection;
+  final VoidCallback? onShopThis;
+
+  const MainScreen({super.key, this.onBackToSelection, this.onShopThis});
 
   @override
   State<MainScreen> createState() => _MainScreenState();
@@ -40,6 +56,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   final ValueNotifier<PhantomHeaderData> _phantomHeaderState = ValueNotifier(const PhantomHeaderData());
 
   String? _lastScrolledFlashId;
+  int _lastCategoryMoveFollow = 0;
   Timer? _toastTimer;
 
   bool _isQuickAdding = false;
@@ -50,7 +67,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
   // NEW: Debouncer variables
   Timer? _debounce;
-  List<SmartItem> _liveSuggestions = [];
+  List<QuickAddSuggestion> _liveSuggestions = [];
 
   // FIXED: Mock Dictionary removed completely. We now rely natively on the ListProvider.
 
@@ -89,9 +106,20 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       // Shield 2: Wait 300ms after they stop typing before filtering
       _debounce = Timer(const Duration(milliseconds: 300), () {
         if (mounted && _quickAddQuery == text) {
-          // Shield 3: Instant RAM query
+          final settings = context.read<SettingsProvider>();
+          final typeId = context.read<MacroListProvider>().activeList?.typeId;
+          final shopping = typeId == shoppingTypeId;
           setState(() {
-            _liveSuggestions = DictionaryService.searchItems(text);
+            _liveSuggestions = buildQuickAddSuggestions(
+              rawQuery: text,
+              personal: context.read<ListProvider>().personalSuggestionItems(),
+              dictionary: shopping ? DictionaryService.entries : const {},
+              overrides: shopping ? CategoryOverrideStore.instance.current : const {},
+              knownStores: typeId == null
+                  ? const []
+                  : settings.getAxis1Groups(typeId).map((group) => group.name).toList(),
+              shoppingList: shopping,
+            );
           });
         }
       });
@@ -132,28 +160,41 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   void _onProviderStateChanged() {
     if (!mounted) return;
     final provider = context.read<ListProvider>();
+    _syncPhantomHeader();
 
-    if (provider.flashItemId != null && provider.flashItemId != _lastScrolledFlashId) {
+    final follow = provider.categoryMoveFollow;
+    final followChanged = follow != _lastCategoryMoveFollow;
+    if (provider.flashItemId != null && (provider.flashItemId != _lastScrolledFlashId || followChanged)) {
       _lastScrolledFlashId = provider.flashItemId;
-      final targetOffset = provider.getOffsetForItem(provider.flashItemId!);
-
-      if (targetOffset != null && _scrollController.hasClients) {
-        double maxScroll = _scrollController.position.maxScrollExtent;
-
-        // FIXED: The exact mathematical scroll target.
-        // We add the listTopPadding to account for the physical shift of the scroll view,
-        // then subtract the headerHeight so it docks flush against the bottom of the sticky header.
-        double exactScrollTarget = targetOffset + AppConstants.listTopPadding - AppConstants.headerHeight;
-
-        _scrollController.animateTo(
-          exactScrollTarget.clamp(0.0, maxScroll),
-          duration: const Duration(milliseconds: 800),
-          curve: Curves.easeOutCubic,
-        );
+      _lastCategoryMoveFollow = follow;
+      if (followChanged) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _scrollFlashIntoView(context.read<ListProvider>());
+        });
+      } else {
+        _scrollFlashIntoView(provider);
       }
     } else if (provider.flashItemId == null) {
       _lastScrolledFlashId = null;
     }
+  }
+
+  void _scrollFlashIntoView(ListProvider provider) {
+    final flashId = provider.flashItemId;
+    if (flashId == null || !_scrollController.hasClients) return;
+    final targetOffset = provider.getOffsetForItem(flashId);
+    if (targetOffset == null) return;
+
+    final maxScroll = _scrollController.position.maxScrollExtent;
+    // The list top padding shifts the scroll view. The header height docks the
+    // row flush under the sticky header.
+    final exactScrollTarget = targetOffset + AppConstants.listTopPadding - AppConstants.headerHeight;
+    _scrollController.animateTo(
+      exactScrollTarget.clamp(0.0, maxScroll),
+      duration: const Duration(milliseconds: 800),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   @override
@@ -169,9 +210,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  void _onScroll() {
-    // FIXED: Prevents math errors if forced to recalculate during a hard layout shift
-    if (!_scrollController.hasClients) return;
+  void _onScroll() => _syncPhantomHeader();
+
+  void _syncPhantomHeader() {
+    if (!mounted || !_scrollController.hasClients) return;
 
     final provider = context.read<ListProvider>();
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
@@ -190,6 +232,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   void _startQuickAdd() {
+    context.read<ListProvider>().loadCrossListSuggestions(
+      context.read<MacroListProvider>().lists,
+    );
     setState(() {
       _isQuickAdding = true;
       _keyboardWasOpen = false;
@@ -219,21 +264,81 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     Future.delayed(const Duration(milliseconds: 450), forceHeaderSync);
   }
 
+  String _unitDefault() {
+    final typeId = context.read<MacroListProvider>().activeList?.typeId;
+    if (typeId == null) return unsaidUnit;
+    return context.read<SettingsProvider>().defaultUnitFor(typeId);
+  }
+
   // FIXED: Now also accepts the unit parameter to fully reconstruct items from the dictionary
-  void _commitQuickAdd([String? specificName, String? category, String? store, String? unit]) {
-    final text = specificName ?? _quickAddController.text.trim();
+  void _promptForStore(String typeId, String itemId, StoreOffer offer) {
+    promptForStoreOffer(
+      context: context,
+      offer: offer,
+      onSave: (typedName) {
+        if (!mounted) return;
+        final settings = context.read<SettingsProvider>();
+        final groups = settings.getAxis1Groups(typeId).map((group) => group.name).toList();
+        final name = confirmedStoreName(typedName, groups);
+        if (name.isEmpty) return;
+        if (!groups.contains(name)) settings.addGroup(typeId, name, '', isAxis1: true);
+        context.read<ListProvider>().acceptStoreOffer(id: itemId, offer: offer, storeName: name);
+      },
+    );
+  }
+
+  void _submitQuickAddFromKeyboard() {
+    _commitQuickAdd(null, null, null, null, null, 0, false, true);
+  }
+
+  void _commitQuickAdd([
+    String? specificName,
+    String? category,
+    String? store,
+    String? unit,
+    List<String>? tags,
+    double quantity = 0,
+    bool categoryManuallyChosen = false,
+    bool dismissKeyboard = false,
+  ]) {
+    final typed = _quickAddQuery.trim();
+    final text = specificName ?? typed;
     if (text.isNotEmpty) {
-      context.read<ListProvider>().addItem(
+      final settings = context.read<SettingsProvider>();
+      final list = context.read<MacroListProvider>().activeList;
+      final typeId = list?.typeId;
+      final storeNames = typeId == null
+          ? const <String>[]
+          : settings.getAxis1Groups(typeId).map((group) => group.name).toList();
+      final createdId = context.read<ListProvider>().addItem(
           text,
-          [],
+          tags ?? const [],
           store ?? 'Any',
-          category ?? 'Everything Else',
-          0,
-          unit ?? 'pcs' // Utilizes the SmartItem unit if available
+          category ?? settings.fallbackAisle,
+          quantity,
+          unit ?? _unitDefault(),
+          listTypeId: typeId,
+          storeNames: storeNames,
+          fallbackAisle: settings.fallbackAisle,
+          categoryManuallyChosen: categoryManuallyChosen,
       );
+      if (typeId != null && typeId == shoppingTypeId && createdId != null) {
+        final listType = typeId;
+        final itemId = createdId;
+        final offer = proposeStoreOffer(
+          rawTitle: typed.isEmpty ? text : typed,
+          knownStores: storeNames,
+          dictionaryKeys: DictionaryService.entries.keys.toSet(),
+        );
+        if (offer != null) _promptForStore(listType, itemId, offer);
+      }
       _quickAddController.clear();
       setState(() => _quickAddQuery = '');
-      _quickAddFocus.requestFocus();
+      if (dismissKeyboard) {
+        _quickAddFocus.unfocus();
+      } else {
+        _quickAddFocus.requestFocus();
+      }
     } else {
       _closeQuickAdd();
     }
@@ -247,13 +352,30 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    if (macroProvider.lists.isEmpty) {
+    if (needsStarterShoppingList(macroProvider.lists)) {
       return const CreateListScreen(isFirstLaunch: true);
     }
 
+    if (macroProvider.combinedTypeId != null) {
+      final lists = context.read<ListProvider>();
+      if (!keepOpenListListener(
+        allShoppingOpen: true,
+        editing: lists.editItemId != null,
+      )) {
+        lists.releaseOpenList();
+      }
+      return CombinedListScreen(onBack: widget.onBackToSelection, onShopThis: widget.onShopThis);
+    }
+
     final activeId = macroProvider.activeListId!;
+    final openList = macroProvider.activeList;
     context.read<ListProvider>().loadItems(activeId);
-    context.read<ListProvider>().syncGlobalDictionary(macroProvider.lists);
+    if (openList != null) {
+      context.read<ListProvider>().noteStoredCounts(
+        active: openList.activeItemCount,
+        total: openList.totalItemCount,
+      );
+    }
 
     final listProvider = context.watch<ListProvider>();
     final settings = context.watch<SettingsProvider>();
@@ -264,6 +386,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         settings.getAxis1Groups(typeId).map((group) => group.name).toList(),
         settings.getAxis2Groups(typeId).map((group) => group.name).toList(),
       );
+      listProvider.applySort(settings.sortForOpenList(activeId));
     }
     final displayList = listProvider.displayList;
     final theme = Theme.of(context);
@@ -272,7 +395,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final geometry = FluidGeometry(textScale);
 
-    final double pillHeight = geometry.baseCardHeight;
+    final double pillHeight = geometry.listTitleBarHeight;
+    final double titleSideSlot = geometry.iconSize + (geometry.interElementGap * 2);
+    final Color? quickAddToolColor = theme.textTheme.titleMedium?.color;
+    final double quickAddToolWidth = geometry.iconSize + geometry.checkTitleGap;
 
     return GestureDetector(
       onTap: () {
@@ -286,120 +412,112 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           Scaffold(
             resizeToAvoidBottomInset: false,
             backgroundColor: theme.scaffoldBackgroundColor,
-            appBar: listProvider.isBatchModeActive
-                ? AppBar(
-              backgroundColor: theme.cardColor,
-              elevation: 0,
+            appBar: ModeTitleBar(
+              child: listProvider.isBatchModeActive
+                ? PageTitleBar(
+              key: const ValueKey('batchTitle'),
+              title: '${listProvider.selectedItemIds.length} Selected',
+              implyBack: false,
               leading: IconButton(
                 icon: Icon(Icons.close, color: theme.textTheme.titleMedium?.color),
                 onPressed: () => listProvider.clearSelection(),
               ),
-              title: Text(
-                '${listProvider.selectedItemIds.length} Selected',
-                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              actions: [
-                IconButton(
-                  icon: Icon(Icons.select_all, color: theme.textTheme.titleMedium?.color),
-                  tooltip: 'Select All',
-                  onPressed: () {
-                    final allVisibleIds = displayList.whereType<ListItem>().map((e) => e.id).toList();
-                    listProvider.selectAll(allVisibleIds);
-                  },
-                ),
-                PopupMenuButton<String>(
-                  icon: Icon(Icons.more_vert, color: theme.textTheme.titleMedium?.color),
-                  onSelected: (String value) {
-                    if (value == 'delete') {
-                      listProvider.deleteSelectedItems();
-                    }
-                  },
-                  itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-                    const PopupMenuItem<String>(
-                      value: 'delete',
-                      child: Row(
-                        children: [
-                          Icon(Icons.delete_outline, color: AppColors.destructiveAction, size: 20),
-                          SizedBox(width: 12),
-                          Text('Delete Selected', style: TextStyle(color: AppColors.destructiveAction, fontWeight: FontWeight.bold)),
-                        ],
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: Icon(Icons.select_all, color: theme.textTheme.titleMedium?.color),
+                    tooltip: 'Select All',
+                    onPressed: () {
+                      final allVisibleIds = displayList.whereType<ListItem>().map((e) => e.id).toList();
+                      listProvider.selectAll(allVisibleIds);
+                    },
+                  ),
+                  PopupMenuButton<String>(
+                    icon: Icon(Icons.more_vert, color: theme.textTheme.titleMedium?.color),
+                    onSelected: (String value) {
+                      if (value == 'delete') {
+                        listProvider.deleteSelectedItems();
+                      }
+                    },
+                    itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+                      PopupMenuItem<String>(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            const Icon(Icons.delete_outline, color: AppColors.destructiveAction, size: 20),
+                            const SizedBox(width: 12),
+                            Text('Delete Selected', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.destructiveAction)),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             )
                 : AppBar(
-              leadingWidth: _isQuickAdding
-                  ? geometry.leadingBlockWidth + geometry.horizontalPadding
-                  : geometry.horizontalPadding + geometry.leadingBlockWidth + geometry.interElementGap,
+              key: const ValueKey('listTitle'),
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              surfaceTintColor: Colors.transparent,
+              automaticallyImplyLeading: false,
+              leadingWidth: _isQuickAdding ? 0 : titleSideSlot,
               leading: _isQuickAdding
-                  ? IconButton(
-                icon: Icon(Icons.arrow_back_rounded, size: geometry.iconSize, color: theme.textTheme.titleMedium?.color),
-                onPressed: _closeQuickAdd,
-              )
-                  : Padding(
-                padding: EdgeInsets.only(left: geometry.horizontalPadding),
-                child: Builder(
-                  builder: (context) => IconButton(
-                    icon: Icon(Icons.menu_rounded, size: geometry.iconSize, color: theme.textTheme.titleMedium?.color),
-                    padding: EdgeInsets.zero,
-                    alignment: Alignment.centerLeft,
-                    onPressed: () => context.findRootAncestorStateOfType<ScaffoldState>()?.openDrawer(),
-                  ),
-                ),
-              ),
+                  ? const SizedBox.shrink()
+                  : widget.onBackToSelection == null
+                      ? SizedBox(width: titleSideSlot)
+                      : AppBackButton(
+                          onPressed: widget.onBackToSelection!,
+                          slotWidth: titleSideSlot,
+                        ),
               titleSpacing: 0,
-              title: AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeOutCubic,
-                height: pillHeight,
-                margin: EdgeInsets.only(
-                  right: _isQuickAdding ? 0.0 : geometry.horizontalPadding,
-                ),
-                decoration: BoxDecoration(
-                  color: theme.cardColor,
-                  borderRadius: BorderRadius.circular(pillHeight / 2),
-                ),
-                child: _isQuickAdding
-                    ? AnimatedBuilder(
-                  animation: _quickAddController,
-                  builder: (context, child) {
-                    return Stack(
-                      alignment: Alignment.centerLeft,
+              title: TitlePlate(
+                key: ListPickerFlightScope.maybeOf(context)?.headerKey,
+                listPickerHeader: true,
+                child: ModeSwitch(
+                  child: _isQuickAdding
+                    ? Row(
+                      key: const ValueKey('quickAddTitle'),
                       children: [
-                        if (_quickAddController.text.isEmpty)
-                          Center(
-                            child: Text(
-                              'Add an item...',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: theme.hintColor,
-                                fontWeight: FontWeight.normal,
-                              ),
+                        Expanded(
+                          child: TextField(
+                            controller: _quickAddController,
+                            focusNode: _quickAddFocus,
+                            textAlign: TextAlign.left,
+                            textCapitalization: TextCapitalization.words,
+                            textInputAction: TextInputAction.done,
+                            onSubmitted: (_) => _submitQuickAddFromKeyboard(),
+                            textAlignVertical: TextAlignVertical.center,
+                            style: theme.textTheme.titleMedium,
+                            decoration: InputDecoration(
+                              border: InputBorder.none,
+                              isDense: true,
+                              hintText: 'Add an item...',
+                              hintStyle: theme.textTheme.titleMedium?.copyWith(color: theme.hintColor),
+                              contentPadding: EdgeInsets.only(left: geometry.horizontalPadding),
                             ),
                           ),
-                        TextField(
-                          controller: _quickAddController,
-                          focusNode: _quickAddFocus,
-                          textAlign: TextAlign.left,
-                          textCapitalization: TextCapitalization.words,
-                          textInputAction: TextInputAction.done,
-                          onSubmitted: (_) => _commitQuickAdd(),
-                          textAlignVertical: TextAlignVertical.center,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                          decoration: InputDecoration(
-                            border: InputBorder.none,
-                            isDense: true,
-                            contentPadding: EdgeInsets.symmetric(horizontal: geometry.horizontalPadding),
-                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Barcode scanner',
+                          onPressed: () {},
+                          padding: EdgeInsets.zero,
+                          constraints: BoxConstraints.tightFor(width: quickAddToolWidth, height: pillHeight),
+                          icon: Icon(Icons.qr_code_scanner_rounded, size: geometry.iconSize, color: quickAddToolColor),
+                        ),
+                        IconButton(
+                          tooltip: 'Voice input',
+                          onPressed: () {},
+                          padding: EdgeInsets.zero,
+                          constraints: BoxConstraints.tightFor(width: quickAddToolWidth, height: pillHeight),
+                          icon: Icon(Icons.mic_none_rounded, size: geometry.iconSize, color: quickAddToolColor),
                         ),
                       ],
-                    );
-                  },
-                )
+                    )
                     : GestureDetector(
+                  key: const ValueKey('listNameTitle'),
                   onTap: _startQuickAdd,
                   behavior: HitTestBehavior.opaque,
                   child: Container(
@@ -407,39 +525,33 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                     padding: EdgeInsets.symmetric(horizontal: geometry.horizontalPadding),
                     child: Text(
                       activeList?.name ?? 'Listicle',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold
-                      ),
+                      style: theme.textTheme.titleLarge,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ),
+                ),
               ),
-              backgroundColor: theme.scaffoldBackgroundColor,
-              elevation: 0,
-              scrolledUnderElevation: 0.0,
-              surfaceTintColor: Colors.transparent,
               centerTitle: false,
               actions: [
-                if (_isQuickAdding)
-                  IconButton(
-                    icon: Icon(Icons.check_rounded, size: geometry.iconSize * 1.15, color: AppColors.primaryAction),
-                    onPressed: _commitQuickAdd,
-                  )
-                else
+                if (!_isQuickAdding)
                   IconButton(
                     icon: Icon(Icons.more_vert_rounded, size: geometry.iconSize, color: theme.textTheme.titleMedium?.color),
+                    padding: EdgeInsets.zero,
+                    constraints: BoxConstraints.tightFor(width: titleSideSlot, height: kToolbarHeight),
                     onPressed: () {
                       showModalBottomSheet(
                         context: context,
                         isScrollControlled: true,
                         backgroundColor: Colors.transparent,
+                        sheetAnimationStyle: sheetMotion,
                         builder: (ctx) => const MainOptionsSheet(),
                       );
                     },
                   ),
               ],
+            ),
             ),
             body: Stack(
               children: [
@@ -457,9 +569,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                       if (listProvider.checkedDisplayList.isNotEmpty) ...[
                         SizedBox(height: geometry.baseCardHeight),
                         TextButton.icon(
-                          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CompletedItemsScreen())),
+                          onPressed: () => Navigator.push(context, SlidePageRoute(builder: (_) => const CompletedItemsScreen(), slide: PageSlide.fromRight)),
                           icon: Icon(Icons.history_rounded, color: theme.textTheme.bodyMedium?.color),
-                          label: Text('View Completed Items', style: theme.textTheme.bodyMedium),
+                          label: Text('View Recent Items', style: theme.textTheme.bodyMedium),
                         ),
                       ],
                       // NEW: Inject the shared notation if list is empty but shared
@@ -516,9 +628,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                             Padding(
                               padding: EdgeInsets.symmetric(vertical: geometry.baseCardHeight / 2),
                               child: TextButton.icon(
-                                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CompletedItemsScreen())),
+                                onPressed: () => Navigator.push(context, SlidePageRoute(builder: (_) => const CompletedItemsScreen(), slide: PageSlide.fromRight)),
                                 icon: Icon(Icons.history_rounded, color: theme.textTheme.bodyMedium?.color),
-                                label: Text('View Completed Items', style: theme.textTheme.bodyMedium),
+                                label: Text('View Recent Items', style: theme.textTheme.bodyMedium),
                               ),
                             ),
                             // NEW: Inject the shared notation at the bottom of the list
@@ -541,7 +653,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                           final item = displayList[index];
 
                           if (item is String) {
-                            return Container(key: ValueKey('header_$item'), child: SectionHeader(title: item));
+                            return Container(
+                              key: ValueKey('header_$item'),
+                              child: SectionHeader(
+                                title: item,
+                                compact: listProvider.sectionIsCompact(item),
+                                onCompactToggle: () => listProvider.toggleSectionCompact(item),
+                              ),
+                            );
                           }
 
                           if (item is ListItem) {
@@ -554,13 +673,17 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                               swipeKey: 'swipe_${item.id}',
                               sortMode: listProvider.currentSortMode,
                               isHighlighted: listProvider.flashItemId == item.id,
+                              highlightToken: listProvider.categoryMoveFollow,
                               isBatchMode: listProvider.isBatchModeActive,
                               isSelected: listProvider.selectedItemIds.contains(item.id),
                               isEditing: listProvider.editItemId == item.id,
-                              isCompact: listProvider.isCompactView,
+                              pillReveal: listProvider.revealForItem(item.id),
+                              isCheckingOff: listProvider.isCheckingOff(item.id),
+                              collapse: listProvider.checkoffCue.heightFactor(item.id),
                               onCheck: () {
-                                final id = listProvider.toggleCompletion(item.id);
-                                ActionToast.show(context, '${item.title} checked off', () => listProvider.restoreItems([id]));
+                                if (listProvider.isCheckingOff(item.id)) return;
+                                listProvider.queueOpenListCheckoff([item.id]);
+                                ActionToast.show(context, '${item.title} checked off', () => listProvider.cancelCheckoff([item.id]));
                               },
                               onOpen: () {
                                 if (listProvider.openSwipeItemId.value != null) {
@@ -590,34 +713,55 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                           return const SizedBox.shrink();
                         },
                       ),
-                      StickyPhantomHeader(state: _phantomHeaderState),
+                      StickyPhantomHeader(
+                        state: _phantomHeaderState,
+                        compactFor: listProvider.sectionIsCompact,
+                        onSectionCompactToggle: listProvider.toggleSectionCompact,
+                      ),
                     ],
                   ),
                 ),
 
-                if (_isQuickAdding) ...[
-                  Positioned.fill(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _closeQuickAdd,
-                      onPanStart: (_) => _closeQuickAdd(),
-                      child: const SizedBox.expand(),
-                    ),
+                Positioned.fill(
+                  child: ModeSwitch(
+                    child: !_isQuickAdding
+                        ? const SizedBox.shrink(key: ValueKey('quickAddClosed'))
+                        : Stack(
+                            key: const ValueKey('quickAddOpen'),
+                            children: [
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: _closeQuickAdd,
+                                onPanStart: (_) => _closeQuickAdd(),
+                                child: const SizedBox.expand(),
+                              ),
+                              if (_quickAddQuery.trim().isNotEmpty)
+                                Positioned(
+                                  top: 8.0,
+                                  left: geometry.horizontalPadding,
+                                  right: geometry.horizontalPadding,
+                                  child: AppearSurface(
+                                    child: QuickAddSuggestions(
+                                      query: _quickAddQuery.trim(),
+                                      suggestions: _liveSuggestions,
+                                      geometry: geometry,
+                                      onCreate: () => _commitQuickAdd(_quickAddQuery.trim(), 'Everything Else', 'Any', _unitDefault()),
+                                      onSuggestion: (item) => _commitQuickAdd(
+                                        item.title,
+                                        item.category,
+                                        item.store,
+                                        item.unit,
+                                        item.tags,
+                                        item.quantity,
+                                        item.keepCategory,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                   ),
-                  if (_quickAddQuery.trim().isNotEmpty)
-                    Positioned(
-                      top: 8.0,
-                      left: geometry.horizontalPadding,
-                      right: geometry.horizontalPadding,
-                      child: QuickAddSuggestions(
-                        query: _quickAddQuery.trim(),
-                        suggestions: _liveSuggestions,
-                        geometry: geometry,
-                        onCreate: () => _commitQuickAdd(_quickAddQuery.trim(), 'Everything Else', 'Any', 'pcs'),
-                        onSuggestion: (item) => _commitQuickAdd(item.title, item.category, item.store, item.unit),
-                      ),
-                    ),
-                ],
+                ),
 
                 const BatchActionBar(),
 
@@ -628,11 +772,23 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   bottom: (listProvider.isBatchModeActive || listProvider.editItemId != null || _isQuickAdding)
                       ? -100.0
                       : safeBottomPadding + AppConstants.listBottomClearance + geometry.horizontalPadding,
-                  child: FloatingActionButton(
-                    onPressed: _startQuickAdd,
-                    backgroundColor: AppColors.primaryAction,
-                    elevation: 4,
-                    child: Icon(Icons.add, color: Colors.white, size: geometry.iconSize * 1.15),
+                  child: Container(
+                    width: 56,
+                    height: 56,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: AppSurfaces.accent,
+                      boxShadow: AppSurfaces.accentLift,
+                    ),
+                    child: Material(
+                      color: Colors.transparent,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: _startQuickAdd,
+                        child: Icon(Icons.add, color: Colors.white, size: geometry.iconSize * 1.15),
+                      ),
+                    ),
                   ),
                 ),
               ],

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
+import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
+import '../widgets/page_title_bar.dart';
+import '../widgets/slide_page_route.dart';
 import 'root_navigation_screen.dart';
 
 class SignInScreen extends StatefulWidget {
@@ -19,7 +22,7 @@ class _SignInScreenState extends State<SignInScreen> {
 
     if (user != null && mounted) {
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const RootNavigationScreen()),
+        SlidePageRoute(builder: (_) => const RootNavigationScreen(), slide: PageSlide.fromBottom),
       );
     } else {
       if (mounted) setState(() => _isLoading = false);
@@ -38,7 +41,7 @@ class _SignInScreenState extends State<SignInScreen> {
 
     if (mounted) {
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const RootNavigationScreen()),
+        SlidePageRoute(builder: (_) => const RootNavigationScreen(), slide: PageSlide.fromBottom),
       );
     } else {
       if (mounted) setState(() => _isLoading = false);
@@ -63,20 +66,20 @@ class _SignInScreenState extends State<SignInScreen> {
               const Icon(Icons.list_alt_rounded, size: 80, color: AppColors.primaryAction),
               const SizedBox(height: 24),
 
-              Text(
-                'Welcome to Listicle',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+              TitlePlate(
+                child: Center(
+                  child: Text(
+                    'Welcome to Listicle',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleLarge,
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
               Text(
                 'Your perfectly synced, fluid lists.',
                 textAlign: TextAlign.center,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: Colors.grey.shade600,
-                ),
+                style: theme.textTheme.bodyMedium,
               ),
 
               const Spacer(),
@@ -84,16 +87,30 @@ class _SignInScreenState extends State<SignInScreen> {
               if (_isLoading)
                 const Center(child: CircularProgressIndicator())
               else ...[
-                ElevatedButton.icon(
-                  icon: const Icon(Icons.g_mobiledata_rounded, size: 32),
-                  label: const Text('Continue with Google', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryAction,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16.0),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
+                Material(
+                  color: Colors.transparent,
+                  child: Ink(
+                    decoration: BoxDecoration(
+                      gradient: AppSurfaces.accent,
+                      borderRadius: BorderRadius.circular(AppConstants.surfaceRadius),
+                      boxShadow: AppSurfaces.accentLift,
+                    ),
+                    child: InkWell(
+                      onTap: _handleGoogleSignIn,
+                      borderRadius: BorderRadius.circular(AppConstants.surfaceRadius),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16.0),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.g_mobiledata_rounded, size: 32, color: Colors.white),
+                            const SizedBox(width: 8),
+                            Text('Continue with Google', style: theme.textTheme.titleMedium?.copyWith(color: Colors.white)),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                  onPressed: _handleGoogleSignIn,
                 ),
                 const SizedBox(height: 16),
                 TextButton(
@@ -101,9 +118,9 @@ class _SignInScreenState extends State<SignInScreen> {
                   style: TextButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16.0),
                   ),
-                  child: const Text(
+                  child: Text(
                     'Continue as Guest',
-                    style: TextStyle(fontSize: 16, color: Colors.grey, fontWeight: FontWeight.bold),
+                    style: theme.textTheme.titleMedium?.copyWith(color: theme.textTheme.bodyMedium?.color),
                   ),
                 ),
               ],

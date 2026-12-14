@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/settings_provider.dart';
+import '../widgets/page_title_bar.dart';
 import '../theme/app_theme.dart';
 
 /// The walk order of [axis2Label] values for one [axis1Label] value.
@@ -29,21 +30,14 @@ class StoreAislePathScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        backgroundColor: theme.cardColor,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded, color: theme.textTheme.titleMedium?.color),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(storeName, style: theme.textTheme.titleMedium?.copyWith(fontSize: 20, fontWeight: FontWeight.w700)),
-        actions: [
-          if (hasCustom)
-            TextButton(
-              onPressed: () => settings.clearAislePath(typeId, storeName),
-              child: const Text('Use default', style: TextStyle(color: AppColors.primaryAction, fontWeight: FontWeight.w700)),
-            ),
-        ],
+      appBar: PageTitleBar(
+        title: storeName,
+        trailing: hasCustom
+            ? TextButton(
+                onPressed: () => settings.clearAislePath(typeId, storeName),
+                child: Text('Use default', style: theme.textTheme.titleMedium?.copyWith(color: AppColors.primaryAction)),
+              )
+            : null,
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -68,7 +62,7 @@ class StoreAislePathScreen extends StatelessWidget {
                 return ListTile(
                   key: ValueKey('$storeName-$name'),
                   tileColor: theme.cardColor,
-                  title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  title: Text(name, style: theme.textTheme.titleMedium),
                   trailing: ReorderableDragStartListener(
                     index: index,
                     child: const Icon(Icons.drag_handle_rounded, color: Colors.grey),

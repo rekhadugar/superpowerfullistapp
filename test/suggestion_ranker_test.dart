@@ -41,6 +41,11 @@ void main() {
     expect(suggest('mk'), isEmpty);
   });
 
+  test('a two-letter word is not a spelling correction', () {
+    expect(suggest('usb', candidates: ['USB Cable', 'mar snackfood us']), ['USB Cable']);
+    expect(suggest('usb', candidates: ['mar snackfood us']), isEmpty);
+  });
+
   test('prefix matches fill the limit before corrections are added', () {
     final names = ['Milk', 'Millet', 'Mild Salsa', 'Mix'];
     expect(suggest('mil', candidates: names, limit: 2), ['Milk', 'Millet']);

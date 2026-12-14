@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../engine/store_brands.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 
@@ -29,12 +30,14 @@ class EditFloatingField extends StatelessWidget {
         builder: (context, child) {
           final isActive = controller.text.isNotEmpty || focusNode.hasFocus;
 
+          final borderColor = focusNode.hasFocus ? AppColors.primaryAction : theme.dividerColor;
           return Container(
             height: AppConstants.editFieldHeight,
-            padding: const EdgeInsets.symmetric(horizontal: AppConstants.editFieldHorizontalPadding),
+            padding: const EdgeInsets.symmetric(horizontal: AppConstants.editSheetFieldPadding),
             decoration: BoxDecoration(
               color: theme.cardColor,
               borderRadius: BorderRadius.circular(AppConstants.editFieldRadius),
+              border: Border.all(color: borderColor, width: focusNode.hasFocus ? 2 : 1),
             ),
             child: Stack(
               alignment: Alignment.centerLeft,
@@ -46,9 +49,7 @@ class EditFloatingField extends StatelessWidget {
                   left: 0.0,
                   child: Text(
                     label,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontSize: isActive ? 11.0 : 16.0,
-                      fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+                    style: (isActive ? theme.textTheme.labelSmall : theme.textTheme.titleMedium)?.copyWith(
                       color: theme.hintColor.withValues(alpha: isActive ? 0.8 : 0.4),
                     ),
                   ),
@@ -62,7 +63,7 @@ class EditFloatingField extends StatelessWidget {
                     focusNode: focusNode,
                     keyboardType: keyboardType,
                     textAlign: TextAlign.left,
-                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                    style: theme.textTheme.titleMedium,
                     decoration: const InputDecoration(
                       isDense: true,
                       contentPadding: EdgeInsets.zero,
@@ -98,6 +99,25 @@ class EditChoiceChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final brand = StoreBrands.match(label);
+    final Color fill;
+    final Color ink;
+    if (isFlashing) {
+      fill = AppColors.successAction.withValues(alpha: 0.8);
+      ink = Colors.white;
+    } else if (brand != null) {
+      fill = theme.dividerColor.withValues(alpha: 0.3);
+      ink = brand.primary;
+    } else if (isSelected) {
+      fill = AppColors.primaryAction;
+      ink = Colors.white;
+    } else if (isAction) {
+      fill = Colors.transparent;
+      ink = AppColors.primaryAction;
+    } else {
+      fill = theme.cardColor;
+      ink = theme.textTheme.bodyMedium?.color ?? theme.colorScheme.onSurface;
+    }
 
     return GestureDetector(
       onTap: onTap,
@@ -108,20 +128,22 @@ class EditChoiceChip extends StatelessWidget {
           vertical: AppConstants.editChipVerticalPadding,
         ),
         decoration: BoxDecoration(
-          color: isFlashing
-              ? AppColors.successAction.withValues(alpha: 0.8)
-              : isSelected
-                  ? AppColors.primaryAction
-                  : (isAction ? Colors.transparent : theme.cardColor),
-          border: isAction ? Border.all(color: AppColors.primaryAction.withValues(alpha: 0.5)) : null,
+          color: fill,
+          border: Border.all(
+            color: isAction
+                ? AppColors.primaryAction.withValues(alpha: 0.5)
+                : (brand != null && isSelected)
+                    ? ink
+                    : (isSelected || isFlashing)
+                        ? fill
+                        : theme.dividerColor,
+            width: (brand != null && isSelected) ? 2 : 1,
+          ),
           borderRadius: BorderRadius.circular(AppConstants.editChipRadius),
         ),
         child: Text(
           label,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: (isSelected || isFlashing) ? Colors.white : (isAction ? AppColors.primaryAction : theme.textTheme.bodyMedium?.color),
-            fontWeight: FontWeight.bold,
-          ),
+          style: theme.textTheme.labelSmall?.copyWith(color: ink),
         ),
       ),
     );
@@ -152,11 +174,7 @@ class EditSuggestionChip extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: AppColors.primaryAction,
-            fontWeight: FontWeight.bold,
-            fontSize: AppConstants.editSuggestionChipFontSize,
-          ),
+          style: theme.textTheme.labelSmall?.copyWith(color: AppColors.primaryAction),
         ),
       ),
     );

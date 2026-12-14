@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../screens/selection_search_screen.dart';
+import 'slide_page_route.dart';
 
 class HorizontalPillSelector extends StatelessWidget {
   final String title;
@@ -23,7 +24,8 @@ class HorizontalPillSelector extends StatelessWidget {
   void _openSearchScreen(BuildContext context) async {
     final result = await Navigator.push<List<String>>(
       context,
-      MaterialPageRoute(
+      SlidePageRoute(
+        slide: PageSlide.fromBottom,
         builder: (_) => SelectionSearchScreen(
           title: 'Select $title',
           dictionary: dictionary,
@@ -70,11 +72,7 @@ class HorizontalPillSelector extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.5,
-                  color: theme.textTheme.bodyMedium?.color,
-                ),
+                style: theme.textTheme.labelSmall,
               ),
               GestureDetector(
                 onTap: () => _openSearchScreen(context),
@@ -85,10 +83,10 @@ class HorizontalPillSelector extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
-                    children: const [
-                      Icon(Icons.add, size: 16, color: AppColors.primaryAction),
-                      SizedBox(width: 4),
-                      Text('Add', style: TextStyle(color: AppColors.primaryAction, fontWeight: FontWeight.bold, fontSize: 12)),
+                    children: [
+                      const Icon(Icons.add, size: 16, color: AppColors.primaryAction),
+                      const SizedBox(width: 4),
+                      Text('Add', style: theme.textTheme.labelSmall?.copyWith(color: AppColors.primaryAction)),
                     ],
                   ),
                 ),
@@ -165,11 +163,7 @@ class HorizontalPillSelector extends StatelessWidget {
                       children: [
                         Text(
                           item,
-                          style: TextStyle(
-                            color: textColor,
-                            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                            fontSize: isTag ? 12.0 : 14.0,
-                          ),
+                          style: (isTag ? theme.textTheme.labelSmall : theme.textTheme.bodyMedium)?.copyWith(color: textColor),
                         ),
                         if (showX) ...[
                           const SizedBox(width: 4.0),

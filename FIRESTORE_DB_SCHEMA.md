@@ -21,6 +21,17 @@ Stores core identity data and private subcollections for individual users.
 
 ```
 
+**Subcollection:** `/users/{uid}/category_overrides/{key}`
+
+The key is the shared dictionary key (singular, lowercase, no quantity or store). Only that user may read or write it.
+
+```json
+{
+  "category": "string",
+  "updatedAt": "timestamp"
+}
+```
+
 **Subcollection:** `/users/{uid}/invitations/{invitationId}`
 Stores pending share requests sent by other users.
 
@@ -50,15 +61,19 @@ The root collection housing all lists across the entire platform. Users query th
   "typeId": "string (e.g., 'sys_shopping')",
   "displayOrder": "number (float)",
   "createdAt": "timestamp",
+  "updatedAt": "timestamp",
   "editors": ["string (uid 1)", "string (uid 2)"], 
   "ownerId": "string (uid)",
-  "activeItemCount": "number (integer)"
+  "activeItemCount": "number (integer)",
+  "totalItemCount": "number (integer)"
 }
 
 ```
 
 * **`editors`:** Drives the read/write security rules and powers the native offline-cache queries.
-* **`ownerId`:** Enforces destructive permissions (only this UID can delete the document and its subcollections).
+* **`ownerId`:** Enforces destructive permissions. Only this UID can delete the document and its items. The owner can set `ownerId` to someone who is already an editor. That write changes nothing else. The previous owner stays an editor until they leave.
+* **`updatedAt`:** The last change to the list itself, such as a rename, a share, or a reorder. Adding or checking an item does not move it. A list written before this field uses `createdAt`.
+* **`totalItemCount`:** Items still on the list, including checked ones. `-1` means the count has not been stored yet. `activeItemCount` is the same set with checked items left out.
 
 **Subcollection:** `/lists/{listId}/items/{itemId}`
 Houses the actual list items. By decoupling items from the user profile, all `editors` subscribe to this exact path for real-time `snapshots()`.
@@ -75,7 +90,19 @@ Houses the actual list items. By decoupling items from the user profile, all `ed
   "isCompleted": "boolean",
   "isDeleted": "boolean",
   "completedAt": "timestamp (nullable)",
-  "quantity": "number (integer)",
+  "completionLog": [
+    {
+      "at": "timestamp",
+      "title": "string",
+      "category": "string",
+      "type": "string",
+      "attributeRows": ["string"],
+      "unit": "string",
+      "quantity": "number"
+    }
+  ],
+  "quantity": "number (double; older integers still read)",
+  "categorizationSource": "string or null (override, dictionary, cloud_llm, fallback_gibberish, fallback_miss, manual)",
   "unit": "string",
   "nWrap": "number (integer)",
   "nTagRows": "number (integer)",
@@ -84,6 +111,68 @@ Houses the actual list items. By decoupling items from the user profile, all `ed
   "globalCustomOrder": "number (float)"
 }
 
+```
+
+---
+
+### 2.3. `app_config/categorization_manifest`
+
+One document. Authenticated users, including anonymous guests, may read it. Client writes are denied. Publish it with the Admin SDK or the Firebase console after uploading a new gzip.
+
+**Document Path:** `/app_config/categorization_manifest`
+
+```json
+{
+  "dictionaryVersion": 2,
+  "storagePath": "app_assets/categorization/item_dictionary_v2.json.gz",
+  "sha256": "32cdff165a1178f49290049e0045f84aac648e471acd7b9af4cb62f10d6fcc85",
+  "updatedAt": "timestamp"
+}
+```
+
+* **`dictionaryVersion`:** Integer. The client downloads only when this is newer than the local copy.
+* **`storagePath`:** Object path inside the default bucket `listicle-36491.firebasestorage.app`.
+* **`sha256`:** Hash of the gzip bytes, printed by `dart run scripts/taxonomy/build_dictionary.dart`.
+* **`updatedAt`:** Server timestamp of that publish.
+
+### 2.3.1 `global_item_categories/{key}`
+
+Admin SDK only. Clients cannot read or write it. The key is the shared dictionary key. A positive entry lasts 90 days and a negative entry lasts 14 days.
+
+```json
+{
+  "category": "string",
+  "cleanTitle": "string",
+  "extractedTags": ["string"],
+  "confidence": "number",
+  "negative": "boolean",
+  "expiresAt": "timestamp",
+  "updatedAt": "timestamp"
+}
+```
+
+### 2.3.2 `/users/{uid}/rate_limits/categorizeShoppingItem`
+
+Admin SDK only. Counts uncached model calls in the current hour. A cache hit does not write this document.
+
+```json
+{
+  "windowStart": "timestamp",
+  "count": "number"
+}
+```
+
+Client reads and writes of `/global_dictionary` are denied.
+
+### 2.4. Storage `app_assets/categorization/`
+
+Authenticated read, client write denied. The current suggestion file `dictionaries/clean_global_dictionary.json` stays readable until the client downloader moves to the versioned object. Rules live in `firestore.rules` and `storage.rules`.
+
+Build the artifact, then upload it. Leave the previous gzip in the bucket. The manifest is an Admin SDK write. A dictionary publish does not redeploy the rules.
+
+```
+dart run scripts/taxonomy/build_dictionary.dart
+gcloud storage cp scripts/taxonomy/out/item_dictionary_v2.json.gz gs://listicle-36491.firebasestorage.app/app_assets/categorization/item_dictionary_v2.json.gz
 ```
 
 ---
@@ -116,7 +205,8 @@ Houses the actual list items. By decoupling items from the user profile, all `ed
 ### 3.4. Lifecycle & Deletion Rules
 
 * **Editors (Non-Owners):** Can execute `leaveList()`, which safely removes their UID from the `editors` array via `FieldValue.arrayRemove`. The list vanishes from their device, but remains intact for everyone else.
-* **Owners:** Can execute `deleteList()`, which recursively wipes the `/items` subcollection via a `WriteBatch` and deletes the parent `/lists/{listId}` document entirely, destroying the list for all editors.
+* **Owners:** Can execute `deleteList()`, which deletes the `/items` subcollection first and then the parent `/lists/{listId}` document, destroying the list for all editors. An owner can also pass `ownerId` to an editor who is already on the list.
+* **Account deletion:** The person deletes lists they alone own, leaves lists someone else owns, and must pass or delete any list they own that other people still use. Their user document, invitations, and category overrides are then deleted. The signed-in auth user is deleted after that.
 
 ```
 

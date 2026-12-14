@@ -2,25 +2,21 @@ Listicle V2: AI Developer Handoff & System Rules
 
 CRITICAL INSTRUCTION FOR AI AGENTS: You are working on Listicle V2, a high-performance, $120\text{Hz}$ optimized Flutter application. This project uses a highly custom Math-Driven, Deterministic Architecture. You must read and strictly adhere to this document before writing or modifying any code.
 
-1. Dynamic Taxonomy & Alias Mapping (v2.2 Architecture)
+1. Shopping type and axis labels
 
-Listicle V2 is a polymorphic categorization engine. It utilizes Alias Mapping to project dynamic user labels onto a rigid backend schema.
+Listicle is a grocery and shopping app. Shopping is the only system type: `AppListType.shopping`, with id `shoppingTypeId`.
 
-The Schema: ListItem fundamentally stores grouping data in type and category fields.
-
-The Projection: Conceptually, type is Axis 1 (e.g., Store, Platform, Region) and category is Axis 2 (e.g., Aisle, Genre, Varietal).
+The Schema: ListItem stores grouping data in type and category fields. On a shopping list, type is the store and category is the aisle.
 
 Rule 1 (No Hardcoding): NEVER use hardcoded labels like "Store" or "Category" in the UI. Always resolve labels dynamically using AppListType.axis1Label and AppListType.axis2Label via the SettingsProvider.
 
-Rule 2 (Group Lookups): All list-grouping configuration must be accessed via SettingsProvider.getAxis1Groups(typeId) and SettingsProvider.getAxis2Groups(typeId).
+Rule 2 (Group Lookups): Shopping group configuration must be accessed via SettingsProvider.getAxis1Groups(typeId) and SettingsProvider.getAxis2Groups(typeId).
 
-2. Safe Data Lifecycle: The Cascading Delete Protocol
+2. Retired list cleanup
 
-When deleting an AppListType, you must perform a strict Cascading Delete to prevent memory leaks in SharedPreferences.
+Owned non-shopping lists were deleted in the shopping-only deletion slice. `MacroListProvider.deleteList` remains the owner delete: it removes the list's items, then the list. A list this account does not own stays and is not opened. Custom-type create and delete APIs are gone. `SettingsProvider.dropRetiredTypeSettings` drops leftover custom types and retired type maps from the device and keeps shopping keys. Do not delete a shopping list as part of that cleanup.
 
-MacroList Purge: Invoke MacroListProvider.deleteAllListsOfType(typeId). This will hunt down every list attached to the dying Type and physically wipe its underlying items from local storage.
-
-Settings Purge: Invoke SettingsProvider.deleteCustomType(typeId) to wipe the taxonomy metadata, grouping dictionaries, and anchor logic.
+Shop Mode is off the current product. Do not wire the Shop tab or Shop this back in unless that rebuild is requested. The parked trip lives in `ShoppingProvider`, `ShoppingModeScreen`, `ShoppingModeEngine`, `ShoppingItemTile`, and `ShoppingStorePicker`.
 
 3. Component Contract & Immutable Design Guide
 
