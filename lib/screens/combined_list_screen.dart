@@ -139,6 +139,9 @@ class _CombinedListScreenState extends State<CombinedListScreen> with WidgetsBin
 
   void _startQuickAdd() {
     context.read<ListProvider>().openSwipeItemId.value = null;
+    context.read<ListProvider>().rememberCrossListSuggestions(
+      context.read<CombinedListProvider>().items.map((row) => row.item),
+    );
     setState(() {
       _isQuickAdding = true;
       _keyboardWasOpen = false;

@@ -2,6 +2,14 @@
 
 Status values: `open`, `fixed`, `verified`.
 
+## BT-029 All Shopping kept reading the previous list
+
+- Symptom: Opening All Shopping left the previously open list listening for item changes, and the first open list read every item of every list.
+- Root cause: `MainScreen` returned All Shopping without cancelling the `ListProvider` item listener. `syncGlobalDictionary` then read each list's items to seed counts and suggestion titles, even though list cards already store those counts.
+- Fix: All Shopping releases the open-list listener unless an edit is open. A missing count is seeded from the open list's snapshot. Other-list titles load when quick add or the edit sheet opens. An item change and its count change write in one batch.
+- Verification: `test/list_read_path_test.dart`. All Shopping was not opened on a phone in this step. Status: `fixed`.
+
+
 ## BT-028 The first section tap and the edit sheet appeared without motion
 
 - Symptom: The first tap on a store or category arrow jumped straight to the compact or expanded height. The edit sheet appeared already open instead of sliding up. Quick add suggestions and a few other overlays also appeared at once.

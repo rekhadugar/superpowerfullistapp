@@ -23,7 +23,6 @@ import '../services/active_item_count.dart';
 import '../services/auth_service.dart';
 import '../services/category_override_store.dart';
 import '../services/cloud_categorization_service.dart';
-import '../services/list_write_report.dart';
 
 /// Items from every shopping list. A check-off writes back to the item's list.
 class CombinedListProvider extends ChangeNotifier {
@@ -155,18 +154,21 @@ class CombinedListProvider extends ChangeNotifier {
     }
     notifyListeners();
 
-    ActiveItemCount.adjust(row.listId, next.isCompleted ? -1 : 1);
-    trackListWrite(FirebaseFirestore.instance
+    final itemRef = FirebaseFirestore.instance
         .collection('lists')
         .doc(row.listId)
         .collection('items')
-        .doc(row.item.id)
-        .update({
-      'isCompleted': next.isCompleted,
-      'isDeleted': next.isDeleted,
-      'completedAt': next.completedAt?.toIso8601String(),
-      'completionLog': next.completionLog.map((event) => event.toMap()).toList(),
-    })).catchError((Object error) {
+        .doc(row.item.id);
+    ActiveItemCount.commitItem(
+      listId: row.listId,
+      activeDelta: next.isCompleted ? -1 : 1,
+      writeItem: (batch) => batch.update(itemRef, {
+        'isCompleted': next.isCompleted,
+        'isDeleted': next.isDeleted,
+        'completedAt': next.completedAt?.toIso8601String(),
+        'completionLog': next.completionLog.map((event) => event.toMap()).toList(),
+      }),
+    ).catchError((Object error) {
       debugPrint('Combined check-off failed: $error');
     });
   }
@@ -220,8 +222,7 @@ class CombinedListProvider extends ChangeNotifier {
       wasDeleted: item.isDeleted,
       wasInactive: item.isDeleted || item.isCompleted,
     );
-    ActiveItemCount.adjust(listId, change.active, totalDelta: change.total);
-    _writeState(listId, next);
+    _writeState(listId, next, activeDelta: change.active, totalDelta: change.total);
     _flash(listId, itemId);
   }
 
@@ -248,8 +249,12 @@ class CombinedListProvider extends ChangeNotifier {
       completionLog: log,
     );
     _replace(listId, next);
-    ActiveItemCount.adjust(listId, wasActive ? -1 : 0, totalDelta: item.isDeleted ? 1 : 0);
-    _writeState(listId, next);
+    _writeState(
+      listId,
+      next,
+      activeDelta: wasActive ? -1 : 0,
+      totalDelta: item.isDeleted ? 1 : 0,
+    );
   }
 
   CombinedHistoryRemoval? deleteHistoryLine(String listId, String eventId) {
@@ -335,13 +340,24 @@ class CombinedListProvider extends ChangeNotifier {
     return SourcedListItem(item: current[index], listId: listId, listName: _names[listId] ?? '');
   }
 
-  void _writeState(String listId, ListItem item) {
-    _update(listId, item.id, {
-      'isCompleted': item.isCompleted,
-      'isDeleted': item.isDeleted,
-      'completedAt': item.completedAt?.toIso8601String(),
-      'completionLog': item.completionLog.map((event) => event.toMap()).toList(),
-    });
+  void _writeState(
+    String listId,
+    ListItem item, {
+    int activeDelta = 0,
+    int totalDelta = 0,
+  }) {
+    _update(
+      listId,
+      item.id,
+      {
+        'isCompleted': item.isCompleted,
+        'isDeleted': item.isDeleted,
+        'completedAt': item.completedAt?.toIso8601String(),
+        'completionLog': item.completionLog.map((event) => event.toMap()).toList(),
+      },
+      activeDelta: activeDelta,
+      totalDelta: totalDelta,
+    );
   }
 
   String _cueKey(String listId, String itemId) => '$listId/$itemId';
@@ -410,28 +426,37 @@ class CombinedListProvider extends ChangeNotifier {
     }
     if (plan.kind == ItemReuseKind.reactivate) {
       _replace(listId, item);
-      ActiveItemCount.adjust(listId, ListCountChange.reopened.active, totalDelta: ListCountChange.reopened.total);
-      _update(listId, item.id, {
-        'isCompleted': false,
-        'isDeleted': false,
-        'completedAt': null,
-        'completionLog': <Map<String, dynamic>>[],
-      });
+      _update(
+        listId,
+        item.id,
+        {
+          'isCompleted': false,
+          'isDeleted': false,
+          'completedAt': null,
+          'completionLog': <Map<String, dynamic>>[],
+        },
+        activeDelta: ListCountChange.reopened.active,
+        totalDelta: ListCountChange.reopened.total,
+      );
       _flash(listId, item.id);
       return null;
     }
 
     _replace(listId, item);
     _pending.putIfAbsent(listId, () => {}).add(item.id);
-    ActiveItemCount.adjust(listId, ListCountChange.created.active, totalDelta: ListCountChange.created.total);
     _flash(listId, item.id);
 
-    trackListWrite(FirebaseFirestore.instance
+    final itemRef = FirebaseFirestore.instance
         .collection('lists')
         .doc(listId)
         .collection('items')
-        .doc(item.id)
-        .set(item.toMap()))
+        .doc(item.id);
+    ActiveItemCount.commitItem(
+      listId: listId,
+      activeDelta: ListCountChange.created.active,
+      totalDelta: ListCountChange.created.total,
+      writeItem: (batch) => batch.set(itemRef, item.toMap()),
+    )
         .then((_) {
       if (resolved.categorizationSource != 'fallback_miss') return;
       CloudCategorizationService.instance.applyIfStillMiss(
@@ -447,7 +472,6 @@ class CombinedListProvider extends ChangeNotifier {
       debugPrint('Combined add failed: $error');
       _pending[listId]?.remove(item.id);
       _byList[listId]?.removeWhere((row) => row.id == item.id);
-      ActiveItemCount.adjust(listId, -ListCountChange.created.active, totalDelta: -ListCountChange.created.total);
       notifyListeners();
     });
     return item.id;
@@ -502,8 +526,13 @@ class CombinedListProvider extends ChangeNotifier {
       wasActive: !row.item.isCompleted,
       wasDeleted: false,
     );
-    ActiveItemCount.adjust(row.listId, change.active, totalDelta: change.total);
-    _update(row.listId, row.item.id, {'isDeleted': true});
+    _update(
+      row.listId,
+      row.item.id,
+      {'isDeleted': true},
+      activeDelta: change.active,
+      totalDelta: change.total,
+    );
   }
 
   void restoreDeleted(String listId, String itemId) {
@@ -514,9 +543,14 @@ class CombinedListProvider extends ChangeNotifier {
     final next = current[index].copyWith(isDeleted: false);
     current[index] = next;
     final change = ListCountChange.broughtBack(wasDeleted: true, wasInactive: true);
-    ActiveItemCount.adjust(listId, change.active, totalDelta: change.total);
     notifyListeners();
-    _update(listId, itemId, {'isDeleted': false});
+    _update(
+      listId,
+      itemId,
+      {'isDeleted': false},
+      activeDelta: change.active,
+      totalDelta: change.total,
+    );
   }
 
   void _replace(String listId, ListItem next) {
@@ -530,14 +564,24 @@ class CombinedListProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _update(String listId, String itemId, Map<String, dynamic> fields) {
-    trackListWrite(FirebaseFirestore.instance
+  void _update(
+    String listId,
+    String itemId,
+    Map<String, dynamic> fields, {
+    int activeDelta = 0,
+    int totalDelta = 0,
+  }) {
+    final itemRef = FirebaseFirestore.instance
         .collection('lists')
         .doc(listId)
         .collection('items')
-        .doc(itemId)
-        .update(fields))
-        .catchError((Object error) {
+        .doc(itemId);
+    ActiveItemCount.commitItem(
+      listId: listId,
+      activeDelta: activeDelta,
+      totalDelta: totalDelta,
+      writeItem: (batch) => batch.update(itemRef, fields),
+    ).catchError((Object error) {
       debugPrint('Combined item update failed: $error');
     });
   }

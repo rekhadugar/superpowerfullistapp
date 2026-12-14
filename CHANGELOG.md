@@ -4,6 +4,11 @@
 
 ### Changed
 
+- All Shopping no longer keeps the previous list's item listener. Opening a list listens to that list again. An edit opened from All Shopping keeps the edited list's listener until the sheet closes.
+- Opening a list no longer reads every item of every list. A list with no stored count gets that count from the list that is open. Other-list titles for the edit sheet are read when quick add or the edit sheet opens. All Shopping uses the items it already holds.
+- An item add, check-off, delete, or restore writes the item and the list counts in one batch.
+
+
 - The edit sheet slides up when it opens and back down when it closes. Quick add, the store and category search title, and the batch title ease in. Bottom sheets and dialogs use the same 320 ms motion as a page slide.
 - The arrow on a store or category header collapses or expands only that section's item cards. Profile Compact List Layout and the list options switch still compact the whole list.
 

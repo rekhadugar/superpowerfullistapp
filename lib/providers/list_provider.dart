@@ -13,6 +13,7 @@ import '../engine/checkoff_cue.dart';
 import '../engine/completion_history.dart';
 import '../engine/item_layout_engine.dart';
 import '../engine/list_card_facts.dart';
+import '../engine/list_read_path.dart';
 import '../engine/item_reuse.dart';
 import '../engine/item_variant.dart';
 import '../engine/pending_items.dart';
@@ -39,6 +40,7 @@ class ListProvider extends ChangeNotifier {
   double _textScaleFactor = 1.0;
 
   String? get currentListId => _currentListId;
+  bool get isListeningToItems => _itemsSubscription != null;
   double get viewportWidth => _viewportWidth;
   double get textScaleFactor => _textScaleFactor;
 
@@ -49,7 +51,10 @@ class ListProvider extends ChangeNotifier {
   List<String> preferredCategoryOrder = [];
 
   bool _hasSyncedGlobalDict = false;
+  String? _suggestionListKey;
   final List<SmartItem> _globalUserItems = [];
+  int _storedActive = -1;
+  int _storedTotal = -1;
   List<ListItem> _items = [];
   final Set<String> _pendingItemIds = {};
   StreamSubscription? _itemsSubscription;
@@ -141,10 +146,26 @@ class ListProvider extends ChangeNotifier {
     runDataMigration();
   }
 
+  /// Drops the open-list item listener. All Shopping uses its own listeners.
+  void releaseOpenList() {
+    _itemsSubscription?.cancel();
+    _itemsSubscription = null;
+  }
+
+  /// Counts already stored on the open list. A missing count is seeded from the snapshot.
+  void noteStoredCounts({required int active, required int total}) {
+    if (active >= 0) _storedActive = active;
+    if (total >= 0) _storedTotal = total;
+  }
+
   Future<void> loadItems(String listId) async {
     final uid = AuthService.currentUserId;
     if (uid == null) return;
     if (_currentListId == listId && _itemsSubscription != null) return;
+    if (_currentListId != listId) {
+      _storedActive = -1;
+      _storedTotal = -1;
+    }
     _currentListId = listId;
     _itemsSubscription?.cancel();
     _pendingItemIds.clear();
@@ -172,6 +193,7 @@ class ListProvider extends ChangeNotifier {
       final changedLogs = completionLogsChanged(_items, recent);
       _items = recent;
       if (changedLogs.isNotEmpty) _persistCompletionLogs(changedLogs);
+      _seedOpenListCounts();
 
       // FIXED: Force the geometry engine to allocate vertical space for tags
       // on all incoming network items before building the UI.
@@ -249,50 +271,75 @@ class ListProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // --- GLOBAL CLOUD DICTIONARY SYNC ---
-  Future<void> syncGlobalDictionary(List<dynamic> allLists) async {
-    if (_hasSyncedGlobalDict) return;
-    final uid = AuthService.currentUserId;
-    if (uid == null) return;
+  void _seedOpenListCounts() {
+    final listId = _currentListId;
+    if (listId == null) return;
+    if (!needsStoredCountSeed(storedActive: _storedActive, storedTotal: _storedTotal)) return;
+    final inventory = ListInventory.fromItems(_items);
+    ActiveItemCount.seedMissing(
+      listId,
+      active: inventory.active,
+      total: inventory.total,
+      storedActive: _storedActive,
+      storedTotal: _storedTotal,
+    );
+    if (_storedActive < 0) _storedActive = inventory.active;
+    if (_storedTotal < 0) _storedTotal = inventory.total;
+  }
 
+  /// Other lists are read only when quick add or the edit sheet needs their titles.
+  Future<void> loadCrossListSuggestions(List<MacroList> lists) async {
+    final String? uid;
+    try {
+      uid = AuthService.currentUserId;
+    } catch (_) {
+      // The edit sheet can open before Firebase is ready, including in widget tests.
+      return;
+    }
+    if (uid == null) return;
+    final ids = lists.map((list) => list.id).toList()..sort();
+    final key = ids.join(',');
+    if (_hasSyncedGlobalDict && _suggestionListKey == key) return;
+
+    _suggestionListKey = key;
     _hasSyncedGlobalDict = true;
     _globalUserItems.clear();
 
-    for (var list in allLists) {
-      // FIXED: Synced with the shared collection path
+    for (final list in lists) {
+      if (list.id == _currentListId) {
+        _rememberSuggestionItems(_items);
+        continue;
+      }
       final snapshot = await FirebaseFirestore.instance
           .collection('lists')
           .doc(list.id)
           .collection('items')
           .get();
-
-      var active = 0;
-      var total = 0;
-      for (var doc in snapshot.docs) {
-        final item = ListItem.fromMap(doc.data());
-        if (!item.isDeleted) {
-          total++;
-          if (!item.isCompleted) active++;
-          _globalUserItems.add(SmartItem(
-            title: item.title,
-            category: item.category,
-            store: item.type,
-            unit: item.unit,
-            tags: item.attributeRows,
-          ));
-        }
-      }
-      if (list is MacroList) {
-        ActiveItemCount.seedMissing(
-          list.id,
-          active: active,
-          total: total,
-          storedActive: list.activeItemCount,
-          storedTotal: list.totalItemCount,
-        );
-      }
+      _rememberSuggestionItems(snapshot.docs.map((doc) => ListItem.fromMap(doc.data())));
     }
     notifyListeners();
+  }
+
+  /// All Shopping already holds every shopping item. Use those titles and skip a second read.
+  void rememberCrossListSuggestions(Iterable<ListItem> items) {
+    _globalUserItems.clear();
+    _rememberSuggestionItems(items);
+    _hasSyncedGlobalDict = true;
+    _suggestionListKey = 'all-shopping';
+    notifyListeners();
+  }
+
+  void _rememberSuggestionItems(Iterable<ListItem> items) {
+    for (final item in items) {
+      if (item.isDeleted) continue;
+      _globalUserItems.add(SmartItem(
+        title: item.title,
+        category: item.category,
+        store: item.type,
+        unit: item.unit,
+        tags: item.attributeRows,
+      ));
+    }
   }
 
   bool get isEditMode => _selectedItemIds.isNotEmpty;
@@ -557,8 +604,11 @@ class ListProvider extends ChangeNotifier {
         );
         _buildDisplayList();
         _buildCheckedDisplayList();
-        ActiveItemCount.adjust(_currentListId!, ListCountChange.reopened.active, totalDelta: ListCountChange.reopened.total);
-        _writeHistory(_items[index]);
+        _writeHistory(
+          _items[index],
+          activeDelta: ListCountChange.reopened.active,
+          totalDelta: ListCountChange.reopened.total,
+        );
         _flashItem(_items[index].id);
       }
       return null;
@@ -588,7 +638,6 @@ class ListProvider extends ChangeNotifier {
     _items.add(newItem);
     _pendingItemIds.add(newItem.id);
     _buildDisplayList();
-    ActiveItemCount.adjust(_currentListId!, ListCountChange.created.active, totalDelta: ListCountChange.created.total);
 
     _flashItemId = newItem.id;
     notifyListeners();
@@ -607,7 +656,12 @@ class ListProvider extends ChangeNotifier {
     final createdSource = resolved.categorizationSource;
     final createdTypeId = listTypeId;
     final createdListId = _currentListId!;
-    trackListWrite(listRef.doc(newItem.id).set(newItem.toMap())).then((_) {
+    ActiveItemCount.commitItem(
+      listId: createdListId,
+      activeDelta: ListCountChange.created.active,
+      totalDelta: ListCountChange.created.total,
+      writeItem: (batch) => batch.set(listRef.doc(newItem.id), newItem.toMap()),
+    ).then((_) {
       _requestCloudIfMiss(
         listId: createdListId,
         itemId: createdId,
@@ -744,8 +798,7 @@ class ListProvider extends ChangeNotifier {
     if (index != -1) {
       final wasCompleted = _items[index].isCompleted;
       _items[index] = wasCompleted ? _reopened(_items[index]) : _checkedOff(_items[index], DateTime.now());
-      ActiveItemCount.adjust(_currentListId!, wasCompleted ? 1 : -1);
-      _writeHistory(_items[index]);
+      _writeHistory(_items[index], activeDelta: wasCompleted ? 1 : -1);
       _buildDisplayList();
       _buildCheckedDisplayList();
       notifyListeners();
@@ -765,15 +818,17 @@ class ListProvider extends ChangeNotifier {
         wasActive: !item.isDeleted && !item.isCompleted,
         wasDeleted: item.isDeleted,
       );
-      ActiveItemCount.adjust(_currentListId!, change.active, totalDelta: change.total);
-
-      // FIXED: Synced with the shared collection path
-      trackListWrite(FirebaseFirestore.instance
+      final itemRef = FirebaseFirestore.instance
           .collection('lists')
           .doc(_currentListId)
           .collection('items')
-          .doc(id)
-          .update({'isDeleted': true}));
+          .doc(id);
+      ActiveItemCount.commitItem(
+        listId: _currentListId!,
+        activeDelta: change.active,
+        totalDelta: change.total,
+        writeItem: (batch) => batch.update(itemRef, {'isDeleted': true}),
+      );
     }
     return id;
   }
@@ -848,12 +903,12 @@ class ListProvider extends ChangeNotifier {
           wasActive: !oldItem.isDeleted && !oldItem.isCompleted,
           wasDeleted: oldItem.isDeleted,
         );
-        ActiveItemCount.adjust(_currentListId!, change.active, totalDelta: change.total);
         batch.update(listRef.doc(existingItem.id), {
           'quantity': (existingItem.quantity + newQty).clamp(0, 99),
           'unit': newUnit,
         });
         batch.update(listRef.doc(id), {'isDeleted': true});
+        ActiveItemCount.addToBatch(batch, _currentListId!, change.active, totalDelta: change.total);
         trackListWrite(batch.commit());
         triggerSequentialFlash(existingItem.id);
         return;
@@ -879,15 +934,14 @@ class ListProvider extends ChangeNotifier {
       }
 
       bool wasInactive = oldItem.isDeleted || oldItem.isCompleted;
-      if (wasInactive) {
-        ActiveItemCount.adjust(_currentListId!, 1);
-      }
-
       final editedListId = _currentListId!;
       final editedTitle = newTitle;
       final editedSource = resolved.categorizationSource;
       final editedTypeId = listTypeId;
-      trackListWrite(listRef.doc(id).update({
+      ActiveItemCount.commitItem(
+        listId: editedListId,
+        activeDelta: wasInactive ? 1 : 0,
+        writeItem: (batch) => batch.update(listRef.doc(id), {
         'title': newTitle,
         'attributeRows': newAttributes,
         'type': safeType,
@@ -900,7 +954,8 @@ class ListProvider extends ChangeNotifier {
         'isCompleted': false,
         'completedAt': null,
         'completionLog': <Map<String, dynamic>>[],
-      })).then((_) {
+      }),
+      ).then((_) {
         _requestCloudIfMiss(
           listId: editedListId,
           itemId: id,
@@ -1163,15 +1218,19 @@ class ListProvider extends ChangeNotifier {
     };
   }
 
-  void _writeHistory(ListItem item) {
+  void _writeHistory(ListItem item, {int activeDelta = 0, int totalDelta = 0}) {
     if (_currentListId == null) return;
-    trackListWrite(FirebaseFirestore.instance
+    final itemRef = FirebaseFirestore.instance
         .collection('lists')
         .doc(_currentListId)
         .collection('items')
-        .doc(item.id)
-        .update(_historyFields(item)))
-        .catchError((Object error) {
+        .doc(item.id);
+    ActiveItemCount.commitItem(
+      listId: _currentListId!,
+      activeDelta: activeDelta,
+      totalDelta: totalDelta,
+      writeItem: (batch) => batch.update(itemRef, _historyFields(item)),
+    ).catchError((Object error) {
       debugPrint('item history update failed: $error');
     });
   }
@@ -1379,7 +1438,7 @@ class ListProvider extends ChangeNotifier {
       }
     }
 
-    ActiveItemCount.adjust(_currentListId!, removed.active, totalDelta: removed.total);
+    ActiveItemCount.addToBatch(batch, _currentListId!, removed.active, totalDelta: removed.total);
     trackListWrite(batch.commit());
     clearSelection();
     _buildDisplayList();
@@ -1411,7 +1470,7 @@ class ListProvider extends ChangeNotifier {
       }
     }
     if (restored.active != 0 || restored.total != 0) {
-      ActiveItemCount.adjust(_currentListId!, restored.active, totalDelta: restored.total);
+      ActiveItemCount.addToBatch(batch, _currentListId!, restored.active, totalDelta: restored.total);
       trackListWrite(batch.commit());
       _buildDisplayList();
       _buildCheckedDisplayList();
@@ -1445,8 +1504,8 @@ class ListProvider extends ChangeNotifier {
       batch.set(destRef.doc(item.id), item.toMap());
     }
 
-    ActiveItemCount.adjust(_currentListId!, -moved.active, totalDelta: -moved.total);
-    ActiveItemCount.adjust(targetListId, moved.active, totalDelta: moved.total);
+    ActiveItemCount.addToBatch(batch, _currentListId!, -moved.active, totalDelta: -moved.total);
+    ActiveItemCount.addToBatch(batch, targetListId, moved.active, totalDelta: moved.total);
 
     await trackListWrite(batch.commit());
     clearSelection();
@@ -1481,7 +1540,7 @@ class ListProvider extends ChangeNotifier {
       timeOffset++;
     }
 
-    ActiveItemCount.adjust(targetListId, copied.active, totalDelta: copied.total);
+    ActiveItemCount.addToBatch(batch, targetListId, copied.active, totalDelta: copied.total);
 
     await trackListWrite(batch.commit());
     clearSelection();
@@ -1515,7 +1574,7 @@ class ListProvider extends ChangeNotifier {
         ListCountChange.none,
         (change, item) => change + ListCountChange.copied(wasDeleted: item.isDeleted, wasCompleted: item.isCompleted),
       );
-      ActiveItemCount.adjust(_currentListId!, copied.active, totalDelta: copied.total);
+      ActiveItemCount.addToBatch(batch, _currentListId!, copied.active, totalDelta: copied.total);
 
       _items.addAll(newItems);
       trackListWrite(batch.commit());
@@ -1552,7 +1611,7 @@ class ListProvider extends ChangeNotifier {
       changed = true;
     }
     if (changed) {
-      ActiveItemCount.adjust(_currentListId!, removed.active, totalDelta: removed.total);
+      ActiveItemCount.addToBatch(batch, _currentListId!, removed.active, totalDelta: removed.total);
       trackListWrite(batch.commit());
       _buildDisplayList();
       _buildCheckedDisplayList();
@@ -1656,8 +1715,11 @@ class ListProvider extends ChangeNotifier {
       wasDeleted: item.isDeleted,
       wasInactive: item.isDeleted || item.isCompleted,
     );
-    ActiveItemCount.adjust(_currentListId!, change.active, totalDelta: change.total);
-    _writeHistory(_items[index]);
+    _writeHistory(
+      _items[index],
+      activeDelta: change.active,
+      totalDelta: change.total,
+    );
     _buildDisplayList();
     _buildCheckedDisplayList();
     notifyListeners();
@@ -1687,12 +1749,11 @@ class ListProvider extends ChangeNotifier {
       completedAt: at ?? DateTime.now(),
       completionLog: restoredLog,
     );
-    ActiveItemCount.adjust(
-      _currentListId!,
-      wasActive ? -1 : 0,
+    _writeHistory(
+      _items[index],
+      activeDelta: wasActive ? -1 : 0,
       totalDelta: item.isDeleted ? 1 : 0,
     );
-    _writeHistory(_items[index]);
     _buildDisplayList();
     _buildCheckedDisplayList();
     notifyListeners();

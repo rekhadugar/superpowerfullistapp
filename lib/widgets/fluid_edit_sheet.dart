@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../providers/combined_list_provider.dart';
 import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
@@ -64,6 +65,18 @@ class _FluidEditSheetState extends State<FluidEditSheet> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final lists = context.read<ListProvider>();
+      final macro = context.read<MacroListProvider>();
+      if (macro.combinedTypeId != null) {
+        lists.rememberCrossListSuggestions(
+          context.read<CombinedListProvider>().items.map((row) => row.item),
+        );
+      } else {
+        lists.loadCrossListSuggestions(macro.lists);
+      }
+    });
 
     _nameController.addListener(() {
       if (_nameController.text.isEmpty && _originalItem != null) {

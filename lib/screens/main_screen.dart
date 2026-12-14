@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../engine/canonical_aisles.dart';
+import '../engine/list_read_path.dart';
 import '../engine/list_selection.dart';
 import '../engine/quick_add_defaults.dart';
 import '../engine/quick_add_merge.dart';
@@ -231,6 +232,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   void _startQuickAdd() {
+    context.read<ListProvider>().loadCrossListSuggestions(
+      context.read<MacroListProvider>().lists,
+    );
     setState(() {
       _isQuickAdding = true;
       _keyboardWasOpen = false;
@@ -353,12 +357,25 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     }
 
     if (macroProvider.combinedTypeId != null) {
+      final lists = context.read<ListProvider>();
+      if (!keepOpenListListener(
+        allShoppingOpen: true,
+        editing: lists.editItemId != null,
+      )) {
+        lists.releaseOpenList();
+      }
       return CombinedListScreen(onBack: widget.onBackToSelection, onShopThis: widget.onShopThis);
     }
 
     final activeId = macroProvider.activeListId!;
+    final openList = macroProvider.activeList;
     context.read<ListProvider>().loadItems(activeId);
-    context.read<ListProvider>().syncGlobalDictionary(macroProvider.lists);
+    if (openList != null) {
+      context.read<ListProvider>().noteStoredCounts(
+        active: openList.activeItemCount,
+        total: openList.totalItemCount,
+      );
+    }
 
     final listProvider = context.watch<ListProvider>();
     final settings = context.watch<SettingsProvider>();
