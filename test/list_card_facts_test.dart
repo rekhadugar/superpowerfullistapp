@@ -48,6 +48,8 @@ void main() {
   test('the card line keeps a known count and dates the list change', () {
     expect(listCardCounts(active: 3, total: -1), '3 active');
     expect(listCardCounts(active: 3, total: 12), '3 active · 12 total');
+    expect(listCardRatio(active: 3, total: 12), '3 / 12');
+    expect(listCardRatio(active: -1, total: 12), '');
     expect(
       listUpdatedLabel(DateTime(2026, 12, 9, 12), DateTime(2026, 12, 9, 12)),
       'Updated Dec 9',

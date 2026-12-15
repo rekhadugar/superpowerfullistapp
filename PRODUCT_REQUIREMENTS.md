@@ -47,9 +47,9 @@ Pantry, a recipe book, and a meal planner sit beside shopping lists later. They 
 
 ## 1. The combined list
 
-The Lists page shows shopping lists. All Shopping is the first card only when there is more than one shopping list. One shopping list does not show All. The lists the user created follow it, in their current order.
+The Lists page shows shopping lists. Each card shows the list name, the active count and the total count on the right, and a menu. That menu can share the list, stop sharing when the owner has other people on it, share the list as text, rename it, or delete it. A person who only edits the list can share it as text or leave it. The cards sit close together. Under the cards, New List and All Items are two equal pills. All Items is shown only when there is more than one shopping list. One shopping list does not show All Items. The lists the user created stay in their current order.
 
-The card uses the same facts as a list card. The counts are the sums of the shopping lists.
+All Items opens All Shopping. The counts on that view are the sums of the shopping lists.
 
 Opening it closes the selection page and shows the items in the same rows as a normal list. The title plate uses All Shopping. The chevron returns to the selection page. The Lists tab still toggles between this view and the selection page.
 
@@ -67,7 +67,7 @@ All Shopping does not start Shop Mode.
 
 ## 2. List selection
 
-The separate Everything section goes away. The Lists page shows shopping lists. All Shopping is the first card when there is more than one shopping list. Movies & TV, Tasks & Todos, Restaurants, Entertainment, custom types, and their combined cards are not shown. This app does not open another person's non-shopping list.
+The separate Everything section goes away. The Lists page shows shopping lists. All Items opens All Shopping when there is more than one shopping list. Movies & TV, Tasks & Todos, Restaurants, Entertainment, custom types, and their combined cards are not shown. This app does not open another person's non-shopping list.
 
 Cards, counts, share, and the slide between the selection page and the open list stay as they are. All Shopping is the only combined card. New List asks for a name and saves a shopping list. There is no type picker.
 
@@ -149,7 +149,7 @@ The placeholder `listicle.app/join` link is replaced by this token link. It is n
 
 The tabs are Lists, Recipes, Meal Planner, and Profile. Recipes and Meal Planner are placeholders until those sections are built.
 
-Profile, under List settings, has a Lists transition choice: Slide, Slide up, Slide down, Flip, Zoom in, Zoom out, and From card. It changes only the move between the open list and the Lists selection page. Slide is the default and is the existing side motion. From card grows the tapped list card, or the All Shopping card, into the full list page, and the chevron shrinks that page back into the same card. If that card is not on screen, the move falls back to Zoom out. Other page changes keep their own slides.
+Profile, under List settings, has a Lists transition choice: Slide, Slide up, Slide down, Flip, Zoom in, Zoom out, and From card. It changes only the move between the open list and the Lists selection page. Slide is the default and is the existing side motion. From card grows the tapped list card, or the All Items button, into the full list page, and the chevron shrinks that page back into the same card. If that card is not on screen, the move falls back to Zoom out. Other page changes keep their own slides.
 
 Shop Mode is off the current app. Its trip code stays for a later rebuild:
 

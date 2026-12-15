@@ -101,6 +101,11 @@ class AppConstants {
   static const double navBarItemHorizontalPadding = 8.0;
   static const double navBarItemVerticalPadding = 6.0;
   static const double listMarkSize = 36.0;
+  // Lists page cards sit close together. The two actions under them are pills.
+  static const double listSelectionCardGap = 4.0;
+  static const double listSelectionPillHeight = 48.0;
+  static const double listSelectionPillRadius = 24.0;
+  static const double listSelectionPillGap = 8.0;
   static const double editFieldHorizontalPadding = 16.0;
 }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:listicle_v2/engine/canonical_aisles.dart';
 import 'package:listicle_v2/engine/combined_list.dart';
+import 'package:listicle_v2/engine/list_card_actions.dart';
 import 'package:listicle_v2/engine/list_selection.dart';
 import 'package:listicle_v2/models/macro_list.dart';
 import 'package:listicle_v2/providers/macro_list_provider.dart';
@@ -84,7 +85,22 @@ void main() {
     expect(combinedListTitle('Shopping'), 'All Shopping');
   });
 
-  testWidgets('the Lists page shows shopping lists and All Shopping', (tester) async {
+  test('an owner menu can stop sharing, and an editor can leave', () {
+    expect(
+      listCardActions(isOwner: true, editorCount: 1).map(listCardActionLabel),
+      ['Share', 'Share as text', 'Rename', 'Delete'],
+    );
+    expect(
+      listCardActions(isOwner: true, editorCount: 2).map(listCardActionLabel),
+      ['Share', 'Stop sharing', 'Share as text', 'Rename', 'Delete'],
+    );
+    expect(
+      listCardActions(isOwner: false, editorCount: 2).map(listCardActionLabel),
+      ['Share as text', 'Leave'],
+    );
+  });
+
+  testWidgets('the Lists page shows shopping lists and All Items', (tester) async {
     final lists = MacroListProvider.seeded(
       lists: [
         _list(id: 'a', name: 'Groceries', typeId: shoppingTypeId, displayOrder: 100),
@@ -104,6 +120,7 @@ void main() {
         child: MaterialApp(
           theme: AppTheme.lightTheme,
           home: ListSelectionScreen(
+            currentUserId: 'u',
             onOpenList: (_) {},
             onOpenCombined: (_) {},
           ),
@@ -112,10 +129,15 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('SHOPPING'), findsOneWidget);
-    expect(find.text('All Shopping'), findsOneWidget);
+    expect(find.text('SHOPPING'), findsNothing);
+    expect(find.text('All Shopping'), findsNothing);
+    expect(find.text('All Items'), findsOneWidget);
+    expect(find.text('+ New List'), findsOneWidget);
     expect(find.text('Groceries'), findsOneWidget);
+    expect(find.text('1 / 2'), findsNWidgets(2));
     expect(find.text('Party'), findsOneWidget);
+    expect(find.byTooltip('List options'), findsNWidgets(2));
+    expect(find.byTooltip('New list'), findsNothing);
     expect(find.text('Movies & TV'), findsNothing);
     expect(find.text('Watch Later'), findsNothing);
     expect(find.text('Restaurants'), findsNothing);
@@ -124,7 +146,7 @@ void main() {
     expect(find.text('All Movies & TV'), findsNothing);
   });
 
-  testWidgets('one shopping list does not show All Shopping', (tester) async {
+  testWidgets('one shopping list does not show All Items', (tester) async {
     final lists = MacroListProvider.seeded(
       lists: [
         _list(id: 'a', name: 'Groceries', typeId: shoppingTypeId),
@@ -141,6 +163,7 @@ void main() {
         child: MaterialApp(
           theme: AppTheme.lightTheme,
           home: ListSelectionScreen(
+            currentUserId: 'u',
             onOpenList: (_) {},
             onOpenCombined: (_) {},
           ),
@@ -150,7 +173,58 @@ void main() {
     await tester.pump();
 
     expect(find.text('Groceries'), findsOneWidget);
-    expect(find.text('All Shopping'), findsNothing);
+    expect(find.text('+ New List'), findsOneWidget);
+    expect(find.text('All Items'), findsNothing);
     expect(find.text('Watch Later'), findsNothing);
+  });
+
+  testWidgets('a list menu renames and deletes that list', (tester) async {
+    final lists = MacroListProvider.seeded(
+      lists: [
+        _list(id: 'a', name: 'Groceries', typeId: shoppingTypeId),
+        _list(id: 'b', name: 'Party', typeId: shoppingTypeId),
+      ],
+      activeListId: 'a',
+    );
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => SettingsProvider()),
+          ChangeNotifierProvider<MacroListProvider>.value(value: lists),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: ListSelectionScreen(
+            currentUserId: 'u',
+            onOpenList: (_) {},
+            onOpenCombined: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('List options').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Share'), findsOneWidget);
+    expect(find.text('Rename'), findsOneWidget);
+    expect(find.text('Delete'), findsOneWidget);
+    expect(find.text('Stop sharing'), findsNothing);
+
+    await tester.tap(find.text('Rename'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Weekly');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Weekly'), findsOneWidget);
+    expect(find.text('Groceries'), findsNothing);
+
+    await tester.tap(find.byTooltip('List options').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Weekly'), findsNothing);
+    expect(find.text('Party'), findsOneWidget);
+    expect(find.text('All Items'), findsNothing);
   });
 }

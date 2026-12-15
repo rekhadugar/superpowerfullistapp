@@ -3,27 +3,23 @@ import 'package:flutter/material.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 
-/// One list on the selection page. A colored mark sits at the left, the way
-/// Reminders and Things mark a list, and the card itself floats.
+/// One list on the selection page. The name is on the left, the active and
+/// total counts are on the right, and the menu holds the list actions.
 class ListSelectionCard extends StatelessWidget {
   final String title;
-  final String? detail;
-  final String? caption;
+  final String? count;
   final bool selected;
   final VoidCallback? onTap;
-  final Widget? leading;
-  final Widget? trailing;
+  final VoidCallback? onMenu;
   final Key? tileKey;
 
   const ListSelectionCard({
     super.key,
     required this.title,
-    this.detail,
-    this.caption,
+    this.count,
     this.selected = false,
     this.onTap,
-    this.leading,
-    this.trailing,
+    this.onMenu,
     this.tileKey,
   });
 
@@ -40,7 +36,7 @@ class ListSelectionCard extends StatelessWidget {
         geometry.horizontalPadding,
         0,
         geometry.horizontalPadding,
-        geometry.interElementGap,
+        AppConstants.listSelectionCardGap,
       ),
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -58,48 +54,36 @@ class ListSelectionCard extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: EdgeInsets.all(geometry.horizontalPadding),
+              padding: EdgeInsets.fromLTRB(
+                geometry.horizontalPadding,
+                geometry.nameRowVerticalPadding,
+                AppConstants.listSelectionCardGap,
+                geometry.nameRowVerticalPadding,
+              ),
               child: Row(
                 children: [
-                  if (leading != null) ...[
-                    leading!,
-                    SizedBox(width: geometry.interElementGap),
-                  ],
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: theme.textTheme.titleMedium,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        if (detail != null) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            detail!,
-                            style: theme.textTheme.bodyMedium,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                        if (caption != null) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            caption!,
-                            style: theme.textTheme.bodySmall,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ],
+                    child: Text(
+                      title,
+                      style: theme.textTheme.titleMedium,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  if (trailing != null) ...[
+                  if (count != null && count!.isNotEmpty) ...[
                     SizedBox(width: geometry.interElementGap),
-                    trailing!,
+                    Text(
+                      count!,
+                      style: theme.textTheme.bodyMedium,
+                    ),
                   ],
+                  if (onMenu != null)
+                    IconButton(
+                      tooltip: 'List options',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: onMenu,
+                      icon: Icon(Icons.more_vert, color: theme.textTheme.titleMedium?.color),
+                    ),
                 ],
               ),
             ),
@@ -127,6 +111,41 @@ class ListMark extends StatelessWidget {
         shape: BoxShape.circle,
       ),
       child: Icon(icon, size: 18, color: AppColors.primaryAction),
+    );
+  }
+}
+
+/// One of the two actions under the list cards.
+class ListSelectionPill extends StatelessWidget {
+  final String label;
+  final VoidCallback onPressed;
+  final Key? buttonKey;
+
+  const ListSelectionPill({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.buttonKey,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SizedBox(
+      height: AppConstants.listSelectionPillHeight,
+      child: FilledButton(
+        key: buttonKey,
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.primaryAction,
+          foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppConstants.listSelectionPillRadius),
+          ),
+          textStyle: theme.textTheme.titleMedium,
+        ),
+        child: Text(label),
+      ),
     );
   }
 }

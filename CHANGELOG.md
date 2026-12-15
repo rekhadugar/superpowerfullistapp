@@ -4,6 +4,7 @@
 
 ### Changed
 
+- The Lists page shows each list name with the active and total counts on the right, and a menu for share, stop sharing, share as text, rename, and delete or leave. The cards sit close together. New List and All Items are two equal pills under the cards. All Items opens All Shopping and appears when there is more than one shopping list.
 - The list menu can share the open list as readable text. Profile Export Data shares one list or every list as a text file or a CSV. An email with no Listicle account shares that same text copy. The placeholder join link is not sent. The view link waits until that page exists.
 - All Shopping no longer keeps the previous list's item listener. Opening a list listens to that list again. An edit opened from All Shopping keeps the edited list's listener until the sheet closes.
 - Opening a list no longer reads every item of every list. A list with no stored count gets that count from the list that is open. Other-list titles for the edit sheet are read when quick add or the edit sheet opens. All Shopping uses the items it already holds.
