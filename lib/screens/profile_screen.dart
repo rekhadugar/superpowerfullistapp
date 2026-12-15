@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../engine/account_deletion.dart';
 import '../engine/appearance.dart';
 import '../engine/list_picker_transition.dart';
-import '../engine/canonical_aisles.dart';
 import '../engine/write_status.dart';
 import '../models/macro_list.dart';
 import '../providers/macro_list_provider.dart';
@@ -18,6 +17,7 @@ import '../widgets/section_header.dart';
 import '../widgets/slide_page_route.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/auth_service.dart';
+import '../services/list_invite_service.dart';
 import '../services/list_write_report.dart';
 import 'package:provider/provider.dart';
 import '../providers/list_provider.dart';
@@ -138,34 +138,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 icon: const Icon(Icons.check, color: AppColors.successAction),
                                 tooltip: 'Accept',
                                 onPressed: () async {
-                                  if (listId != null) {
-                                    final listSnap = await FirebaseFirestore.instance
-                                        .collection('lists')
-                                        .doc(listId)
-                                        .get();
-                                    final typeId = listSnap.data()?['typeId'];
-                                    if (typeId == shoppingTypeId) {
-                                      final currentUser = FirebaseAuth.instance.currentUser;
-                                      final displayName = currentUser?.displayName ?? 'Joined User';
-
-                                      // FIXED: Append user to editors AND inject their profile into the map
-                                      await FirebaseFirestore.instance
-                                          .collection('lists')
-                                          .doc(listId)
-                                          .update({
-                                        'editors': FieldValue.arrayUnion([uid]),
-                                        'editorProfiles.$uid': displayName,
-                                        'updatedAt': DateTime.now().toIso8601String(),
-                                      });
+                                  final currentUser = FirebaseAuth.instance.currentUser;
+                                  final displayName = currentUser?.displayName ?? 'Joined User';
+                                  try {
+                                    final result = await ListInviteService().accept(
+                                      uid: uid,
+                                      invitationId: doc.id,
+                                      listId: listId is String ? listId : null,
+                                      typeId: data['typeId'],
+                                      displayName: displayName,
+                                    );
+                                    if (result == InviteAcceptResult.missingList && context.mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(content: Text('That list could not be joined.')),
+                                      );
                                     }
+                                  } catch (_) {
+                                    if (!context.mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('That list could not be joined.')),
+                                    );
                                   }
-
-                                  await FirebaseFirestore.instance
-                                      .collection('users')
-                                      .doc(uid)
-                                      .collection('invitations')
-                                      .doc(doc.id)
-                                      .delete();
                                 },
                               ),
                             ],

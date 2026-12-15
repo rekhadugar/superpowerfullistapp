@@ -39,6 +39,7 @@ Stores pending share requests sent by other users.
 {
   "listId": "string",
   "listName": "string",
+  "typeId": "string (sys_shopping on a new share; older invitations may omit it)",
   "invitedBy": "string (uid)",
   "status": "string (e.g., 'pending')",
   "timestamp": "timestamp"
@@ -191,8 +192,8 @@ gcloud storage cp scripts/taxonomy/out/item_dictionary_v2.json.gz gs://listicle-
 2. **Delivery:** App writes an invitation document to `/users/{User B uid}/invitations/`.
 3. **Receipt:** User B's `ProfileScreen` stream listener detects the new document and renders the UI.
 4. **Acceptance Transaction:**
-* App appends User B's `uid` to `/lists/{listId}` -> `editors` via `FieldValue.arrayUnion`.
-* App deletes the invitation document from User B's subcollection.
+* App appends User B's `uid` to `/lists/{listId}` -> `editors` via `FieldValue.arrayUnion`, and writes that person's profile name. It does not read the list first. Rules allow that read only after User B is an editor.
+* App deletes the invitation document from User B's subcollection. A failed editor write leaves the invitation in place.
 
 
 5. **Sync:** User B's `MacroListProvider` automatically pulls the list into view because their UID is now in the `editors` array.

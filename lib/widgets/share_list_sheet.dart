@@ -69,6 +69,7 @@ class _ShareListSheetState extends State<ShareListSheet> {
             .add({
           'listId': widget.targetList.id,
           'listName': widget.targetList.name,
+          'typeId': widget.targetList.typeId,
           'invitedBy': AuthService.currentUserId,
           'status': 'pending',
           'timestamp': FieldValue.serverTimestamp(),
