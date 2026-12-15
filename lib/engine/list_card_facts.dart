@@ -62,6 +62,12 @@ class ListInventory {
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+/// "3 / 12" on a Lists card. A count that has not been stored yet is left off.
+String listCardRatio({required int active, required int total}) {
+  if (active < 0 || total < 0) return '';
+  return '$active / $total';
+}
+
 /// "3 active · 12 total", leaving out a count that has not been stored yet.
 String listCardCounts({required int active, required int total}) {
   final parts = <String>[];

@@ -6,18 +6,15 @@ import '../engine/combined_list.dart';
 import '../engine/list_card_facts.dart';
 import '../engine/list_picker_transition.dart';
 import '../engine/list_selection.dart';
-import '../models/app_list_type.dart';
 import '../models/macro_list.dart';
 import '../providers/macro_list_provider.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
+import '../widgets/list_card_menu.dart';
 import '../widgets/list_picker_flight.dart';
 import '../widgets/list_selection_card.dart';
 import '../widgets/page_title_bar.dart';
 import '../widgets/slide_page_route.dart';
-import '../widgets/section_header.dart';
-import '../widgets/share_list_sheet.dart';
-import '../widgets/shared_avatars.dart';
 import 'create_list_screen.dart';
 import 'profile_screen.dart';
 
@@ -39,42 +36,11 @@ class ListSelectionScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final lists = context.watch<MacroListProvider>();
     final activeId = lists.activeListId;
-    final currentUserId = this.currentUserId;
     final bottomInset = MediaQuery.of(context).padding.bottom + AppConstants.listBottomClearance;
     final shopping = shoppingListsForSelection(lists.lists);
-    final shoppingType = AppListType.shopping;
-
-    final groups = <Widget>[];
-    if (shopping.isNotEmpty) {
-      groups.add(SectionHeader(title: shoppingType.name, backgroundColor: Colors.transparent));
-      if (showsCombinedList(shopping.length)) {
-        final counts = combinedCounts(shopping);
-        final updated = latestListUpdate(shopping);
-        final countLabel = listCardCounts(active: counts.active, total: counts.total);
-        final combinedId = listPickerCardId(combinedTypeId: shoppingTypeId);
-        groups.add(ListPickerCardHide(
-          id: combinedId,
-          child: ListSelectionCard(
-            tileKey: ListPickerFlightScope.maybeOf(context)?.cardKey(combinedId),
-            title: combinedListTitle(shoppingType.name),
-            detail: countLabel.isEmpty ? null : countLabel,
-            caption: updated == null ? null : listUpdatedLabel(updated, DateTime.now()),
-            selected: lists.combinedTypeId == shoppingTypeId,
-            onTap: () => onOpenCombined(shoppingTypeId),
-            leading: ListMark(icon: shoppingType.icon),
-          ),
-        ));
-      }
-      for (final list in shopping) {
-        groups.add(_listCard(
-          context,
-          list,
-          lists.combinedTypeId == null && activeId == list.id,
-          currentUserId,
-          shoppingType.icon,
-        ));
-      }
-    }
+    final showAllItems = showsCombinedList(shopping.length);
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final geometry = FluidGeometry(textScale);
 
     return DecoratedBox(
       decoration: BoxDecoration(gradient: AppSurfaces.canvas(theme.brightness)),
@@ -83,36 +49,66 @@ class ListSelectionScreen extends StatelessWidget {
           PageTitleBar(
             title: 'Lists',
             implyBack: false,
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: 'New list',
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      SlidePageRoute(builder: (_) => const CreateListScreen(), slide: PageSlide.fromRight),
-                    );
-                  },
-                  icon: const Icon(Icons.add_circle_outline, color: AppColors.primaryAction),
-                ),
-                IconButton(
-                  tooltip: 'Settings',
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      SlidePageRoute(builder: (_) => const ProfileScreen(showBack: true), slide: PageSlide.fromRight),
-                    );
-                  },
-                  icon: Icon(Icons.settings_outlined, color: theme.textTheme.titleMedium?.color),
-                ),
-              ],
+            trailing: IconButton(
+              tooltip: 'Settings',
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  SlidePageRoute(builder: (_) => const ProfileScreen(showBack: true), slide: PageSlide.fromRight),
+                );
+              },
+              icon: Icon(Icons.settings_outlined, color: theme.textTheme.titleMedium?.color),
             ),
           ),
           Expanded(
             child: ListView(
-              padding: EdgeInsets.only(bottom: bottomInset),
-              children: groups,
+              padding: const EdgeInsets.only(top: AppConstants.listSelectionCardGap),
+              children: [
+                for (final list in shopping)
+                  _listCard(
+                    context,
+                    list,
+                    lists.combinedTypeId == null && activeId == list.id,
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              geometry.horizontalPadding,
+              AppConstants.listSelectionPillGap,
+              geometry.horizontalPadding,
+              bottomInset,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: ListSelectionPill(
+                    label: '+ New List',
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        SlidePageRoute(builder: (_) => const CreateListScreen(), slide: PageSlide.fromRight),
+                      );
+                    },
+                  ),
+                ),
+                if (showAllItems) ...[
+                  const SizedBox(width: AppConstants.listSelectionPillGap),
+                  Expanded(
+                    child: ListPickerCardHide(
+                      id: listPickerCardId(combinedTypeId: shoppingTypeId),
+                      child: ListSelectionPill(
+                        buttonKey: ListPickerFlightScope.maybeOf(context)?.cardKey(
+                          listPickerCardId(combinedTypeId: shoppingTypeId),
+                        ),
+                        label: 'All Items',
+                        onPressed: () => onOpenCombined(shoppingTypeId),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ],
@@ -120,36 +116,18 @@ class ListSelectionScreen extends StatelessWidget {
     );
   }
 
-  Widget _listCard(BuildContext context, MacroList list, bool selected, String currentUserId, IconData icon) {
-    final counts = listCardCounts(active: list.activeItemCount, total: list.totalItemCount);
+  Widget _listCard(BuildContext context, MacroList list, bool selected) {
+    final count = listCardRatio(active: list.activeItemCount, total: list.totalItemCount);
     return ListPickerCardHide(
       id: list.id,
       child: ListSelectionCard(
-      tileKey: ListPickerFlightScope.maybeOf(context)?.cardKey(list.id),
-      title: list.name,
-      detail: counts.isEmpty ? null : counts,
-      caption: listUpdatedLabel(list.updatedAt ?? list.createdAt, DateTime.now()),
-      selected: selected,
-      onTap: () => onOpenList(list.id),
-      leading: ListMark(icon: icon),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (list.editors.length > 1)
-            SharedAvatars(
-              profiles: list.editorProfiles,
-              currentUserId: currentUserId,
-            ),
-          IconButton(
-            tooltip: 'Share list',
-            visualDensity: VisualDensity.compact,
-            padding: EdgeInsets.zero,
-            onPressed: () => ShareListSheet.show(context, list),
-            icon: const Icon(Icons.person_add_alt_1_rounded, color: AppColors.primaryAction),
-          ),
-        ],
+        tileKey: ListPickerFlightScope.maybeOf(context)?.cardKey(list.id),
+        title: list.name,
+        count: count.isEmpty ? null : count,
+        selected: selected,
+        onTap: () => onOpenList(list.id),
+        onMenu: () => ListCardMenu.show(context, list, currentUserId),
       ),
-    ),
     );
   }
 }

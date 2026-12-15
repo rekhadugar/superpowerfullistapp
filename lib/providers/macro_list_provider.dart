@@ -220,6 +220,15 @@ class MacroListProvider extends ChangeNotifier {
   }
 
   Future<void> leaveList(String id) async {
+    if (_seeded) {
+      _lists = _lists.where((list) => list.id != id).toList();
+      if (_activeListId == id) {
+        _activeListId = shoppingOpenListId(lists: _lists, activeListId: _activeListId);
+      }
+      notifyListeners();
+      return;
+    }
+
     final uid = AuthService.currentUserId;
     if (uid == null) return;
 
@@ -252,7 +261,48 @@ class MacroListProvider extends ChangeNotifier {
     }));
   }
 
+  /// The owner keeps the list. Everyone else is removed from it.
+  Future<void> stopSharing(String id) async {
+    if (_seeded) {
+      _lists = [
+        for (final list in _lists)
+          if (list.id == id && list.ownerId == _seededOwnerId)
+            list.copyWith(editors: [list.ownerId])
+          else
+            list,
+      ];
+      notifyListeners();
+      return;
+    }
+
+    final uid = AuthService.currentUserId;
+    if (uid == null) return;
+    final list = _lists.where((entry) => entry.id == id).firstOrNull;
+    if (list == null || list.ownerId != uid) return;
+
+    final profiles = <String, Object?>{
+      for (final editor in list.editors)
+        if (editor != uid) 'editorProfiles.$editor': FieldValue.delete(),
+    };
+    await trackListWrite(FirebaseFirestore.instance.collection('lists').doc(id).update({
+      'editors': [uid],
+      ...profiles,
+      'updatedAt': DateTime.now().toIso8601String(),
+    }));
+  }
+
   Future<void> updateList(String id, String newName) async {
+    if (_seeded) {
+      final name = newName.trim();
+      if (name.isEmpty) return;
+      _lists = [
+        for (final list in _lists)
+          if (list.id == id) list.copyWith(name: name) else list,
+      ];
+      notifyListeners();
+      return;
+    }
+
     final uid = AuthService.currentUserId;
     if (uid == null) return;
 
