@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:listicle_v2/widgets/share_list_sheet.dart';
+import '../services/list_export_service.dart';
 import 'package:provider/provider.dart';
 import '../providers/list_provider.dart';
 import '../providers/macro_list_provider.dart';
@@ -88,6 +89,21 @@ class MainOptionsSheet extends StatelessWidget {
             onTap: () {
               Navigator.pop(context);
               // TODO: Implement Search
+            },
+          ),
+          ListTile(
+            leading: Icon(Icons.ios_share_rounded, color: theme.textTheme.titleMedium?.color),
+            title: Text('Share as text', style: theme.textTheme.titleMedium),
+            onTap: () async {
+              final activeList = context.read<MacroListProvider>().activeList;
+              final messenger = ScaffoldMessenger.of(context);
+              Navigator.pop(context);
+              if (activeList == null) return;
+              try {
+                await ListExportService().shareListText(activeList.id, activeList.name);
+              } catch (_) {
+                messenger.showSnackBar(const SnackBar(content: Text('The list copy did not open.')));
+              }
             },
           ),
           ListTile(
