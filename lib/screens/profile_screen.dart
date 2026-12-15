@@ -11,6 +11,7 @@ import '../services/account_deletion_service.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../widgets/appear_surface.dart';
+import '../widgets/export_sheet.dart';
 import '../widgets/google_link_row.dart';
 import '../widgets/page_title_bar.dart';
 import '../widgets/section_header.dart';
@@ -420,7 +421,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 subtitle: writeStatusLabel(context.watch<WriteStatus>().outcome),
               ),
               const Divider(height: 1, indent: 56),
-              _buildActionTile(theme, icon: Icons.download_outlined, title: 'Export Data', onTap: () => _showComingSoon('Data Export')),
+              _buildActionTile(theme, icon: Icons.download_outlined, title: 'Export Data', onTap: () => ExportSheet.show(context)),
               const Divider(height: 1, indent: 56),
               _buildActionTile(theme, icon: Icons.logout_rounded, title: 'Sign Out', color: AppColors.destructiveAction, onTap: _signOut),
               const Divider(height: 1, indent: 56),

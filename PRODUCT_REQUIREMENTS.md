@@ -15,10 +15,10 @@ Pantry, a recipe book, and a meal planner sit beside shopping lists later. They 
 - Lists are grouped by type on the selection page. Each card shows the name, the active count, the total, who it is shared with, and the last change to the list itself. The shopping-only destination replaces those type groups with shopping lists and All Shopping.
 - An Everything card sits in its own section above the types. It does not open.
 - Two people with accounts can share a list. An email that matches a Listicle account writes an invitation. The Profile tab can accept or decline. Accepting adds that person as an editor. Items on a shared list already update live through Firestore.
-- If the email has no account, the sheet offers a share message. The link in that message is a placeholder and does not open the list.
+- If the email has no account, the sheet offers a share message. That message is a readable copy of the list. It does not include a view link.
 - Shop Mode builds one trip for one store from active shopping lists.
 - Light and dark colors exist. The app follows the phone setting. There is no in-app choice.
-- The Profile tab is a settings list. Cloud sync, export, appearance, notifications, default sort, quick-add defaults, account management, and the legal rows say they are coming soon. Haptics and the app-icon badge change only until the page is left. Text scale, Google account linking, organize lists, recent items, compact layout, and sign-out work. Text scale lives on the separate Settings page opened from the Lists gear.
+- The Profile tab is a settings list. Cloud sync, appearance, notifications, default sort, quick-add defaults, account management, and the legal rows say they are coming soon. Export shares one list or every list as text or CSV. Haptics and the app-icon badge change only until the page is left. Text scale, Google account linking, organize lists, recent items, compact layout, and sign-out work. Text scale lives on the separate Settings page opened from the Lists gear.
 - Store and aisle setup lives under Organize Lists, then a type, then that type's groups. A shopping list does not open it directly. The shopping-only destination opens stores and categories from Organize lists, with no type hub.
 - The quick-add voice icon does nothing.
 - Group order and aisle paths are stored on the device, so two people on one list can see a different route.

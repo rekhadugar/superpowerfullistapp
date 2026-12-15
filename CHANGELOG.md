@@ -4,6 +4,7 @@
 
 ### Changed
 
+- The list menu can share the open list as readable text. Profile Export Data shares one list or every list as a text file or a CSV. An email with no Listicle account shares that same text copy. The placeholder join link is not sent. The view link waits until that page exists.
 - All Shopping no longer keeps the previous list's item listener. Opening a list listens to that list again. An edit opened from All Shopping keeps the edited list's listener until the sheet closes.
 - Opening a list no longer reads every item of every list. A list with no stored count gets that count from the list that is open. Other-list titles for the edit sheet are read when quick add or the edit sheet opens. All Shopping uses the items it already holds.
 - An item add, check-off, delete, or restore writes the item and the list counts in one batch.

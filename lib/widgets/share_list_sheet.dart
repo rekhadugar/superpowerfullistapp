@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:share_plus/share_plus.dart';
-
 import '../engine/canonical_aisles.dart';
+import '../services/list_export_service.dart';
 import '../models/macro_list.dart';
 import '../services/auth_service.dart';
 import 'appear_surface.dart';
@@ -90,16 +89,13 @@ class _ShareListSheetState extends State<ShareListSheet> {
     }
   }
 
-  void _triggerNativeShare() {
-    // Step 3 will convert this into a real clickable Deep Link
-    final inviteLink = 'https://listicle.app/join/${widget.targetList.id}';
-
-    Share.share(
-      'Join my list "${widget.targetList.name}" on Listicle! $inviteLink',
-      subject: 'Listicle Invitation',
-    );
-
-    Navigator.pop(context);
+  Future<void> _triggerNativeShare() async {
+    try {
+      await ListExportService().shareListText(widget.targetList.id, widget.targetList.name);
+      if (mounted) Navigator.pop(context);
+    } catch (_) {
+      _showSnack('The list copy did not open.');
+    }
   }
 
   void _showSnack(String message) {
@@ -180,7 +176,7 @@ class _ShareListSheetState extends State<ShareListSheet> {
             const SizedBox(height: 16),
             ElevatedButton.icon(
               icon: const Icon(Icons.ios_share),
-              label: const Text('Share via SMS / WhatsApp'),
+              label: const Text('Share the list as text'),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 backgroundColor: AppColors.primaryAction,
