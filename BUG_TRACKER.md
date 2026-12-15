@@ -2,6 +2,13 @@
 
 Status values: `open`, `fixed`, `verified`.
 
+## BT-030 Accepting a list invitation did nothing
+
+- Symptom: The other phone showed the invitation. The green check did nothing, and the shared list did not appear.
+- Root cause: Accept read `/lists/{listId}` before adding the person to `editors`. The live rules allow that read only for the owner or an editor. The read was denied, the editor write never ran, and the invitation was not deleted.
+- Fix: Accept writes the editor fields the invite rule already allows, then deletes the invitation. It does not read the list first. A new share stores the shopping type on the invitation. An older invitation with no type still joins.
+- Verification: `test/list_invite_test.dart`. The two phones were not used in this step. Status: `fixed`.
+
 ## BT-029 All Shopping kept reading the previous list
 
 - Symptom: Opening All Shopping left the previously open list listening for item changes, and the first open list read every item of every list.

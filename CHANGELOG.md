@@ -15,6 +15,7 @@
 
 ### Fixed
 
+- Accepting a shopping invitation adds the person to the list. The green check used to read the list first, and that read is denied until the person is already an editor, so the tap did nothing and the invitation stayed.
 - The first tap on a store or category arrow now eases that section between compact and expanded. The section used to jump straight to the new height.
 - Tapping a store or category arrow no longer starts the other sections moving before only that section settles.
 - Profile List settings can choose the Lists transition: Slide, Slide up, Slide down, Flip, Zoom in, Zoom out, or From card. From card grows the tapped list card into the full list page and shrinks that page back into the card. The choice is saved and applies only between the open list and the Lists page. Slide stays the default.
