@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_service.dart';
+import 'item_actor.dart';
 import '../models/macro_list.dart';
 import '../models/list_item.dart';
 
@@ -32,7 +33,7 @@ class MigrationService {
         final List<dynamic> decodedItems = jsonDecode(itemsJson);
         for (var itemMap in decodedItems) {
           final item = ListItem.fromMap(itemMap);
-          await userDoc.collection('lists').doc(list.id).collection('items').doc(item.id).set(item.toMap());
+          await userDoc.collection('lists').doc(list.id).collection('items').doc(item.id).set(withItemActor(item.toMap()));
         }
         // Wipe the local items cache so it's not migrated twice
         await prefs.remove('items_${list.id}');

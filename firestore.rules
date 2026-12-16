@@ -61,6 +61,10 @@ service cloud.firestore {
         allow read, write: if signedIn() && request.auth.uid == uid;
       }
 
+      match /push_tokens/{token} {
+        allow read, write: if signedIn() && request.auth.uid == uid;
+      }
+
       // One-time local-to-cloud migration still writes this legacy path.
       match /lists/{listId} {
         allow read, write: if signedIn() && request.auth.uid == uid;
@@ -83,8 +87,16 @@ service cloud.firestore {
       allow delete: if isListOwner();
 
       match /items/{itemId} {
-        allow read, create, update, delete: if canUseList(
+        allow read, delete: if canUseList(
           get(/databases/$(database)/documents/lists/$(listId)).data
+        );
+        // An older app can still write an item. A new write that names the
+        // person must name the signed-in person.
+        allow create, update: if canUseList(
+          get(/databases/$(database)/documents/lists/$(listId)).data
+        ) && (
+          !request.resource.data.keys().hasAny(['updatedBy'])
+          || request.resource.data.updatedBy == request.auth.uid
         );
       }
     }

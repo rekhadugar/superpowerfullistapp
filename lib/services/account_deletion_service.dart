@@ -10,6 +10,7 @@ class AccountDeletionService {
     final user = FirebaseFirestore.instance.collection('users').doc(uid);
     await _deleteQuery(user.collection('invitations'));
     await _deleteQuery(user.collection('category_overrides'));
+    await _deleteQuery(user.collection('push_tokens'));
 
     final legacyLists = await user.collection('lists').get();
     for (final list in legacyLists.docs) {

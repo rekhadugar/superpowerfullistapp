@@ -19,6 +19,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/auth_service.dart';
 import '../services/list_invite_service.dart';
 import '../services/list_write_report.dart';
+import '../services/push_alert_service.dart';
 import 'package:provider/provider.dart';
 import '../providers/list_provider.dart';
 import '../providers/theme_provider.dart';
@@ -449,11 +450,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onChanged: preferences.setHapticsEnabled,
               ),
               const Divider(height: 1, indent: 56),
-              _buildInfoTile(
+              _buildActionTile(
                 theme,
                 icon: Icons.notifications_none_rounded,
                 title: 'Notifications',
-                subtitle: 'Alerts arrive with sharing.',
+                trailingText: context.watch<PushAlertService>().enabled ? 'On' : 'Off',
+                onTap: () => PushAlertService.instance.enable(),
               ),
             ],
           ),

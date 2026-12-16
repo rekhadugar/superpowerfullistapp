@@ -8,6 +8,7 @@ import '../engine/shopping_mode_engine.dart';
 import '../models/list_item.dart';
 import '../models/macro_list.dart';
 import '../services/active_item_count.dart';
+import '../services/item_actor.dart';
 import '../services/auth_service.dart';
 import '../services/list_write_report.dart';
 import 'list_provider.dart';
@@ -146,7 +147,7 @@ class ShoppingProvider extends ChangeNotifier {
         .doc(listId)
         .collection('items')
         .doc(itemId)
-        .update(updatedItem.toMap()));
+        .update(withItemActor(updatedItem.toMap())));
 
     _lists.syncOpenListItem(listId, updatedItem);
   }
@@ -268,7 +269,7 @@ class ShoppingProvider extends ChangeNotifier {
         var item = ListItem.fromMap(snapshot.data()!);
         item = item.copyWith(isDeleted: false);
 
-        await docRef.update({'isDeleted': false});
+        await docRef.update(withItemActor({'isDeleted': false}));
 
         listDeltas[listId] = (listDeltas[listId] ?? ListCountChange.none) +
             ListCountChange.broughtBack(wasDeleted: true, wasInactive: !item.isCompleted);
