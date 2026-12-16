@@ -29,6 +29,7 @@ import '../models/completion_event.dart';
 import '../models/list_item.dart';
 import '../models/macro_list.dart';
 import '../services/active_item_count.dart';
+import '../services/item_actor.dart';
 import '../services/auth_service.dart';
 import '../services/category_override_store.dart';
 import '../services/cloud_categorization_service.dart';
@@ -379,7 +380,7 @@ class ListProvider extends ChangeNotifier {
     for (String id in _selectedItemIds) {
       final rawIndex = _items.indexWhere((item) => item.id == id);
       if (rawIndex != -1 && _draftQuantities.containsKey(id)) {
-        batch.update(listRef.doc(id), {'quantity': _draftQuantities[id]!});
+        batch.update(listRef.doc(id), withItemActor({'quantity': _draftQuantities[id]!}));
         changed = true;
       }
     }
@@ -422,13 +423,13 @@ class ListProvider extends ChangeNotifier {
     final batch = FirebaseFirestore.instance.batch();
     final items = FirebaseFirestore.instance.collection('lists').doc(_currentListId).collection('items');
     for (final update in updates) {
-      batch.update(items.doc(update.id), {
+      batch.update(items.doc(update.id), withItemActor({
         'category': update.category,
         'type': update.type,
         'categoryOrder': update.categoryOrder,
         'typeOrder': update.typeOrder,
         'globalCustomOrder': update.globalCustomOrder,
-      });
+      }));
     }
     trackListWrite(batch.commit());
   }
@@ -447,11 +448,11 @@ class ListProvider extends ChangeNotifier {
       if (prior.categoryOrder == item.categoryOrder && prior.typeOrder == item.typeOrder && prior.globalCustomOrder == item.globalCustomOrder) {
         continue;
       }
-      batch.update(items.doc(item.id), {
+      batch.update(items.doc(item.id), withItemActor({
         'categoryOrder': item.categoryOrder,
         'typeOrder': item.typeOrder,
         'globalCustomOrder': item.globalCustomOrder,
-      });
+      }));
       writes++;
     }
     if (writes > 0) trackListWrite(batch.commit());
@@ -660,7 +661,7 @@ class ListProvider extends ChangeNotifier {
       listId: createdListId,
       activeDelta: ListCountChange.created.active,
       totalDelta: ListCountChange.created.total,
-      writeItem: (batch) => batch.set(listRef.doc(newItem.id), newItem.toMap()),
+      writeItem: (batch) => batch.set(listRef.doc(newItem.id), withItemActor(newItem.toMap())),
     ).then((_) {
       _requestCloudIfMiss(
         listId: createdListId,
@@ -718,12 +719,12 @@ class ListProvider extends ChangeNotifier {
         .doc(_currentListId)
         .collection('items')
         .doc(id)
-        .update({
+        .update(withItemActor({
       'title': applied.title,
       'attributeRows': applied.tags,
       'type': applied.store,
       'typeOrder': typeOrder,
-    }));
+    })));
   }
 
   void _requestCloudIfMiss({
@@ -827,7 +828,7 @@ class ListProvider extends ChangeNotifier {
         listId: _currentListId!,
         activeDelta: change.active,
         totalDelta: change.total,
-        writeItem: (batch) => batch.update(itemRef, {'isDeleted': true}),
+        writeItem: (batch) => batch.update(itemRef, withItemActor({'isDeleted': true})),
       );
     }
     return id;
@@ -903,11 +904,11 @@ class ListProvider extends ChangeNotifier {
           wasActive: !oldItem.isDeleted && !oldItem.isCompleted,
           wasDeleted: oldItem.isDeleted,
         );
-        batch.update(listRef.doc(existingItem.id), {
+        batch.update(listRef.doc(existingItem.id), withItemActor({
           'quantity': (existingItem.quantity + newQty).clamp(0, 99),
           'unit': newUnit,
-        });
-        batch.update(listRef.doc(id), {'isDeleted': true});
+        }));
+        batch.update(listRef.doc(id), withItemActor({'isDeleted': true}));
         ActiveItemCount.addToBatch(batch, _currentListId!, change.active, totalDelta: change.total);
         trackListWrite(batch.commit());
         triggerSequentialFlash(existingItem.id);
@@ -941,7 +942,7 @@ class ListProvider extends ChangeNotifier {
       ActiveItemCount.commitItem(
         listId: editedListId,
         activeDelta: wasInactive ? 1 : 0,
-        writeItem: (batch) => batch.update(listRef.doc(id), {
+        writeItem: (batch) => batch.update(listRef.doc(id), withItemActor({
         'title': newTitle,
         'attributeRows': newAttributes,
         'type': safeType,
@@ -954,7 +955,7 @@ class ListProvider extends ChangeNotifier {
         'isCompleted': false,
         'completedAt': null,
         'completionLog': <Map<String, dynamic>>[],
-      }),
+      })),
       ).then((_) {
         _requestCloudIfMiss(
           listId: editedListId,
@@ -1210,12 +1211,12 @@ class ListProvider extends ChangeNotifier {
   }
 
   Map<String, dynamic> _historyFields(ListItem item) {
-    return {
+    return withItemActor({
       'isDeleted': item.isDeleted,
       'isCompleted': item.isCompleted,
       'completedAt': item.completedAt?.toIso8601String(),
       'completionLog': item.completionLog.map((event) => event.toMap()).toList(),
-    };
+    });
   }
 
   void _writeHistory(ListItem item, {int activeDelta = 0, int totalDelta = 0}) {
@@ -1240,9 +1241,9 @@ class ListProvider extends ChangeNotifier {
     final batch = FirebaseFirestore.instance.batch();
     final listRef = FirebaseFirestore.instance.collection('lists').doc(_currentListId).collection('items');
     for (final item in items) {
-      batch.update(listRef.doc(item.id), {
+      batch.update(listRef.doc(item.id), withItemActor({
         'completionLog': item.completionLog.map((event) => event.toMap()).toList(),
-      });
+      }));
     }
     trackListWrite(batch.commit());
   }
@@ -1434,7 +1435,7 @@ class ListProvider extends ChangeNotifier {
         );
 
         _items[index] = _items[index].copyWith(isDeleted: true);
-        batch.update(listRef.doc(id), {'isDeleted': true});
+        batch.update(listRef.doc(id), withItemActor({'isDeleted': true}));
       }
     }
 
@@ -1501,7 +1502,7 @@ class ListProvider extends ChangeNotifier {
 
     for (var item in itemsToMove) {
       batch.delete(sourceRef.doc(item.id));
-      batch.set(destRef.doc(item.id), item.toMap());
+      batch.set(destRef.doc(item.id), withItemActor(item.toMap()));
     }
 
     ActiveItemCount.addToBatch(batch, _currentListId!, -moved.active, totalDelta: -moved.total);
@@ -1536,7 +1537,7 @@ class ListProvider extends ChangeNotifier {
         globalCustomOrder: original.globalCustomOrder + 10.0,
       );
 
-      batch.set(destRef.doc(newId), copiedItem.toMap());
+      batch.set(destRef.doc(newId), withItemActor(copiedItem.toMap()));
       timeOffset++;
     }
 
@@ -1565,7 +1566,7 @@ class ListProvider extends ChangeNotifier {
           globalCustomOrder: original.globalCustomOrder + 10.0,
         );
         newItems.add(copiedItem);
-        batch.set(listRef.doc(copiedItem.id), copiedItem.toMap());
+        batch.set(listRef.doc(copiedItem.id), withItemActor(copiedItem.toMap()));
       }
     }
 
@@ -1634,7 +1635,7 @@ class ListProvider extends ChangeNotifier {
             .doc(_currentListId)
             .collection('items')
             .doc(id)
-            .update({'quantity': newQuantity}));
+            .update(withItemActor({'quantity': newQuantity})));
       }
     }
   }

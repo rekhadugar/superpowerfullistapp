@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- A shared list sends a phone alert when someone else adds an item, removes an item, or checks an item off. An invitation sends an alert too. Your own changes do not alert you. Profile Notifications asks for permission. Tapping an alert opens that list. An invitation alert opens Profile when that list is not joined yet. The open list still updates live through the existing sync.
+
 ### Changed
 
 - The Lists page shows each list name with the active and total counts on the right, and a menu for share, stop sharing, share as text, rename, and delete or leave. The cards sit close together. New List and All Items are two equal pills under the cards. All Items opens All Shopping and appears when there is more than one shopping list.

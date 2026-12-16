@@ -1,7 +1,11 @@
 import { initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { getMessaging } from 'firebase-admin/messaging';
+import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
+
+import { alertRecipients, invitationCopy, itemAlert, itemAlertCopy } from './list_alerts';
 
 import { CacheEntry, CacheStore, categorizeShoppingItem as resolveShoppingCategory, RateStore } from './categorize';
 import { createGeminiClient } from './gemini';
@@ -97,5 +101,78 @@ export const categorizeShoppingItem = onCall(
         llm: createGeminiClient(geminiApiKey.value()),
       },
     );
+  },
+);
+
+async function sendToUsers(
+  userIds: string[],
+  copy: { title: string; body: string },
+  data: Record<string, string>,
+): Promise<void> {
+  const messaging = getMessaging();
+  for (const uid of userIds) {
+    const tokens = await db.collection('users').doc(uid).collection('push_tokens').get();
+    const values = tokens.docs.map((doc) => doc.id).filter((token) => token.length > 0);
+    if (values.length === 0) continue;
+    const result = await messaging.sendEachForMulticast({
+      tokens: values,
+      notification: copy,
+      data,
+    });
+    const stale = result.responses
+      .map((response, index) => (response.success ? null : values[index]))
+      .filter((token): token is string => token != null);
+    await Promise.all(
+      stale.map((token) => db.collection('users').doc(uid).collection('push_tokens').doc(token).delete()),
+    );
+  }
+}
+
+export const notifyListItemCreated = onDocumentCreated(
+  { document: 'lists/{listId}/items/{itemId}', region: 'us-central1' },
+  async (event) => {
+    const after = event.data?.data() as Record<string, unknown> | undefined;
+    const alert = itemAlert(null, after ?? null);
+    if (!alert) return;
+    await notifyEditors(event.params.listId, alert);
+  },
+);
+
+export const notifyListItemUpdated = onDocumentUpdated(
+  { document: 'lists/{listId}/items/{itemId}', region: 'us-central1' },
+  async (event) => {
+    const before = event.data?.before.data() as Record<string, unknown> | undefined;
+    const after = event.data?.after.data() as Record<string, unknown> | undefined;
+    const alert = itemAlert(before ?? null, after ?? null);
+    if (!alert) return;
+    await notifyEditors(event.params.listId, alert);
+  },
+);
+
+async function notifyEditors(listId: string, alert: ReturnType<typeof itemAlert>): Promise<void> {
+  if (!alert) return;
+  const list = await db.collection('lists').doc(listId).get();
+  const data = list.data();
+  if (!data) return;
+  const recipients = alertRecipients(data.editors, alert.actorId);
+  if (recipients.length === 0) return;
+  const profiles = data.editorProfiles;
+  const actorName = profiles && typeof profiles === 'object'
+    ? String((profiles as Record<string, unknown>)[alert.actorId] ?? '')
+    : '';
+  const listName = typeof data.name === 'string' ? data.name : '';
+  await sendToUsers(recipients, itemAlertCopy(listName, actorName, alert), { listId });
+}
+
+export const notifyInvitation = onDocumentCreated(
+  { document: 'users/{uid}/invitations/{invitationId}', region: 'us-central1' },
+  async (event) => {
+    const data = event.data?.data();
+    if (!data) return;
+    const invitedBy = typeof data.invitedBy === 'string' ? data.invitedBy : '';
+    if (invitedBy && invitedBy === event.params.uid) return;
+    const listName = typeof data.listName === 'string' ? data.listName : '';
+    const listId = typeof data.listId === 'string' ? data.listId : '';
+    await sendToUsers([event.params.uid], invitationCopy(listName), listId ? { listId } : {});
   },
 );

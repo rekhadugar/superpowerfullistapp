@@ -22,6 +22,7 @@ import 'services/auth_service.dart';
 import 'screens/sign_in_screen.dart'; // NEW: Import the sign in screen
 import 'widgets/slide_page_route.dart';
 import 'services/dictionary_service.dart'; // NEW IMPORT
+import 'services/push_alert_service.dart';
 
 void main() async {
   // Ensure Flutter engine is fully bound before calling native code
@@ -33,6 +34,7 @@ void main() async {
   );
 
   DictionaryService.listenForAuth();
+  await PushAlertService.instance.start();
 
   // 2. Enable Firestore Native Offline Persistence (The Local-First Magic)
   FirebaseFirestore.instance.settings = const Settings(
@@ -59,6 +61,7 @@ void main() async {
         ),
         ChangeNotifierProvider(create: (_) => SettingsProvider()),
         ChangeNotifierProvider<WriteStatus>.value(value: WriteStatus.instance),
+        ChangeNotifierProvider<PushAlertService>.value(value: PushAlertService.instance),
       ],
       child: const ListicleApp(),
     ),

@@ -20,6 +20,7 @@ import '../engine/store_offer.dart';
 import '../models/list_item.dart';
 import '../models/macro_list.dart';
 import '../services/active_item_count.dart';
+import '../services/item_actor.dart';
 import '../services/auth_service.dart';
 import '../services/category_override_store.dart';
 import '../services/cloud_categorization_service.dart';
@@ -162,12 +163,12 @@ class CombinedListProvider extends ChangeNotifier {
     ActiveItemCount.commitItem(
       listId: row.listId,
       activeDelta: next.isCompleted ? -1 : 1,
-      writeItem: (batch) => batch.update(itemRef, {
+      writeItem: (batch) => batch.update(itemRef, withItemActor({
         'isCompleted': next.isCompleted,
         'isDeleted': next.isDeleted,
         'completedAt': next.completedAt?.toIso8601String(),
         'completionLog': next.completionLog.map((event) => event.toMap()).toList(),
-      }),
+      })),
     ).catchError((Object error) {
       debugPrint('Combined check-off failed: $error');
     });
@@ -455,7 +456,7 @@ class CombinedListProvider extends ChangeNotifier {
       listId: listId,
       activeDelta: ListCountChange.created.active,
       totalDelta: ListCountChange.created.total,
-      writeItem: (batch) => batch.set(itemRef, item.toMap()),
+      writeItem: (batch) => batch.set(itemRef, withItemActor(item.toMap())),
     )
         .then((_) {
       if (resolved.categorizationSource != 'fallback_miss') return;
@@ -580,7 +581,7 @@ class CombinedListProvider extends ChangeNotifier {
       listId: listId,
       activeDelta: activeDelta,
       totalDelta: totalDelta,
-      writeItem: (batch) => batch.update(itemRef, fields),
+      writeItem: (batch) => batch.update(itemRef, withItemActor(fields)),
     ).catchError((Object error) {
       debugPrint('Combined item update failed: $error');
     });

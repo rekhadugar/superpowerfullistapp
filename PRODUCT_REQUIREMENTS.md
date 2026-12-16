@@ -83,7 +83,7 @@ Build these, in this order:
 | Appearance | Light, dark, or match the phone. This uses the themes that already exist. |
 | Text scale | The slider that is on the Lists Settings page today, moved here. |
 | Haptics | The switch persists. |
-| Notifications | Per-list mute, and a master switch, once push exists. Until then the row explains that alerts arrive with sharing. |
+| Notifications | Asks for permission and saves this phone for shared-list alerts. Per-list mute is still later. |
 | Organize lists | Stores and categories for shopping. The row opens that page directly. There is no type hub and no custom type. |
 | Default sort | The starting sort for a new shopping list. An open list can still change its own sort. |
 | Recent items | The page that already exists. |

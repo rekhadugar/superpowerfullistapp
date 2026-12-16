@@ -13,6 +13,7 @@ import '../providers/macro_list_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/theme_provider.dart';
 import '../services/auth_service.dart';
+import '../services/push_alert_service.dart';
 import '../theme/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../widgets/list_picker_flight.dart';
@@ -90,8 +91,12 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
     final settings = context.read<SettingsProvider>();
     if (!identical(_macros, macros)) {
       _macros?.removeListener(_dropRetiredSettingsWhenOwnedListsAreGone);
+      _macros?.removeListener(_openPendingAlert);
       _macros = macros;
       _macros!.addListener(_dropRetiredSettingsWhenOwnedListsAreGone);
+      _macros!.addListener(_openPendingAlert);
+      PushAlertService.instance.removeListener(_openPendingAlert);
+      PushAlertService.instance.addListener(_openPendingAlert);
     }
     if (!identical(_settings, settings)) {
       _settings?.removeListener(_dropRetiredSettingsWhenOwnedListsAreGone);
@@ -99,6 +104,36 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
       _settings!.addListener(_dropRetiredSettingsWhenOwnedListsAreGone);
     }
     _dropRetiredSettingsWhenOwnedListsAreGone();
+    _openPendingAlert();
+  }
+
+  void _openPendingAlert() {
+    if (PushAlertService.instance.pendingListId == null || !mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showPendingAlert());
+  }
+
+  void _showPendingAlert() {
+    final listId = PushAlertService.instance.pendingListId;
+    if (listId == null || !mounted) return;
+    final macros = context.read<MacroListProvider>();
+    if (!macros.isInitialized) return;
+    PushAlertService.instance.takePendingListId();
+    if (!macros.lists.any((list) => list.id == listId)) {
+      if (_currentIndex != 3) {
+        setState(() {
+          _beginTabSlide(3);
+          _snapToList();
+        });
+      } else if (_pickerOpen) {
+        _hideSelection();
+      }
+      return;
+    }
+    macros.setActiveList(listId);
+    if (_currentIndex != 0) {
+      setState(() => _beginTabSlide(0));
+    }
+    if (_pickerOpen) _hideSelection(sourceId: listId);
   }
 
   void _dropRetiredSettingsWhenOwnedListsAreGone() {
@@ -113,6 +148,8 @@ class _RootNavigationScreenState extends State<RootNavigationScreen> with Ticker
 
   @override
   void dispose() {
+    PushAlertService.instance.removeListener(_openPendingAlert);
+    _macros?.removeListener(_openPendingAlert);
     _macros?.removeListener(_dropRetiredSettingsWhenOwnedListsAreGone);
     _settings?.removeListener(_dropRetiredSettingsWhenOwnedListsAreGone);
     _flight.dispose();

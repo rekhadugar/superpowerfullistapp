@@ -21,6 +21,16 @@ Stores core identity data and private subcollections for individual users.
 
 ```
 
+**Subcollection:** `/users/{uid}/push_tokens/{token}`
+
+One phone push token. Only that user may read or write it. The alert function reads these tokens with the Admin SDK.
+
+```json
+{
+  "updatedAt": "timestamp"
+}
+```
+
 **Subcollection:** `/users/{uid}/category_overrides/{key}`
 
 The key is the shared dictionary key (singular, lowercase, no quantity or store). Only that user may read or write it.
@@ -109,7 +119,8 @@ Houses the actual list items. By decoupling items from the user profile, all `ed
   "nTagRows": "number (integer)",
   "typeOrder": "number (float)",
   "categoryOrder": "number (float)",
-  "globalCustomOrder": "number (float)"
+  "globalCustomOrder": "number (float)",
+  "updatedBy": "string (uid of the person who last wrote this item; older items may omit it)"
 }
 
 ```
